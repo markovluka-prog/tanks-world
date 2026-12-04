@@ -107,6 +107,11 @@ function toggleDis(){
   if(!btnShown())return;
   if(t.dis)exitDisguise(t);else if(t.disCD<=0)enterDisguise(t);
 }
+stage.addEventListener('pointerdown',e=>{
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*VW/r.width,y=(e.clientY-r.top)*H/r.height-HUD;
+  if(!btnShown()||Math.hypot(x-BTN.x,y-BTN.y)>BTN.r+12)return;
+  e.stopImmediatePropagation();e.preventDefault();toggleDis();
+});
 addEventListener('keydown',e=>{
   if(e.code==='KeyB'&&!e.repeat)toggleDis();
   if(state!=='menu'&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter'].includes(e.code))e.preventDefault();
@@ -1297,7 +1302,7 @@ function draw(){
   drawHeat();
   drawArrows();
   if(state!=='menu'&&player){
-    drawMinimap();drawAmmo();
+    drawMinimap();drawAmmo();drawDisBtn();
     banners.forEach((b,i)=>{
       g.globalAlpha=Math.min(1,b.t*2);
       bigText(b.txt,VH*0.22+i*32,22,TC[b.team].l);
