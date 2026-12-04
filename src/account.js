@@ -17,6 +17,7 @@
   var F4=F3.concat([['dev',1]]);
   var V1=lay(F1,1),V2=lay(F2,2),V3=lay(F3,3),V4=lay(F4,4);
   var DEV_NAME='Лука'; /* флаг разработчика ставится на сервере (app_metadata.dev) */
+  var ALL_SHOP=['criogen']; /* этим аккаунтам открыто всё в магазине (имена уникальны, сравниваем без регистра) */
 
   var SK=[
     {n:'Классика',price:0,p:{b:'#4f9fe0',d:'#2b6aa6',l:'#9bd0f7',tr:'#3d4650'}},
@@ -170,7 +171,7 @@
     s.name=String(md.name||'Игрок');s.uid=u.id;
     FR=Array.isArray(md.fr)?md.fr.filter(function(f){return f&&typeof f.id==='string'}).slice(0,100):[];
     s.dev=u.app_metadata&&u.app_metadata.dev?1:0;
-    if(s.dev){s.owned=(1<<SK.length)-1;s.ob=(1<<BS.length)-1;s.ot=(1<<BT.length)-1}
+    if(s.dev||ALL_SHOP.indexOf(s.name.trim().toLowerCase())>=0){s.owned=(1<<SK.length)-1;s.ob=(1<<BS.length)-1;s.ot=(1<<BT.length)-1}
     return s;
   }
   function signedIn(d,rem){setSession(d,rem);S=fromUser(d.user);code=encode(S);bar();mustPick=false;closeModal()}
