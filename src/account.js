@@ -168,6 +168,7 @@
     var md=u.user_metadata||{},s=md.tw?decode(md.tw):null;
     if(!s)s=newState(false);
     s.name=String(md.name||'Игрок');s.uid=u.id;
+    FR=Array.isArray(md.fr)?md.fr.filter(function(f){return f&&typeof f.id==='string'}).slice(0,100):[];
     s.dev=u.app_metadata&&u.app_metadata.dev?1:0;
     if(s.dev){s.owned=(1<<SK.length)-1;s.ob=(1<<BS.length)-1;s.ot=(1<<BT.length)-1}
     return s;
@@ -211,6 +212,7 @@
   window.TW={
     canOpen:function(k){
       if(!S)return false;
+      if(window.TWNET&&TWNET.allow(k))return true;
       var n=UNL[k]||1;
       if(lvl(S)>=n)return true;
       toast('&#128274; Откроется на '+n+' уровне');return false;
@@ -220,9 +222,29 @@
       if(!S)return html;
       var s=SK[S.skin],c={bs:S.bs,bt:S.bt};
       if(S.skin){c.p=s.p;c.rb=!!s.rb}
-      return html.replace('<head>','<head><script>var TWSKIN='+JSON.stringify(c)+';<\/script>');
-    }
+      var on=window.TWNET&&TWNET.active(k)?'var TWON='+JSON.stringify({g:k})+';':'';
+      return html.replace('<head>','<head><script>var TWSKIN='+JSON.stringify(c)+';'+on+'<\/script>');
+    },
+    /* для онлайна (net.js) */
+    me:function(){
+      if(!S||!S.uid)return null;
+      var s=SK[S.skin];
+      return{id:S.uid,name:nameOf(S),skin:S.skin?{p:s.p,rb:!!s.rb}:null};
+    },
+    canPlay:function(k){return!!S&&k!=='practice'&&lvl(S)>=(UNL[k]||1)},
+    gname:function(k){return GNAME[k]||k},
+    modal:function(h,w){modal(h,w)},closeModal:closeModal,toast:toast,login:function(){showWelcome()},
+    friends:function(){return FR.slice()},
+    addFriend:function(id,n){if(FR.some(function(f){return f.id===id}))return;FR.push({id:id,n:String(n).slice(0,15)});saveFR();toast(esc(n)+' теперь в друзьях')},
+    delFriend:function(id){FR=FR.filter(function(f){return f.id!==id});saveFR()}
   };
+  var FR=[];
+  function saveFR(){
+    if(!SESSION)return;
+    api('/auth/v1/user',{method:'PUT',auth:true,body:{data:{fr:FR}}}).catch(function(e){
+      if(e.status===401)refresh().then(saveFR).catch(function(){});
+    });
+  }
   addEventListener('message',function(e){
     var d=e.data,fr=$('fr');
     if(!S||!d||d.tw!=='res'||!fr||e.source!==fr.contentWindow)return;

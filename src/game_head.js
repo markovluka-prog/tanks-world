@@ -60,3 +60,14 @@ function twPanel(){
   g.fillText('Карта',VW+TWP/2+2,HUD/2);
   g.restore();
 }
+/* Онлайн: танк человека из сети слушается его нажатий (их присылает меню), а не клавиатуры хоста. */
+function twHold(t){if(t&&t.net&&window.TWNH)return!!TWNH[t.net.id];return holdNow()}
+/* Скин любого танка: свой из TWSKIN, у других людей в сети из t.tw. */
+function twSkinT(t,p){
+  if(t===player)return twSkin(p);
+  var s=t&&t.tw;if(!s||!s.p)return p;
+  var o=Object.assign({},p,s.p);
+  if(s.rb){var h=Math.round(performance.now()/15)%360;o.b='hsl('+h+',78%,62%)';o.d='hsl('+h+',62%,36%)';o.l='hsl('+h+',90%,84%)'}
+  return o;
+}
+function twHasSkin(t){return t===player?!!(TWSKIN&&TWSKIN.p):!!(t&&t.tw&&t.tw.p)}

@@ -8,11 +8,13 @@
   from meta import apply; t = apply(t)    # из integrate.py перед записью
 """
 import json, os, re, sys
+from twlets import lets
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MARK = '<!-- tw-meta -->'
 
 # Скрипт в <head> каждой игры (скин, форма пули, след). TWSKIN подставляет меню при запуске.
+TAIL = open(os.path.join(HERE, 'game_tail.js'), encoding='utf8').read()
 HEAD = '<script>\n' + open(os.path.join(HERE, 'game_head.js'), encoding='utf8').read() + '</script>\n'
 # Конец матча: игра сообщает меню победу и число уничтоженных танков, меню начисляет монеты и опыт.
 RES = re.compile(r"rec\.games\+\+;if\(([^)]*)\)rec\.wins\+\+;rec\.stars\+=st;")
@@ -33,14 +35,14 @@ MM = ('x0=8,y0=VH-mh-8', 'x0=TWP?VW+Math.round((TWP-mw)/2):8,y0=TWP?14:VH-mh-8')
 DODGE_MM = ('x0=VW-mw-8,y0=VH-mh-34', 'x0=TWP?VW+Math.round((TWP-mw)/2):VW-mw-8,y0=TWP?14:VH-mh-34')
 FOX_PTR = ('/rc.width*VW,', '/rc.width*(VW+TWP),')
 
-STD = ("  const pal=Object.assign({},PAL[t.pal]);\n", "  let pal=Object.assign({},PAL[t.pal]);if(t===player)pal=twSkin(pal);\n")
+STD = ("  const pal=Object.assign({},PAL[t.pal]);\n", "  let pal=Object.assign({},PAL[t.pal]);pal=twSkinT(t,pal);\n")
 # Для каждой игры: строка, где выбирается палитра танка, и её замена.
 GAME = {
     'ctf': [STD], 'king': [STD], 'escort': [STD], 'points': [STD], 'race': [STD],
     'defense': [STD], 'barrelball': [STD],
-    'last': [("  const pal=Object.assign({},t.pal);\n", "  let pal=Object.assign({},t.pal);if(t===player)pal=twSkin(pal);\n")],
+    'last': [("  const pal=Object.assign({},t.pal);\n", "  let pal=Object.assign({},t.pal);pal=twSkinT(t,pal);\n")],
     'hide': [("  const pal=PAL[t.team?'red':(t===player?'me':'ally')];\n",
-              "  let pal=PAL[t.team?'red':(t===player?'me':'ally')];if(t===player)pal=twSkin(pal);\n"),
+              "  let pal=PAL[t.team?'red':(t===player?'me':'ally')];pal=twSkinT(t,pal);\n"),
              # надпись «бочка» стояла на краю плашки и вылезала на поле: плашка шире, текст внутри
              ("    rr(VW/2-34,y-9,68,18,8,'rgba(246,233,194,.9)','#b79b5c',2);\n    g.save();g.translate(VW/2,y);",
               "    const bw=player.dis?104:68,bx=player.dis?VW/2-26:VW/2;\n"
@@ -48,12 +50,12 @@ GAME = {
              ("g.fillText('бочка',VW/2+34,y)", "g.fillText('бочка',VW/2+16,y)")],
     # лис остаётся рыжим: это его роль
     'fox': [("  const pal=t.role==='fox'?PAL.fox:(t===player?PAL.me:PAL.ally);\n",
-             "  let pal=t.role==='fox'?PAL.fox:(t===player?PAL.me:PAL.ally);if(t===player&&t.role!=='fox')pal=twSkin(pal);\n")],
+             "  let pal=t.role==='fox'?PAL.fox:(t===player?PAL.me:PAL.ally);if(t.role!=='fox')pal=twSkinT(t,pal);\n")],
     'murder': [("  const pal=dead?{b:'#8d9298',d:'#585d63',l:'#b8bcc1'}:CP[t.ci];\n",
-                "  let pal=dead?{b:'#8d9298',d:'#585d63',l:'#b8bcc1'}:CP[t.ci];if(t===player&&!dead)pal=twSkin(pal);\n")],
+                "  let pal=dead?{b:'#8d9298',d:'#585d63',l:'#b8bcc1'}:CP[t.ci];if(!dead)pal=twSkinT(t,pal);\n")],
     # вышибала остаётся оранжевым: цвет показывает роль
-    'dodge': [("  const pal=PAL[t.role];\n", "  let pal=PAL[t.role];if(t===player&&t.role==='runner')pal=twSkin(pal);\n")],
-    'bridge': [("  const[b,d,l]=t.pal,", "  const[b,d,l]=t===player&&TWSKIN?(q=>[q.b,q.d,q.l])(twSkin({})):t.pal,")],
+    'dodge': [("  const pal=PAL[t.role];\n", "  let pal=PAL[t.role];if(t.role==='runner')pal=twSkinT(t,pal);\n")],
+    'bridge': [("  const[b,d,l]=t.pal,", "  const[b,d,l]=twHasSkin(t)?(q=>[q.b,q.d,q.l])(twSkinT(t,{})):t.pal,")],
     'practice': [("  const pal={b:'#4f9fe0',d:'#2b6aa6',l:'#9bd0f7',tr:'#3d4650'};\n",
                   "  const pal=twSkin({b:'#4f9fe0',d:'#2b6aa6',l:'#9bd0f7',tr:'#3d4650'});\n")],
 }
@@ -85,6 +87,30 @@ RACE = [
      "  }\n"),
 ]
 
+# Онлайн: танки людей из сети ходят по своим нажатиям (twHold), а не по клавиатуре хоста.
+NET = {
+    'race': [("if(t===player&&!t.done)stepPlayer(t,dt,racing)", "if((t===player||t.net)&&!t.done)stepPlayer(t,dt,racing)")],
+    'bridge': [("  if(t===player){\n    const hold=holdNow()", "  if(t===player||t.net){\n    const hold=twHold(t)")],
+    'murder': [("let thr=keyThrow;keyThrow=false;", "let thr=t===player&&keyThrow;if(t===player)keyThrow=false;")],
+}
+NET_DISPATCH = re.compile(r"if\(t\.kind==='player'\)(?=(step\w+\(t|t\.prev=))")
+NET_HOLD = re.compile(r"(const hold=|t\.prev=)holdNow\(\)")
+
+
+def patch_net(key, html):
+    for a, b in NET.get(key, []):
+        assert html.count(a) == 1, (key, a)
+        html = html.replace(a, b)
+    html, n = NET_DISPATCH.subn("if(t.kind==='player'||t.net)", html)
+    assert n or key in ('race', 'bridge'), key
+    html = NET_HOLD.sub(lambda m: m.group(1) + 'twHold(t)', html)
+    src = '\n'.join(re.findall(r'<script>\n([\s\S]*?)</script>', html))
+    vs = [v for v in dict.fromkeys(lets(src)) if v not in ('TWSKIN', 'TWP')]
+    cs = [c for c in ('ball',) if re.search(r'^const %s=\{' % c, src, re.M)]
+    tail = '<script>\nvar TWV=%s,TWC=%s;\n%s</script>\n' % (json.dumps(vs), json.dumps(cs), TAIL)
+    assert html.count('</body>') == 1, key
+    return html.replace('</body>', tail + '</body>')
+
 
 def patch_game(key, html):
     if 'function twSkin(' in html:
@@ -110,12 +136,15 @@ def patch_game(key, html):
     html = html.replace("g.fillText('\u2605 '+pl.wins", "g.fillText('Побед: '+pl.wins")
     assert '\u2605' not in html, key
     assert html.count('</head>') == 1, key
+    if key != 'practice':
+        html = patch_net(key, html)
     return html.replace('</head>', HEAD + '</head>')
 
 
 def patch_shell(t):
     css = open(os.path.join(HERE, 'account.css'), encoding='utf8').read()
     js = open(os.path.join(HERE, 'account.js'), encoding='utf8').read()
+    js += open(os.path.join(HERE, 'net.js'), encoding='utf8').read()
     def rep(a, b):
         nonlocal t
         assert t.count(a) == 1, a
@@ -128,6 +157,7 @@ def patch_shell(t):
         '    <span class="sp"></span>\n'
         '    <div id="tw-coins" title="Монеты"></div>\n'
         '    <button class="tw-btn" id="tw-lvl" aria-label="Уровень"></button>\n'
+        '    <button class="tw-btn pri" id="tw-online">Онлайн</button>\n'
         '    <button class="tw-btn blue" id="tw-shop">Магазин</button>\n'
         '  </div>\n')
     rep('<iframe id="fr"',
@@ -140,6 +170,9 @@ def patch_shell(t):
     rep('aria-label="В главное меню">&#8962;</button>', 'aria-label="В главное меню">' + house + '</button>')
     rep("back.innerHTML='&#8962;'", "back.innerHTML='" + house + "'")
     rep('  function open(k){\n', '  function open(k){\n    if(window.TW&&!TW.canOpen(k))return;\n')
+    # онлайн: меню открывает игру само (по приглашению или из комнаты), выход из игры = выход из комнаты
+    rep('  function close(){\n', '  function close(){\n    if(window.TWNET)TWNET.leave();\n')
+    rep('  rec();\n})();', '  window.twOpen=open;\n  rec();\n})();')
     rep("+', звёзд: '+(r.stars||0)", '')
     return t
 

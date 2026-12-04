@@ -1,0 +1,208 @@
+/* Онлайн: Supabase Realtime (каналы broadcast + presence), без своих таблиц.
+   tw-lobby  — кто сейчас в сети (для друзей и приглашений);
+   tw-r-КОД  — комната: игроки (presence) и сообщения игры (go / snap / end / in).
+   Хост — тот, кто раньше всех зашёл в комнату. Окно «Онлайн»: быстрая игра, своя комната по коду, друзья. */
+(function(){
+  var KEY='sb_publishable_yX0EWf3P33twsEOIH3gtfQ_eLynPpj-';
+  var WS='wss://cxhpcmgtvuhxhqhjryth.supabase.co/realtime/v1/websocket?apikey='+KEY+'&vsn=1.0.0';
+  var MAX={ctf:6,hide:6,king:6,escort:6,points:6,bridge:4,last:8,race:4,defense:4,fox:4,murder:8,dodge:8,barrelball:6};
+  var ORDER=['ctf','hide','king','race','bridge','points','escort','barrelball','dodge','last','fox','defense','murder'];
+  var ws=null,ref=0,hb=null,openQ=[],ch={},room=null,handlers={},myTy=null,allowG=null,selG=null,retry=0;
+  var lobby={},invites={};
+  function $(id){return document.getElementById(id)}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function me(){return window.TW&&TW.me?TW.me():null}
+
+  /* ---------- сокет ---------- */
+  function connect(){
+    if(ws&&(ws.readyState===0||ws.readyState===1))return;
+    try{ws=new WebSocket(WS)}catch(e){return}
+    ws.onopen=function(){
+      retry=0;
+      clearInterval(hb);hb=setInterval(function(){raw('phoenix','heartbeat',{})},25000);
+      Object.keys(ch).forEach(function(t){ch[t].joined=false;ch[t].pres={};joinNow(t)});
+      var q=openQ;openQ=[];q.forEach(function(m){ws.send(m)});
+    };
+    ws.onmessage=function(e){
+      var d;try{d=JSON.parse(e.data)}catch(x){return}
+      var c=ch[d.topic];if(!c)return;
+      if(d.event==='phx_reply'&&d.ref===c.jref){
+        if(d.payload&&d.payload.status==='ok'){c.joined=true;if(c.meta)track(d.topic)}
+        return;
+      }
+      if(d.event==='presence_state'){addPres(c,d.payload);c.onPres&&c.onPres()}
+      else if(d.event==='presence_diff'){addPres(c,d.payload.joins||{});
+        Object.keys(d.payload.leaves||{}).forEach(function(k){
+          var refs=(d.payload.leaves[k].metas||[]).map(function(m){return m.phx_ref});
+          if(c.pres[k]&&refs.indexOf(c.pres[k].phx_ref)>=0)delete c.pres[k];
+        });
+        c.onPres&&c.onPres()}
+      else if(d.event==='broadcast'&&d.payload)c.onMsg&&c.onMsg(d.payload.event,d.payload.payload||{});
+    };
+    ws.onclose=function(){
+      clearInterval(hb);ws=null;
+      if(Object.keys(ch).length)setTimeout(connect,Math.min(8000,500*Math.pow(2,retry++)));
+    };
+  }
+  function addPres(c,p){
+    Object.keys(p).forEach(function(k){var m=(p[k].metas||[]);if(m.length)c.pres[k]=m[m.length-1]});
+  }
+  function raw(topic,event,payload){
+    var m=JSON.stringify({topic:topic,event:event,payload:payload,ref:String(++ref)});
+    if(ws&&ws.readyState===1)ws.send(m);else{openQ.push(m);connect()}
+    return String(ref);
+  }
+  function joinNow(t){
+    var c=ch[t];
+    c.jref=raw(t,'phx_join',{config:{broadcast:{self:false,ack:false},presence:{key:c.key,enabled:true},private:false}});
+  }
+  function join(name,key,meta,onMsg,onPres){
+    var t='realtime:'+name;
+    ch[t]={key:key,meta:meta,onMsg:onMsg,onPres:onPres,pres:{},joined:false};
+    if(ws&&ws.readyState===1)joinNow(t);else connect();
+    return t;
+  }
+  function track(t){var c=ch[t];if(c&&c.joined)raw(t,'presence',{type:'presence',event:'track',payload:c.meta})}
+  function leaveCh(t){if(!ch[t])return;if(ch[t].joined)raw(t,'phx_leave',{});delete ch[t]}
+  function bcast(t,ev,p){if(ch[t]&&ch[t].joined)raw(t,'broadcast',{type:'broadcast',event:ev,payload:p})}
+
+  /* ---------- лобби: кто в сети ---------- */
+  var lobbyT=null,lobbyFor=null;
+  function lobbyMeta(){var m=me();return{n:m.name,g:room?room.g:'',r:room?room.code:''}}
+  function syncLobby(){
+    var m=me();
+    if(!m){if(lobbyT){leaveCh(lobbyT);lobbyT=null;lobbyFor=null}return}
+    if(lobbyFor!==m.id){
+      if(lobbyT)leaveCh(lobbyT);
+      lobbyFor=m.id;
+      lobbyT=join('tw-lobby',m.id,lobbyMeta(),onLobbyMsg,function(){lobby=ch[lobbyT]?ch[lobbyT].pres:{};if(!$('tw-m').hidden&&$('tw-on'))showOnline()});
+    }
+  }
+  function relobby(){if(lobbyT&&ch[lobbyT]){ch[lobbyT].meta=lobbyMeta();track(lobbyT)}}
+  function onLobbyMsg(ev,p){
+    var m=me();if(!m||p.to!==m.id)return;
+    if(ev==='inv'){
+      invites[p.from]=p;
+      TW.modal('<h2>Приглашение</h2><p><b>'+esc(p.fn)+'</b> зовёт тебя играть в «'+esc(TW.gname(p.g))+'».</p>'+
+        '<p>Карту, режим и ботов выбирает '+esc(p.fn)+'. Игра откроется, даже если у тебя она ещё закрыта.</p>'+
+        '<div class="tw-row"><button class="tw-btn pri" data-a="n-acc" data-id="'+esc(p.from)+'">Играть</button><button class="tw-btn" data-a="n-dec" data-id="'+esc(p.from)+'">Не сейчас</button></div>');
+    }else if(ev==='invno')TW.toast(esc(p.fn)+' сейчас не может играть');
+  }
+
+  /* ---------- комната ---------- */
+  function players(){
+    if(!room)return[];
+    var c=ch[room.t],m=me(),P=[];
+    var pres=c?c.pres:{};
+    Object.keys(pres).forEach(function(k){var x=pres[k];P.push({id:k,name:x.n,skin:x.s,ty:x.ty,j:x.j})});
+    if(m&&!pres[m.id])P.push({id:m.id,name:m.name,skin:m.skin,ty:myTy,j:room.j});
+    P.sort(function(a,b){return(a.j-b.j)||(a.id<b.id?-1:1)});
+    if(P[0])P[0].host=true;
+    return P;
+  }
+  function roomMeta(){var m=me();return{n:m.name,s:m.skin,ty:myTy,j:room.j,g:room.g}}
+  function enterRoom(g,code,cb){
+    leaveRoom(true);
+    var m=me();if(!m)return;
+    room={g:g,code:code,j:Date.now(),t:null};
+    room.t=join('tw-r-'+code,m.id,roomMeta(),function(ev,p){var h=handlers[ev];if(h)try{h(p)}catch(e){console.error(e)}},
+      function(){if(handlers.players)try{handlers.players()}catch(e){}cb&&cb();cb=null});
+    relobby();
+  }
+  function leaveRoom(quiet){
+    if(!room)return;
+    leaveCh(room.t);room=null;handlers={};allowG=null;relobby();
+  }
+  function openGame(g){
+    allowG=g;handlers={};
+    if(window.twOpen)twOpen(g);
+  }
+  function code4(){var A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='';var r=new Uint32Array(5);crypto.getRandomValues(r);for(var i=0;i<5;i++)s+=A[r[i]%A.length];return s}
+  function quick(g,n){
+    n=n||1;
+    enterRoom(g,'Q'+g.toUpperCase()+(n>1?n:''),null);
+    var t=room.t;
+    setTimeout(function(){
+      if(!room||room.t!==t)return;
+      var P=players(),m=me(),i=P.findIndex(function(p){return p.id===m.id});
+      if(i>=(MAX[g]||4)&&n<6){quick(g,n+1);return}
+      TW.closeModal();openGame(g);
+    },1300);
+  }
+  function create(g){enterRoom(g,code4(),null);TW.closeModal();openGame(g)}
+  function joinCode(code){
+    code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if(!code)return;
+    var m=me();if(!m)return;
+    leaveRoom(true);
+    var t=join('tw-r-'+code,'peek-'+m.id,null,null,null),c=ch[t];
+    setTimeout(function(){
+      var g=null;Object.keys(c.pres).forEach(function(k){if(c.pres[k].g)g=c.pres[k].g});
+      leaveCh(t);
+      if(!g){TW.toast('Комната '+esc(code)+' не найдена');return}
+      TW.closeModal();enterRoom(g,code,function(){openGame(g)});
+    },1300);
+  }
+  function invite(id,g){
+    var m=me();if(!m||!lobbyT)return;
+    if(!room||room.g!==g)create(g);
+    bcast(lobbyT,'inv',{to:id,from:m.id,fn:m.name,g:g,code:room.code});
+    TW.toast('Приглашение отправлено');
+  }
+
+  /* ---------- окно «Онлайн» ---------- */
+  function avail(){var m=me();return ORDER.filter(function(g){return TW.canPlay(g)})}
+  function showOnline(){
+    var m=me();if(!m){TW.login();return}
+    var G=avail();if(!selG||G.indexOf(selG)<0)selG=G[0];
+    var fr=TW.friends(),fid={};fr.forEach(function(f){fid[f.id]=1});
+    var on=Object.keys(lobby).filter(function(k){return k!==m.id});
+    function row(id,n,isF){
+      var p=lobby[id],st=p?(p.g?'играет: '+TW.gname(p.g):'в сети'):'не в сети';
+      return'<div class="tw-q'+(p?' ok':'')+'"><span><b>'+esc(n)+'</b> <span class="pr">'+st+'</span></span><span class="rw">'+
+        (p?'<button class="tw-btn blue" data-a="n-inv" data-id="'+esc(id)+'">Позвать</button>':'')+'</span><span class="rw">'+
+        (isF?'<button class="tw-btn" data-a="n-unf" data-id="'+esc(id)+'" title="Убрать из друзей">&#10005;</button>':'<button class="tw-btn pri" data-a="n-add" data-id="'+esc(id)+'">В друзья</button>')+'</span></div>';
+    }
+    var others=on.filter(function(k){return!fid[k]});
+    TW.modal('<h2 id="tw-on">Онлайн</h2>'+
+      '<p>Игра</p><div class="tw-tabs">'+G.map(function(g){return'<button class="tw-btn'+(g===selG?' blue':'')+'" data-a="n-g" data-id="'+g+'">'+esc(TW.gname(g))+'</button>'}).join('')+'</div>'+
+      '<div class="tw-row"><button class="tw-btn pri" data-a="n-quick">Быстрая игра</button><button class="tw-btn blue" data-a="n-new">Своя комната</button>'+
+      '<input class="tw-in" id="tw-code" placeholder="Код комнаты" maxlength="8" style="width:150px;text-transform:uppercase"><button class="tw-btn" data-a="n-code">Войти</button></div>'+
+      '<p>Свободные места в матче займут боты. Карту, режим и ботов выбирает хост, а свой тип танка (если он есть в игре) каждый выбирает сам.</p>'+
+      '<h2 style="font-size:20px">Друзья</h2><div class="tw-qs">'+(fr.length?fr.map(function(f){return row(f.id,lobby[f.id]?lobby[f.id].n:f.n,true)}).join(''):'<p>Пока никого. Добавь из списка ниже.</p>')+'</div>'+
+      '<h2 style="font-size:20px">Сейчас в сети</h2><div class="tw-qs">'+(others.length?others.map(function(k){return row(k,lobby[k].n,false)}).join(''):'<p>Кроме тебя никого.</p>')+'</div>',true);
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('[data-a^="n-"]');if(!b)return;
+    var a=b.dataset.a,id=b.dataset.id;
+    if(a==='n-g'){selG=id;showOnline()}
+    else if(a==='n-quick')quick(selG);
+    else if(a==='n-new')create(selG);
+    else if(a==='n-code')joinCode($('tw-code').value);
+    else if(a==='n-inv')invite(id,selG);
+    else if(a==='n-add'){var p=lobby[id];if(p){TW.addFriend(id,p.n);showOnline()}}
+    else if(a==='n-unf'){TW.delFriend(id);showOnline()}
+    else if(a==='n-acc'){var v=invites[id];delete invites[id];if(v){TW.closeModal();enterRoom(v.g,v.code,function(){openGame(v.g)})}}
+    else if(a==='n-dec'){var w=invites[id];delete invites[id];TW.closeModal();var m=me();if(w&&m)bcast(lobbyT,'invno',{to:w.from,fn:m.name})}
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='tw-code')joinCode(e.target.value)});
+
+  /* ---------- для игры (iframe) и меню ---------- */
+  window.TWNET={
+    me:function(){var m=me();return m?m.id:''},
+    name:function(){var m=me();return m?m.name:''},
+    host:function(){var P=players(),m=me();return!room||!P.length||!m||P[0].id===m.id},
+    players:players,
+    code:function(){return room?room.code:''},
+    send:function(ev,p){if(room)bcast(room.t,ev,p)},
+    bind:function(h){handlers=h||{}},
+    myType:function(){return myTy},
+    setType:function(v){if(v===myTy||!room)return;myTy=v;if(ch[room.t]){ch[room.t].meta=roomMeta();track(room.t)}},
+    active:function(g){return!!room&&room.g===g},
+    allow:function(g){return allowG===g},
+    leave:function(){leaveRoom()},
+    show:showOnline
+  };
+  var btn=$('tw-online');if(btn)btn.addEventListener('click',showOnline);
+  setInterval(syncLobby,2000);setTimeout(syncLobby,300);
+})();
