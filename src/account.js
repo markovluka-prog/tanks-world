@@ -1,9 +1,9 @@
 (function(){
-  /* Аккаунт = одно секретное число. Сервера нет. Текущее число лежит в cookie 'tw_code' до нажатия «Выйти»
-     (нужен http, например localhost: для file:// Chrome cookie не хранит).
-     Число = [id 24 бита][зашифрованные данные + контрольная сумма].
-     Из id генерируются пароль и имя по умолчанию, им же задаётся ключ шифра.
-     Любое изменение даёт новое число, оно сразу перезаписывается в cookie. */
+  /* Аккаунт = одно секретное число (монеты, опыт, покупки, имя зашифрованы внутри). Сервера нет.
+     Число шифруется паролем игрока (PBKDF2 + AES-GCM) и лежит в cookie 'tw_save'.
+     «Запомнить на этом устройстве» кладёт ключ в cookie 'tw_key', чтобы не спрашивать пароль.
+     Перенос на другое устройство: файл сохранения (тот же шифр) или резервный код (само число).
+     Нужен https или http://localhost: иначе браузер не даёт шифровать (crypto.subtle). */
   var B=BigInt;
   var WELCOME=50,DAILY=50,IDB=24,CKB=16;
   /* старые форматы: только читаем */
@@ -102,7 +102,6 @@
   }
   function genName(id){var r=rng('tw-name|'+id);return[r()%ADJ.length,r()%NOUN.length,r()%90]}
   function nameOf(s){return ADJ[s.adj]+' '+NOUN[s.noun]+' '+(10+s.nn)}
-  function pwOf(id){var r=rng('tw-pw|'+id),A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',o='';for(var i=0;i<6;i++)o+=A[r()%A.length];return o}
   function fmt(c){return c.replace(/(\d{5})(?=\d)/g,'$1 ')}
   function today(){var d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5)&0xffff}
   function pl(n,a,b,c){var m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c}
@@ -125,15 +124,74 @@
   }
   function rollDay(){if(S.qday!==today()){S.qday=today();S.qm=S.qw=S.qk=S.qg=S.qd=0}}
 
-  /* ---------- cookie ---------- */
-  function getCookie(){var m=document.cookie.match(/(?:^|;\s*)tw_code=(\d+)/);return m?m[1]:null}
-  function store(v){try{document.cookie=KEY+'='+(v||'')+';path=/;SameSite=Lax;max-age='+(v?400*864e2:0)}catch(e){}}
-  function load(){
-    var c=null;try{c=getCookie()}catch(e){}
-    try{var o=localStorage.getItem(KEY);if(o){localStorage.removeItem(KEY);if(!c)c=o}}catch(e){}
-    return c;
+  /* ---------- пароль и хранение ---------- */
+  var KEYC=null,SALT=null,REM=false,saving=Promise.resolve(),pendingSave=null,ITER=250000;
+  function ck(n){var m=document.cookie.match(new RegExp('(?:^|;\\s*)'+n+'=([^;]*)'));return m&&m[1]?decodeURIComponent(m[1]):null}
+  function setCk(n,v){try{document.cookie=n+'='+(v?encodeURIComponent(v):'')+';path=/;SameSite=Strict;max-age='+(v?400*864e2:0)}catch(e){}}
+  function b64(u){var s='';for(var i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+  function unb64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+  function rnd(n){var u=new Uint8Array(n);crypto.getRandomValues(u);return u}
+  function derive(pw,salt){
+    return crypto.subtle.importKey('raw',new TextEncoder().encode(pw.normalize('NFC')),'PBKDF2',false,['deriveKey']).then(function(base){
+      return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:ITER,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['encrypt','decrypt']);
+    });
   }
-  function commit(){code=S?encode(S):'';store(S?code:null);bar()}
+  function parseSave(v){
+    var p=String(v||'').trim().split('.');
+    if(p.length!==4||p[0]!=='1')return null;
+    try{return{salt:unb64(p[1]),iv:unb64(p[2]),ct:unb64(p[3]),raw:p.join('.')}}catch(e){return null}
+  }
+  function seal(){
+    if(!S||!KEYC)return;
+    var iv=rnd(12),k=KEYC,salt=SALT;
+    return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,new TextEncoder().encode(code)).then(function(ct){
+      if(k===KEYC)setCk('tw_save','1.'+b64(salt)+'.'+b64(iv)+'.'+b64(new Uint8Array(ct)));
+    });
+  }
+  function unseal(sv,key){return crypto.subtle.decrypt({name:'AES-GCM',iv:sv.iv},key,sv.ct).then(function(pt){return decode(new TextDecoder().decode(pt))})}
+  function remember(on){
+    REM=!!on;
+    if(REM&&KEYC){var k=KEYC;crypto.subtle.exportKey('raw',k).then(function(r){if(REM&&k===KEYC)setCk('tw_key',b64(new Uint8Array(r)))})}
+    else setCk('tw_key',null);
+  }
+  function commit(){
+    code=S?encode(S):'';bar();
+    if(S&&KEYC)saving=saving.then(seal,seal);
+  }
+  function setPassword(pw,rem){ /* новый пароль для текущего S */
+    SALT=rnd(16);
+    return derive(pw,SALT).then(function(k){
+      KEYC=k;commit();remember(rem);
+      setCk('tw_code',null);try{localStorage.removeItem(KEY)}catch(e){} /* следы старой версии без пароля */
+    });
+  }
+  function checkPw(){
+    var a=$('tw-pw').value,b=$('tw-pw2').value;
+    if(a.length<6){err('Пароль должен быть не короче 6 символов');return null}
+    if(a!==b){err('Пароли не совпадают');return null}
+    return a;
+  }
+  function busy(btn,on){if(btn){btn.disabled=on;if(on){btn.dataset.t=btn.textContent;btn.textContent='Секунду…'}else if(btn.dataset.t)btn.textContent=btn.dataset.t}}
+  function exportFile(){
+    saving.then(function(){
+      var v=ck('tw_save');if(!v)return;
+      var blob=new Blob(['Танчики: файл сохранения аккаунта «'+nameOf(S)+'».\nОткрыть: «Загрузить файл сохранения» на экране входа, затем ввести пароль.\n'+v+'\n'],{type:'text/plain'});
+      var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tanks-'+nameOf(S).replace(/\s+/g,'-')+'.txt';
+      document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000);
+    });
+  }
+  function importFile(){
+    var f=document.createElement('input');f.type='file';f.accept='.txt,text/plain';
+    f.onchange=function(){
+      var file=f.files&&f.files[0];if(!file)return;
+      file.text().then(function(t){
+        var m=t.match(/(^|\s)(1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)/),sv=m&&parseSave(m[2]);
+        if(!sv){toast('Это не файл сохранения');return}
+        showLogin(sv,'Сохранение из файла');
+      });
+    };
+    f.click();
+  }
   function owns(m,i){return!!(m>>i&1)}
 
   /* ---------- связь с игрой ---------- */
@@ -243,20 +301,43 @@
   function closeModal(){if(mustPick)return;$('tw-m').hidden=true;$('tw-m').innerHTML=''}
   function err(t){var e=$('tw-m').querySelector('.tw-err');if(e)e.textContent=t}
 
+  function remBox(on){return '<label class="tw-chk"><input type="checkbox" id="tw-rem"'+(on?' checked':'')+'> Запомнить на этом устройстве (не спрашивать пароль)</label>'}
   function showWelcome(){
-    modal('<h2>Танчики: аккаунт</h2>'+
-      '<p>Аккаунт — это одно секретное число. Из него получаются твоё имя (его можно поменять в конструкторе) и пароль, а внутри зашифрованы монеты, уровень, скины и победы. Число запоминается в этом браузере, пока не нажмёшь «Выйти». Запиши его, чтобы вернуться в аккаунт после выхода или с другого устройства.</p>'+
-      '<div class="tw-row"><button class="tw-btn pri" data-a="new">Создать аккаунт</button></div>'+
-      '<label class="tw-lbl">Уже есть число? Введи его<input class="tw-in" id="tw-in" inputmode="numeric" autocomplete="off" placeholder="00000 00000 ..."></label>'+
+    var sv=parseSave(ck('tw_save'));
+    if(sv)return showLogin(sv,'С возвращением!');
+    modal('<h2>Танчики</h2>'+
+      '<p>Создай аккаунт: в нём копятся монеты, опыт и покупки. Аккаунт защищён паролем, и войти в него можешь только ты. Сервера нет: всё хранится в этом браузере.</p>'+
+      '<div class="tw-row"><button class="tw-btn pri" data-a="newform">Создать аккаунт</button></div>'+
+      '<div class="tw-row"><button class="tw-link" data-a="import">Загрузить файл сохранения</button><button class="tw-link" data-a="codeform">Войти по резервному коду</button></div>',false,true);
+  }
+  function showLogin(sv,title){
+    pendingSave=sv;
+    modal('<h2>'+title+'</h2><p>Введи пароль от аккаунта.</p>'+
+      '<label class="tw-lbl">Пароль<input class="tw-in" id="tw-pw" type="password" autocomplete="current-password"></label>'+
+      remBox(false)+'<div class="tw-err"></div>'+
+      '<div class="tw-row"><button class="tw-btn pri" data-a="login" data-enter>Войти</button></div>'+
+      '<div class="tw-row"><button class="tw-link" data-a="import">Загрузить файл сохранения</button><button class="tw-link" data-a="codeform">Войти по резервному коду</button><button class="tw-link" data-a="newform">Новый аккаунт</button></div>',false,true);
+  }
+  function pwForm(title,text,action){
+    var other=action==='create'&&ck('tw_save');
+    modal('<h2>'+title+'</h2><p>'+text+'</p>'+
+      (other?'<p style="color:#a8372f">Аккаунт, который уже сохранён в этом браузере, будет заменён. Если он нужен, сначала войди в него и скачай файл сохранения.</p>':'')+
+      '<label class="tw-lbl">Пароль: не короче 6 символов, лучше 3–4 слова<input class="tw-in" id="tw-pw" type="password" autocomplete="new-password"></label>'+
+      '<label class="tw-lbl">Повтори пароль<input class="tw-in" id="tw-pw2" type="password" autocomplete="new-password"></label>'+
+      remBox(action==='chpw'&&REM)+'<div class="tw-err"></div>'+
+      '<div class="tw-row"><button class="tw-btn pri" data-a="'+action+'" data-enter>Готово</button>'+(action==='create'?'<button class="tw-btn" data-a="back">Назад</button>':'')+'</div>',false,action!=='chpw');
+  }
+  function showCodeForm(){
+    modal('<h2>Резервный код</h2><p>Введи длинное число из окна аккаунта.</p>'+
+      '<label class="tw-lbl">Код<input class="tw-in" id="tw-in" inputmode="numeric" autocomplete="off" placeholder="00000 00000 ..."></label>'+
       '<div class="tw-err"></div>'+
-      '<div class="tw-row"><button class="tw-btn blue" data-a="enter" data-enter>Войти</button></div>',false,true);
+      '<div class="tw-row"><button class="tw-btn pri" data-a="enter" data-enter>Дальше</button><button class="tw-btn" data-a="back">Назад</button></div>',false,true);
   }
   function showCreated(){
     modal('<h2>Аккаунт создан!</h2>'+
-      '<div class="tw-hero">'+tankSvg(SK[S.skin])+'<div><div class="n">'+esc(nameOf(S))+'</div><p>Пароль: <b>'+pwOf(S.id)+'</b></p></div></div>'+
-      '<p>Твоё секретное число. Только по нему можно вернуться в аккаунт:</p>'+codeBox()+
-      '<p>После игр и покупок число меняется, потому что внутри него монеты. Браузер сам запоминает новое, а посмотреть его можно в окне аккаунта.</p>'+
-      '<div class="tw-row"><button class="tw-btn pri" data-a="close">Я записал, играть!</button><button class="tw-btn" data-a="help">Как получить монеты</button></div>');
+      '<div class="tw-hero">'+tankSvg(SK[S.skin])+'<div><div class="n">'+esc(nameOf(S))+'</div><p>Имя можно поменять в окне аккаунта.</p></div></div>'+
+      '<p>Аккаунт защищён твоим паролем. Чтобы играть на другом устройстве, скачай в окне аккаунта файл сохранения и открой его там.</p>'+
+      '<div class="tw-row"><button class="tw-btn pri" data-a="close">Играть!</button><button class="tw-btn" data-a="help">Как получить монеты</button></div>');
   }
   function sel(id,list,v){
     return '<select class="tw-in" id="'+id+'">'+list.map(function(t,i){return'<option value="'+i+'"'+(i===v?' selected':'')+'>'+t+'</option>'}).join('')+'</select>';
@@ -279,7 +360,7 @@
     var daily=S.day!==today(),lv=level(S),x=xp(S),a=need(lv),b=need(lv+1),nown=bits(S.owned)+bits(S.ob)+bits(S.ot)-3;
     var next=GORD.filter(function(g){return UNL[g]===lv+1}).map(function(g){return GNAME[g]});
     modal('<h2>Аккаунт</h2>'+
-      '<div class="tw-hero">'+tankSvg(SK[S.skin])+'<div><div class="n" id="tw-name">'+esc(nameOf(S))+'</div><p>Пароль: <b>'+pwOf(S.id)+'</b></p></div></div>'+
+      '<div class="tw-hero">'+tankSvg(SK[S.skin])+'<div><div class="n" id="tw-name">'+esc(nameOf(S))+'</div></div></div>'+
       '<div class="tw-lv"><b>Уровень '+lv+'</b><span class="xpb big"><i style="width:'+Math.round(100*(x-a)/(b-a))+'%"></i></span><span>'+(x-a)+'/'+(b-a)+' опыта</span></div>'+
       (next.length?'<p>На '+(lv+1)+' уровне откроется: '+next.join(', ')+'. Опыт: 20 за матч и ещё 30 за победу.</p>':'<p>Все игры открыты!</p>')+
       '<div class="tw-stats"><div><b>'+S.coins+'</b>монет</div><div><b>'+S.games+'</b>игр</div><div><b>'+S.wins+'</b>побед</div><div><b>'+nown+'</b>покупок</div></div>'+
@@ -289,9 +370,13 @@
       '<h2 style="font-size:18px">Конструктор имени</h2>'+
       '<div class="tw-name">'+sel('tw-adj',ADJ,S.adj)+sel('tw-noun',NOUN,S.noun)+sel('tw-nn',NN,S.nn)+'</div>'+
       '<div class="tw-row"><button class="tw-btn blue" data-a="rname">Случайное</button><button class="tw-btn pri" data-a="sname" id="tw-sname" disabled>Сохранить имя</button></div>'+
-      '<h2 style="font-size:18px">Секретное число</h2>'+codeBox()+
-      '<p style="font-size:12px">Число меняется после игр и покупок. Браузер помнит его до нажатия «Выйти»; перед выходом запиши текущее число.</p>'+
-      '<div class="tw-row"><button class="tw-btn" data-a="logout">Выйти</button></div>');
+      '<h2 style="font-size:18px">Защита и перенос</h2>'+
+      '<label class="tw-chk"><input type="checkbox" id="tw-rem2"'+(REM?' checked':'')+'> Запомнить на этом устройстве (не спрашивать пароль)</label>'+
+      '<div class="tw-row"><button class="tw-btn blue" data-a="export">Скачать файл сохранения</button><button class="tw-btn" data-a="chpwform">Сменить пароль</button></div>'+
+      '<p style="font-size:12px">Файл сохранения зашифрован паролем: открыть его на другом устройстве можно только с паролем.</p>'+
+      '<details><summary style="cursor:pointer;font-size:14px">Резервный код</summary>'+
+      '<p style="font-size:12px;margin:6px 0">По этому числу можно войти без пароля, поэтому никому его не показывай. Оно меняется после игр и покупок.</p>'+codeBox()+'</details>'+
+      '<div class="tw-row"><button class="tw-btn" data-a="logout">Выйти</button><span style="flex:1"></span><button class="tw-btn" data-a="forget">Удалить с этого устройства</button></div>');
   }
   function showHelp(){
     var rows=[['Сыграть матч','+10'],['Победа','+25'],['Уничтоженный танк','+3 (до 15 за матч)'],['Задание дня','+30…80, три задания каждый день'],['Новый уровень','+50'],['Ежедневный бонус','+'+DAILY+' раз в день (в окне аккаунта)']];
@@ -328,21 +413,52 @@
   function act(a,id,btn){
     switch(a){
       case'close':mustPick=false;closeModal();break;
-      case'new':{
+      case'newform':pwForm('Новый аккаунт','Придумай пароль. Без него в аккаунт не войти, поэтому запомни его.','create');break;
+      case'back':pendingSave=null;showWelcome();break;
+      case'codeform':showCodeForm();break;
+      case'import':importFile();break;
+      case'export':exportFile();break;
+      case'chpwform':pwForm('Сменить пароль','Старый пароль перестанет работать, а старые файлы сохранения откроются только старым паролем.','chpw');break;
+      case'create':{
+        var pw=checkPw();if(!pw)return;
         var r=new Uint32Array(1);crypto.getRandomValues(r);
-        var nid=r[0]&0xffffff,g=genName(nid);
+        var nid=r[0]&0xffffff,g=genName(nid),rem=$('tw-rem').checked;
+        busy(btn,true);
         S={id:nid,ver:3,coins:WELCOME,games:0,wins:0,day:0,owned:1,skin:0,ob:1,bs:0,ot:1,bt:0,adj:g[0],noun:g[1],nn:g[2],qday:0,qm:0,qw:0,qk:0,qg:0,qd:0};
-        commit();showCreated();toast('<i class="coin"></i>+'+WELCOME);break;
+        setPassword(pw,rem).then(function(){mustPick=false;showCreated();toast('<i class="coin"></i>+'+WELCOME)});
+        break;
+      }
+      case'login':{
+        var sv=pendingSave,pw2=$('tw-pw').value,rem2=$('tw-rem').checked;
+        if(!sv||!pw2)return err('Введи пароль');
+        busy(btn,true);
+        derive(pw2,sv.salt).then(function(k){
+          return unseal(sv,k).then(function(st){
+            if(!st)throw 0;
+            S=st;KEYC=k;SALT=sv.salt;pendingSave=null;setCk('tw_save',sv.raw);
+            commit();remember(rem2);mustPick=false;closeModal();
+          });
+        }).catch(function(){busy(btn,false);err('Неверный пароль')});
+        break;
       }
       case'enter':{
-        var s=decode($('tw-in').value);
-        if(!s)return err('Такого числа нет. Проверь цифры.');
-        S=s;commit();mustPick=false;closeModal();break;
+        var st=decode($('tw-in').value);
+        if(!st)return err('Такого кода нет. Проверь цифры.');
+        S=st;KEYC=null;bar();
+        pwForm('Придумай пароль','Код подошёл! Теперь придумай пароль: дальше вход будет по нему.','setpw');
+        break;
+      }
+      case'setpw':case'chpw':{
+        var pw3=checkPw();if(!pw3)return;
+        busy(btn,true);
+        setPassword(pw3,$('tw-rem').checked).then(function(){mustPick=false;if(a==='chpw'){showAccount();toast('Пароль изменён')}else closeModal()});
+        break;
       }
       case'copy':copy();break;
-      case'logout':
-        if(btn&&!btn.dataset.sure){btn.dataset.sure=1;btn.textContent='Точно выйти? Число сотрётся из браузера';btn.classList.add('warn');return}
-        S=null;commit();showWelcome();break;
+      case'logout':S=null;KEYC=null;remember(false);bar();showWelcome();break;
+      case'forget':
+        if(btn&&!btn.dataset.sure){btn.dataset.sure=1;btn.textContent='Точно? Без файла сохранения аккаунт не вернуть';btn.classList.add('warn');return}
+        S=null;KEYC=null;remember(false);setCk('tw_save',null);bar();showWelcome();break;
       case'acc':showAccount();break;
       case'help':showHelp();break;
       case'shop':showShop();break;
@@ -368,7 +484,10 @@
     if(b&&$('tw-m').contains(b)){e.preventDefault();act(b.dataset.a,b.dataset.id,b);return}
     if(e.target===$('tw-m'))closeModal();
   });
-  document.addEventListener('change',function(e){if(/^tw-(adj|noun|nn)$/.test(e.target.id))namePreview()});
+  document.addEventListener('change',function(e){
+    if(/^tw-(adj|noun|nn)$/.test(e.target.id))namePreview();
+    if(e.target.id==='tw-rem2')remember(e.target.checked);
+  });
   document.addEventListener('keydown',function(e){
     if($('tw-m').hidden)return;
     if(e.code==='Escape'){closeModal();e.stopPropagation()}
@@ -378,7 +497,26 @@
   $('tw-lvl').addEventListener('click',showAccount);
   $('tw-shop').addEventListener('click',showShop);
 
-  S=(function(){var c=load();return c?decode(c):null})();
-  commit(); /* старое число сразу переписывается в новый формат */
-  if(!S)showWelcome();
+  /* ---------- запуск ---------- */
+  bar();
+  (function(){
+    if(!(window.crypto&&crypto.subtle)){
+      modal('<h2>Открой игру через localhost</h2><p>Браузер разрешает шифровать аккаунт только на https или http://localhost. Сейчас страница открыта по-другому (например, как файл).</p>',false,true);
+      return;
+    }
+    var sv=parseSave(ck('tw_save')),kr=ck('tw_key'),old=null;
+    try{old=ck('tw_code')||localStorage.getItem(KEY)}catch(e){}
+    /* освежаем cookie при каждом открытии: срок (400 дней, в Safari 7) отсчитывается заново */
+    if(sv)setCk('tw_save',sv.raw);
+    if(kr)setCk('tw_key',kr);
+    if(sv&&kr){ /* запомненное устройство */
+      crypto.subtle.importKey('raw',unb64(kr),'AES-GCM',true,['encrypt','decrypt']).then(function(k){
+        return unseal(sv,k).then(function(st){if(!st)throw 0;S=st;KEYC=k;SALT=sv.salt;REM=true;commit()});
+      }).catch(function(){setCk('tw_key',null);showWelcome()});
+    }else if(sv)showWelcome();
+    else if(old&&decode(old)){ /* прошлая версия: число лежало открыто, просим задать пароль */
+      S=decode(old);bar();
+      pwForm('Придумай пароль','Теперь аккаунт защищается паролем, и войти в него сможешь только ты.','setpw');
+    }else showWelcome();
+  })();
 })();

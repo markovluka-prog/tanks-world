@@ -103,6 +103,10 @@ def patch_shell(t):
     shell = '<script>\n(function(){\n  var home='
     rep(shell, MARK + '\n<script>\n' + js + '</script>\n' + shell)
     rep('fr.srcdoc=window.GAMES[k];', 'fr.srcdoc=window.TW?TW.inject(window.GAMES[k],k):window.GAMES[k];')
+    house = ('<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">'
+             '<path d="M3 11.5L12 4l9 7.5"/><path d="M5.5 10v9.5h5V14h3v5.5h5V10"/></svg>')
+    rep('aria-label="В главное меню">&#8962;</button>', 'aria-label="В главное меню">' + house + '</button>')
+    rep("back.innerHTML='&#8962;'", "back.innerHTML='" + house + "'")
     rep('  function open(k){\n', '  function open(k){\n    if(window.TW&&!TW.canOpen(k))return;\n')
     rep("+', звёзд: '+(r.stars||0)", '')
     return t
