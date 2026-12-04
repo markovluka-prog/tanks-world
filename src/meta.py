@@ -12,13 +12,26 @@ import json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 MARK = '<!-- tw-meta -->'
 
-# Скрипт в <head> каждой игры. TWSKIN подставляет меню при запуске (TW.inject), хранилищ нет.
-HEAD = ("<script>\nvar TWSKIN;\n"
-        "function twSkin(p){if(!TWSKIN||!TWSKIN.p)return p;var o=Object.assign({},p,TWSKIN.p);"
-        "if(TWSKIN.rb){var h=Math.round(performance.now()/15)%360;o.b='hsl('+h+',78%,62%)';o.d='hsl('+h+',62%,36%)';o.l='hsl('+h+',90%,84%)'}return o}\n"
-        "</script>\n")
-# Конец матча: игра сообщает меню победу и звёзды, меню начисляет монеты.
+# Скрипт в <head> каждой игры (скин, форма пули, след). TWSKIN подставляет меню при запуске.
+HEAD = '<script>\n' + open(os.path.join(HERE, 'game_head.js'), encoding='utf8').read() + '</script>\n'
+# Конец матча: игра сообщает меню победу и число уничтоженных танков, меню начисляет монеты и опыт.
 RES = re.compile(r"rec\.games\+\+;if\(([^)]*)\)rec\.wins\+\+;rec\.stars\+=st;")
+
+BUL = re.compile(r"rr\(-6,-3\.5,12,7,3\.5,([^,]+),([^,]+),2\)")
+STARS = [("'<div class=\"stars\">'+'\u2605'.repeat(st)+'<i>'+'\u2605'.repeat(3-st)+'</i></div>", "'"),
+         ("+', звёзд: '+rec.stars+'", "+'")]
+
+FIT = [
+    (',VW=480,', ',VW=twView(WW),'),
+    ('cv.width=VW*S;', 'cv.width=(VW+TWP)*S;'),
+    ('Math.min(stage.clientWidth/VW,', 'Math.min(stage.clientWidth/(VW+TWP),'),
+    ("cv.style.width=Math.floor(VW*k)+'px'", "cv.style.width=Math.floor((VW+TWP)*k)+'px'"),
+    ('g.rect(0,HUD,VW,VH);g.clip()', 'g.rect(0,HUD,VW,VH);if(TWP)g.rect(VW,0,TWP,H);g.clip()'),
+    ('function drawMinimap(){', 'function drawMinimap(){twPanel();'),
+]
+MM = ('x0=8,y0=VH-mh-8', 'x0=TWP?VW+Math.round((TWP-mw)/2):8,y0=TWP?14:VH-mh-8')
+DODGE_MM = ('x0=VW-mw-8,y0=VH-mh-34', 'x0=TWP?VW+Math.round((TWP-mw)/2):VW-mw-8,y0=TWP?14:VH-mh-34')
+FOX_PTR = ('/rc.width*VW,', '/rc.width*(VW+TWP),')
 
 STD = ("  const pal=Object.assign({},PAL[t.pal]);\n", "  let pal=Object.assign({},PAL[t.pal]);if(t===player)pal=twSkin(pal);\n")
 # Для каждой игры: строка, где выбирается палитра танка, и её замена.
@@ -49,7 +62,21 @@ def patch_game(key, html):
         html = html.replace(a, b)
     if key != 'practice':
         assert len(RES.findall(html)) == 1, key
-        html = RES.sub(lambda m: "try{parent.postMessage({tw:'res',w:(%s)?1:0,s:st},'*')}catch(e){}" % m.group(1) + m.group(0), html)
+        html = RES.sub(lambda m: "try{parent.postMessage({tw:'res',w:(%s)?1:0,k:(typeof stats!=='undefined'&&stats&&stats.kills)|0},'*')}catch(e){}" % m.group(1) + m.group(0), html)
+    # пуля игрока рисуется через twBullet (форма и след из магазина)
+    if key not in ('bridge', 'race', 'dodge'):
+        n = len(BUL.findall(html)); assert n == 1, (key, n)
+        html = BUL.sub(lambda m: 'twBullet(b,%s,%s)' % (m.group(1), m.group(2)), html)
+    # под экран и мини-карта сбоку
+    if key not in ('bridge', 'practice'):
+        for a, b in FIT + ([DODGE_MM] if key == 'dodge' else [MM]) + ([FOX_PTR] if key == 'fox' else []):
+            assert html.count(a) == 1, (key, a)
+            html = html.replace(a, b)
+    # звёзд больше нет
+    for a, b in STARS:
+        html = html.replace(a, b)
+    html = html.replace("g.fillText('\u2605 '+pl.wins", "g.fillText('Побед: '+pl.wins")
+    assert '\u2605' not in html, key
     assert html.count('</head>') == 1, key
     return html.replace('</head>', HEAD + '</head>')
 
@@ -68,13 +95,16 @@ def patch_shell(t):
         '    <button class="tw-btn" id="tw-acc" aria-label="Аккаунт"></button>\n'
         '    <span class="sp"></span>\n'
         '    <div id="tw-coins" title="Монеты"></div>\n'
-        '    <button class="tw-btn blue" id="tw-shop">Скины</button>\n'
+        '    <button class="tw-btn" id="tw-lvl" aria-label="Уровень"></button>\n'
+        '    <button class="tw-btn blue" id="tw-shop">Магазин</button>\n'
         '  </div>\n')
     rep('<iframe id="fr"',
         '<div class="tw-modal" id="tw-m" hidden></div>\n<div id="tw-toast" aria-live="polite"></div>\n<iframe id="fr"')
     shell = '<script>\n(function(){\n  var home='
     rep(shell, MARK + '\n<script>\n' + js + '</script>\n' + shell)
-    rep('fr.srcdoc=window.GAMES[k];', 'fr.srcdoc=window.TW?TW.inject(window.GAMES[k]):window.GAMES[k];')
+    rep('fr.srcdoc=window.GAMES[k];', 'fr.srcdoc=window.TW?TW.inject(window.GAMES[k],k):window.GAMES[k];')
+    rep('  function open(k){\n', '  function open(k){\n    if(window.TW&&!TW.canOpen(k))return;\n')
+    rep("+', звёзд: '+(r.stars||0)", '')
     return t
 
 

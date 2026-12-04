@@ -1,32 +1,55 @@
 (function(){
-  /* Аккаунт = одно секретное число. Сервера нет. Текущее число лежит в кэше браузера (localStorage 'tw_code') до нажатия «Выйти».
-     Число = [id 24 бита][зашифрованные данные + контрольная сумма 123 бита].
-     Из id генерируются имя и пароль, им же задаётся ключ шифра.
-     Любое изменение монет/скинов/побед даёт новое число, оно сразу перезаписывается в кэш. */
+  /* Аккаунт = одно секретное число. Сервера нет. Текущее число лежит в cookie 'tw_code' до нажатия «Выйти»
+     (нужен http, например localhost: для file:// Chrome cookie не хранит).
+     Число = [id 24 бита][зашифрованные данные + контрольная сумма].
+     Из id генерируются пароль и имя по умолчанию, им же задаётся ключ шифра.
+     Любое изменение даёт новое число, оно сразу перезаписывается в cookie. */
   var B=BigInt;
-  var WELCOME=50,DAILY=50,IDB=24,CKB=16,DIG=45;
-  var F=[['ver',3],['coins',20],['owned',16],['skin',4],['games',16],['wins',16],['stars',16],['day',16]];
-  var PB=F.reduce(function(s,f){return s+f[1]},0)+CKB; /* 123 */
+  var WELCOME=50,DAILY=50,IDB=24,CKB=16;
+  /* старые форматы: только читаем */
+  var F1=[['ver',3],['coins',20],['owned',16],['skin',4],['games',16],['wins',16],['stars',16],['day',16]];
+  var F2=F1.concat([['adj',5],['noun',5],['nn',7]]);
+  /* v3: без звёзд; пули, следы, задания дня */
+  var F3=[['ver',3],['coins',20],['games',16],['wins',16],['day',16],
+    ['owned',16],['skin',4],['ob',8],['bs',3],['ot',8],['bt',3],
+    ['adj',5],['noun',5],['nn',7],
+    ['qday',16],['qm',4],['qw',4],['qk',6],['qg',14],['qd',3]];
+  function lay(F,ver){var pb=F.reduce(function(s,f){return s+f[1]},0)+CKB;return{F:F,ver:ver,pb:pb,dig:String((B(1)<<B(pb+IDB))-B(1)).length}}
+  var V1=lay(F1,1),V2=lay(F2,2),V3=lay(F3,3);
+
   var SK=[
-    {id:'classic',n:'Классика',price:0,p:{b:'#4f9fe0',d:'#2b6aa6',l:'#9bd0f7',tr:'#3d4650'}},
-    {id:'leaf',n:'Изумрудный',price:100,p:{b:'#5fbf5a',d:'#357d31',l:'#b4e8ae',tr:'#34463a'}},
-    {id:'sun',n:'Солнечный',price:100,p:{b:'#f3c33a',d:'#a8761a',l:'#ffe9a8',tr:'#4a4230'}},
-    {id:'lilac',n:'Сирень',price:150,p:{b:'#a07ae0',d:'#6a45a8',l:'#d3bdf6',tr:'#413a50'}},
-    {id:'mint',n:'Мятный',price:150,p:{b:'#3fb5a8',d:'#1f7d73',l:'#9be3da',tr:'#2f4442'}},
-    {id:'pink',n:'Фламинго',price:200,p:{b:'#e87fb0',d:'#a8467a',l:'#f8b9d6',tr:'#4a3442'}},
-    {id:'orange',n:'Апельсин',price:200,p:{b:'#f08a3a',d:'#a8530f',l:'#fcc796',tr:'#4a3d30'}},
-    {id:'camo',n:'Камуфляж',price:300,p:{b:'#7d8f4e',d:'#4b5a2a',l:'#b5c48a',tr:'#3a3d2a'}},
-    {id:'snow',n:'Снежный',price:300,p:{b:'#e8eef3',d:'#7f93a6',l:'#ffffff',tr:'#5a6878'}},
-    {id:'night',n:'Ночной',price:400,p:{b:'#4a5060',d:'#1c2029',l:'#8a93a8',tr:'#22252c'}},
-    {id:'choco',n:'Шоколад',price:400,p:{b:'#9a6a44',d:'#5a3a20',l:'#d6ad86',tr:'#3a2c22'}},
-    {id:'gold',n:'Золотой',price:750,p:{b:'#f5c542',d:'#9c6b0c',l:'#fff6c8',tr:'#5a4a20'}},
-    {id:'rainbow',n:'Радуга',price:1000,rb:1,p:{b:'#f0665a',d:'#a8372f',l:'#ffc2b8',tr:'#3d4650'}}
+    {n:'Классика',price:0,p:{b:'#4f9fe0',d:'#2b6aa6',l:'#9bd0f7',tr:'#3d4650'}},
+    {n:'Изумрудный',price:100,p:{b:'#5fbf5a',d:'#357d31',l:'#b4e8ae',tr:'#34463a'}},
+    {n:'Солнечный',price:100,p:{b:'#f3c33a',d:'#a8761a',l:'#ffe9a8',tr:'#4a4230'}},
+    {n:'Сирень',price:150,p:{b:'#a07ae0',d:'#6a45a8',l:'#d3bdf6',tr:'#413a50'}},
+    {n:'Мятный',price:150,p:{b:'#3fb5a8',d:'#1f7d73',l:'#9be3da',tr:'#2f4442'}},
+    {n:'Фламинго',price:200,p:{b:'#e87fb0',d:'#a8467a',l:'#f8b9d6',tr:'#4a3442'}},
+    {n:'Апельсин',price:200,p:{b:'#f08a3a',d:'#a8530f',l:'#fcc796',tr:'#4a3d30'}},
+    {n:'Камуфляж',price:300,p:{b:'#7d8f4e',d:'#4b5a2a',l:'#b5c48a',tr:'#3a3d2a'}},
+    {n:'Снежный',price:300,p:{b:'#e8eef3',d:'#7f93a6',l:'#ffffff',tr:'#5a6878'}},
+    {n:'Ночной',price:400,p:{b:'#4a5060',d:'#1c2029',l:'#8a93a8',tr:'#22252c'}},
+    {n:'Шоколад',price:400,p:{b:'#9a6a44',d:'#5a3a20',l:'#d6ad86',tr:'#3a2c22'}},
+    {n:'Золотой',price:750,p:{b:'#f5c542',d:'#9c6b0c',l:'#fff6c8',tr:'#5a4a20'}},
+    {n:'Радуга',price:1000,rb:1,p:{b:'#f0665a',d:'#a8372f',l:'#ffc2b8',tr:'#3d4650'}}
   ];
+  /* формы пуль и следы: номера совпадают с game_head.js */
+  var BS=[{n:'Обычная',price:0},{n:'Шар',price:150},{n:'Звезда',price:300},{n:'Ракета',price:400},{n:'Стрела',price:250},{n:'Кубик',price:200}];
+  var BT=[{n:'Без следа',price:0},{n:'Дымок',price:150},{n:'Огонь',price:350},{n:'Радуга',price:600},{n:'Искры',price:250},{n:'Плазма',price:450}];
+  /* игры: порядок = биты в qg; уровень, с которого игра открыта */
+  var GORD=['ctf','hide','practice','king','escort','points','bridge','last','race','defense','fox','murder','dodge','barrelball'];
+  var UNL={ctf:1,hide:1,practice:1,king:2,race:3,bridge:4,points:5,escort:6,barrelball:7,dodge:8,last:9,fox:10,defense:11,murder:12};
+  var GNAME={ctf:'Захват флага',hide:'Прятки',practice:'Тренировочная площадка',king:'Царь горы',race:'Гонка',bridge:'Стеклянный мост',points:'Контрольные точки',escort:'Эскорт',barrelball:'Бочка-мяч',dodge:'Вышибалы',last:'Последний танк',fox:'Охота на лис',defense:'Оборона базы',murder:'Murder Mystery'};
+  var QT={
+    m:{n:[2,3,4],r:[30,40,50],t:function(n){return'Сыграй '+n+' '+pl(n,'матч','матча','матчей')}},
+    w:{n:[1,2,3],r:[40,60,80],t:function(n){return'Победи '+n+' '+pl(n,'раз','раза','раз')}},
+    k:{n:[5,10,15],r:[30,50,70],t:function(n){return'Уничтожь '+n+' '+pl(n,'танк','танка','танков')}},
+    g:{n:[2,3],r:[40,60],t:function(n){return'Сыграй в '+n+' разные игры'}}
+  };
   var ADJ=['Храбрый','Быстрый','Хитрый','Ловкий','Грозный','Весёлый','Меткий','Смелый','Тихий','Шустрый','Бравый','Лихой','Зоркий','Мудрый','Стальной','Бодрый','Звёздный','Северный','Огненный','Ледяной','Лесной','Песчаный','Дерзкий','Бесстрашный','Удачливый','Громкий','Отважный','Озорной','Упрямый','Неуловимый','Железный','Ночной'];
   var NOUN=['Барсук','Ёж','Бобр','Волк','Лис','Медведь','Енот','Тигр','Орёл','Сокол','Кот','Пёс','Хомяк','Суслик','Лось','Кабан','Ястреб','Филин','Краб','Дракон','Носорог','Пингвин','Тюлень','Жук','Шмель','Ворон','Варан','Гепард','Бизон','Мамонт','Танкист','Капитан'];
 
   var $=function(id){return document.getElementById(id)};
-  var S=null,code='',toastT=null,mustPick=false,KEY='tw_code';
+  var S=null,code='',mustPick=false,KEY='tw_code',curGame=null,shopTab=0,toastQ=[],toastBusy=false;
 
   /* ---------- шифр ---------- */
   function cyrb128(str){
@@ -44,59 +67,114 @@
     return function(){a>>>=0;b>>>=0;c>>>=0;d>>>=0;var t=(a+b)|0;a=b^(b>>>9);b=(c+(c<<3))|0;c=(c<<21)|(c>>>11);d=(d+1)|0;t=(t+d)|0;c=(c+t)|0;return t>>>0};
   }
   function mask(n){return(B(1)<<B(n))-B(1)}
-  function keystream(id){
+  function keystream(id,pb){
     var r=rng('tw-key|'+id),v=B(0);
-    for(var i=0;i<4;i++)v=(v<<B(32))|B(r());
-    return v&mask(PB);
+    for(var i=0;i*32<pb;i++)v=(v<<B(32))|B(r());
+    return v&mask(pb);
   }
   function check(id,p){return B(cyrb128('tw-chk|'+id+'|'+p.toString(36))[0]&0xffff)}
   function encode(s){
-    var p=B(0);
+    var L=V3,F=L.F,PB=L.pb,p=B(0);s.ver=3;
     F.forEach(function(f){p=(p<<B(f[1]))|B(Math.max(0,Math.min(s[f[0]]|0,Math.pow(2,f[1])-1)))});
-    var body=((p<<B(CKB))|check(s.id,p))^keystream(s.id);
-    return((B(s.id)<<B(PB))|body).toString().padStart(DIG,'0');
+    var body=((p<<B(CKB))|check(s.id,p))^keystream(s.id,PB);
+    return((B(s.id)<<B(PB))|body).toString().padStart(L.dig,'0');
   }
-  function decode(str){
-    var d=String(str).replace(/\D/g,'');
-    if(!d||d.length>DIG)return null;
-    var n=B(d);
+  function decodeAs(n,L){
+    var F=L.F,PB=L.pb;
     if(n>>B(PB+IDB))return null;
-    var id=Number(n>>B(PB)),body=(n&mask(PB))^keystream(id),p=body>>B(CKB);
+    var id=Number(n>>B(PB)),body=(n&mask(PB))^keystream(id,PB),p=body>>B(CKB);
     if((body&mask(CKB))!==check(id,p))return null;
     var s={id:id};
     for(var i=F.length-1;i>=0;i--){s[F[i][0]]=Number(p&mask(F[i][1]));p>>=B(F[i][1])}
-    if(s.ver!==1)return null;
-    s.owned|=1;if(s.skin>=SK.length)s.skin=0;
+    return s.ver===L.ver?s:null;
+  }
+  function decode(str){
+    var d=String(str).replace(/\D/g,'');
+    if(!d||d.length>V3.dig)return null;
+    var n=B(d),s=decodeAs(n,V3)||(d.length<=V2.dig&&decodeAs(n,V2))||(d.length<=V1.dig&&decodeAs(n,V1));
+    if(!s)return null;
+    if(s.ver===1){var g=genName(s.id);s.adj=g[0];s.noun=g[1];s.nn=g[2]}
+    if(s.ver<3){s.ob=1;s.bs=0;s.ot=1;s.bt=0;s.qday=0;s.qm=s.qw=s.qk=s.qg=s.qd=0;delete s.stars}
+    if(s.nn>89)s.nn=0;
+    s.owned|=1;s.ob|=1;s.ot|=1;
+    if(s.skin>=SK.length)s.skin=0;if(s.bs>=BS.length)s.bs=0;if(s.bt>=BT.length)s.bt=0;
     return s;
   }
-  /* имя и пароль выводятся из числа (из его id) */
-  function nameOf(id){var r=rng('tw-name|'+id);return ADJ[r()%ADJ.length]+' '+NOUN[r()%NOUN.length]+' '+(10+r()%90)}
+  function genName(id){var r=rng('tw-name|'+id);return[r()%ADJ.length,r()%NOUN.length,r()%90]}
+  function nameOf(s){return ADJ[s.adj]+' '+NOUN[s.noun]+' '+(10+s.nn)}
   function pwOf(id){var r=rng('tw-pw|'+id),A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',o='';for(var i=0;i<6;i++)o+=A[r()%A.length];return o}
   function fmt(c){return c.replace(/(\d{5})(?=\d)/g,'$1 ')}
   function today(){var d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5)&0xffff}
+  function pl(n,a,b,c){var m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c}
+  function bits(x){var c=0;while(x){c+=x&1;x>>>=1}return c}
 
-  /* ---------- состояние ---------- */
-  function commit(){
-    code=S?encode(S):'';
-    try{if(S)localStorage.setItem(KEY,code);else localStorage.removeItem(KEY)}catch(e){}
-    bar();
+  /* ---------- уровни ---------- */
+  function xp(s){return s.games*20+s.wins*30}
+  function need(n){return 15*n*(n-1)} /* опыт, нужный для уровня n */
+  function level(s){var n=1;while(xp(s)>=need(n+1))n++;return n}
+
+  /* ---------- задания дня ---------- */
+  function quests(s,day){
+    var r=rng('tw-q|'+s.id+'|'+day),k=['m','w','k','g'];
+    for(var i=k.length-1;i>0;i--){var j=r()%(i+1),t=k[i];k[i]=k[j];k[j]=t}
+    return k.slice(0,3).map(function(t){var q=QT[t],v=r()%q.n.length;return{t:t,n:q.n[v],r:q.r[v],txt:q.t(q.n[v])}});
   }
-  function skinOf(){return SK[S?S.skin:0]}
-  function owns(i){return!!(S&&(S.owned>>i&1))}
+  function qprog(s,q){
+    if(s.qday!==today())return 0;
+    return q.t==='m'?s.qm:q.t==='w'?s.qw:q.t==='k'?s.qk:bits(s.qg);
+  }
+  function rollDay(){if(S.qday!==today()){S.qday=today();S.qm=S.qw=S.qk=S.qg=S.qd=0}}
+
+  /* ---------- cookie ---------- */
+  function getCookie(){var m=document.cookie.match(/(?:^|;\s*)tw_code=(\d+)/);return m?m[1]:null}
+  function store(v){try{document.cookie=KEY+'='+(v||'')+';path=/;SameSite=Lax;max-age='+(v?400*864e2:0)}catch(e){}}
+  function load(){
+    var c=null;try{c=getCookie()}catch(e){}
+    try{var o=localStorage.getItem(KEY);if(o){localStorage.removeItem(KEY);if(!c)c=o}}catch(e){}
+    return c;
+  }
+  function commit(){code=S?encode(S):'';store(S?code:null);bar()}
+  function owns(m,i){return!!(m>>i&1)}
+
+  /* ---------- связь с игрой ---------- */
   window.TW={
-    /* скин передаётся в игру прямо в её HTML: игра его просто читает */
-    inject:function(html){
-      var s=skinOf();
-      if(!S||s.id==='classic')return html;
-      return html.replace('<head>','<head><script>var TWSKIN='+JSON.stringify({p:s.p,rb:!!s.rb})+';<\/script>');
+    canOpen:function(k){
+      if(!S)return false;
+      var n=UNL[k]||1;
+      if(level(S)>=n)return true;
+      toast('&#128274; Откроется на '+n+' уровне');return false;
+    },
+    inject:function(html,k){
+      curGame=k||null;
+      if(!S)return html;
+      var s=SK[S.skin],c={bs:S.bs,bt:S.bt};
+      if(S.skin){c.p=s.p;c.rb=!!s.rb}
+      return html.replace('<head>','<head><script>var TWSKIN='+JSON.stringify(c)+';<\/script>');
     }
   };
   addEventListener('message',function(e){
     var d=e.data,fr=$('fr');
     if(!S||!d||d.tw!=='res'||!fr||e.source!==fr.contentWindow)return;
-    var w=d.w?1:0,st=Math.max(0,Math.min(3,d.s|0)),n=10+w*25+st*5;
-    S.games++;S.wins+=w;S.stars+=st;S.coins+=n;commit();toast('+'+n);
+    result(curGame,d.w?1:0,Math.max(0,Math.min(15,d.k|0)));
   });
+  function result(gk,w,k){
+    rollDay();
+    var lv0=level(S),gain=10+w*25+k*3;
+    S.games++;S.wins+=w;S.coins+=gain;
+    S.qm=Math.min(15,S.qm+1);S.qw=Math.min(15,S.qw+w);S.qk=Math.min(63,S.qk+k);
+    var gi=GORD.indexOf(gk);if(gi>=0)S.qg|=1<<gi;
+    toast('<i class="coin"></i>+'+gain+(k?' <small>(уничтожено: '+k+')</small>':''));
+    quests(S,S.qday).forEach(function(q,i){
+      if(!owns(S.qd,i)&&qprog(S,q)>=q.n){S.qd|=1<<i;S.coins+=q.r;toast('Задание «'+q.txt+'» <i class="coin"></i>+'+q.r)}
+    });
+    var lv1=level(S);
+    if(lv1>lv0){
+      var bonus=50*(lv1-lv0);S.coins+=bonus;
+      var opened=GORD.filter(function(g){return UNL[g]>lv0&&UNL[g]<=lv1}).map(function(g){return GNAME[g]});
+      toast('Уровень '+lv1+'! <i class="coin"></i>+'+bonus+(opened.length?' <small>Открыто: '+opened.join(', ')+'</small>':''));
+    }
+    commit();
+  }
 
   /* ---------- графика ---------- */
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';'})}
@@ -109,13 +187,45 @@
       '<rect x="2" y="-3.5" width="26" height="7" rx="2.5" fill="'+p.b+'" stroke="'+p.d+'" stroke-width="2.5"/>'+
       '<circle cx="-2" cy="0" r="10" fill="'+p.b+'" stroke="'+p.d+'" stroke-width="2.5"/><circle cx="-2" cy="0" r="5" fill="'+p.l+'" stroke="'+p.d+'" stroke-width="1.5"/></svg>';
   }
-  function bar(){
-    $('tw-acc').innerHTML=tankSvg(skinOf())+'<span class="nm">'+(S?esc(nameOf(S.id)):'Войти')+'</span>';
-    $('tw-coins').innerHTML='<i class="coin"></i>'+(S?S.coins:0);
+  function star(r1,r2){var o=[];for(var i=0;i<10;i++){var r=i%2?r2:r1,a=i*Math.PI/5;o.push((Math.cos(a)*r).toFixed(1)+','+(Math.sin(a)*r).toFixed(1))}return o.join(' ')}
+  /* пуля с хвостом для витрины; рисунки повторяют game_head.js */
+  function shotSvg(bs,bt){
+    var sk=SK[S?S.skin:0],l=sk.p.l,d=sk.p.d,t='',i,sh;
+    if(bt===1)for(i=1;i<=5;i++)t+='<circle cx="'+(-8-i*6)+'" r="'+(2+i*.9)+'" fill="#9aa3ab" opacity="'+(.45*(1-i/6)).toFixed(2)+'"/>';
+    if(bt===2)for(i=1;i<=6;i++)t+='<circle cx="'+(-6-i*5)+'" r="'+Math.max(1,4.5-i*.55)+'" fill="'+(i<2?'#fff3a0':i<4?'#ffb02e':'#e9645a')+'" opacity="'+(1-i/7).toFixed(2)+'"/>';
+    if(bt===3)for(i=0;i<7;i++)t+='<rect x="'+(-11-(i+1)*4.4)+'" y="-2.5" width="4.9" height="5" fill="hsl('+i*50+',85%,60%)"/>';
+    if(bt===4)for(i=0;i<8;i++)t+='<circle cx="'+(-8-((i*37)%30))+'" cy="'+(((i*53)%9)-4.5)+'" r="1.6" fill="#ffe066"/>';
+    if(bt===5)t='<path d="M-40 0H-4" stroke="rgba(94,200,255,.4)" stroke-width="7" stroke-linecap="round"/><path d="M-40 0H-4" stroke="#d8f6ff" stroke-width="2" stroke-linecap="round"/>';
+    var a=' fill="'+l+'" stroke="'+d+'" stroke-width="2" stroke-linejoin="round"';
+    sh=bs===1?'<circle r="5"'+a+'/>':bs===2?'<polygon points="'+star(7.5,3)+'"'+a+'/>':
+      bs===3?'<path d="M-7 -3H3L9 0L3 3H-7L-10 6L-9 0L-10 -6Z"'+a+'/>':
+      bs===4?'<path d="M-9 -1.5H2V-4.5L9 0L2 4.5V1.5H-9Z"'+a+'/>':
+      bs===5?'<rect x="-4.5" y="-4.5" width="9" height="9" transform="rotate(20)"'+a+'/>':
+      '<rect x="-6" y="-3.5" width="12" height="7" rx="3.5"'+a+'/>';
+    return '<svg viewBox="-46 -13 62 26" aria-hidden="true"'+(sk.rb?' class="rb"':'')+'>'+t+sh+'</svg>';
   }
-  function toast(n){
-    var t=$('tw-toast');t.innerHTML='<i class="coin"></i>'+n;t.classList.add('on');
-    clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove('on')},2200);
+  function bar(){
+    $('tw-acc').innerHTML=tankSvg(SK[S?S.skin:0])+'<span class="nm">'+(S?esc(nameOf(S)):'Войти')+'</span>';
+    $('tw-coins').innerHTML='<i class="coin"></i>'+(S?S.coins:0);
+    var lv=S?level(S):1,x=S?xp(S):0,a=need(lv),b=need(lv+1);
+    $('tw-lvl').innerHTML='Ур. '+lv+'<span class="xpb"><i style="width:'+Math.round(100*(x-a)/(b-a))+'%"></i></span>';
+    locks();
+  }
+  function locks(){
+    var lv=S?level(S):99;
+    document.querySelectorAll('.game[data-g]').forEach(function(el){
+      var n=UNL[el.dataset.g]||1,lk=el.querySelector('.lock'),off=lv<n;
+      el.classList.toggle('locked',off);
+      if(off&&!lk){lk=document.createElement('div');lk.className='lock';el.appendChild(lk)}
+      if(lk){if(off)lk.innerHTML='&#128274; Уровень '+n;else lk.remove()}
+    });
+  }
+  function toast(html){toastQ.push(html);if(!toastBusy)nextToast()}
+  function nextToast(){
+    var t=$('tw-toast'),h=toastQ.shift();
+    if(h===undefined){toastBusy=false;return}
+    toastBusy=true;t.innerHTML=h;t.classList.add('on');
+    setTimeout(function(){t.classList.remove('on');setTimeout(nextToast,350)},2000);
   }
   function codeBox(){
     return '<div class="tw-code" id="tw-code">'+fmt(code)+'</div>'+
@@ -135,7 +245,7 @@
 
   function showWelcome(){
     modal('<h2>Танчики: аккаунт</h2>'+
-      '<p>Аккаунт — это одно секретное число. Из него получаются твоё имя и пароль, а внутри зашифрованы монеты, скины и победы. Число запоминается в этом браузере, пока не нажмёшь «Выйти». Запиши его, чтобы вернуться в аккаунт после выхода или с другого устройства.</p>'+
+      '<p>Аккаунт — это одно секретное число. Из него получаются твоё имя (его можно поменять в конструкторе) и пароль, а внутри зашифрованы монеты, уровень, скины и победы. Число запоминается в этом браузере, пока не нажмёшь «Выйти». Запиши его, чтобы вернуться в аккаунт после выхода или с другого устройства.</p>'+
       '<div class="tw-row"><button class="tw-btn pri" data-a="new">Создать аккаунт</button></div>'+
       '<label class="tw-lbl">Уже есть число? Введи его<input class="tw-in" id="tw-in" inputmode="numeric" autocomplete="off" placeholder="00000 00000 ..."></label>'+
       '<div class="tw-err"></div>'+
@@ -143,36 +253,66 @@
   }
   function showCreated(){
     modal('<h2>Аккаунт создан!</h2>'+
-      '<div class="tw-hero">'+tankSvg(skinOf())+'<div><div class="n">'+esc(nameOf(S.id))+'</div><p>Пароль: <b>'+pwOf(S.id)+'</b></p></div></div>'+
-      '<p>Твоё секретное число. Имя и пароль получены из него, и только по нему можно вернуться в аккаунт:</p>'+codeBox()+
+      '<div class="tw-hero">'+tankSvg(SK[S.skin])+'<div><div class="n">'+esc(nameOf(S))+'</div><p>Пароль: <b>'+pwOf(S.id)+'</b></p></div></div>'+
+      '<p>Твоё секретное число. Только по нему можно вернуться в аккаунт:</p>'+codeBox()+
       '<p>После игр и покупок число меняется, потому что внутри него монеты. Браузер сам запоминает новое, а посмотреть его можно в окне аккаунта.</p>'+
-      '<div class="tw-row"><button class="tw-btn pri" data-a="close">Я записал, играть!</button></div>');
+      '<div class="tw-row"><button class="tw-btn pri" data-a="close">Я записал, играть!</button><button class="tw-btn" data-a="help">Как получить монеты</button></div>');
+  }
+  function sel(id,list,v){
+    return '<select class="tw-in" id="'+id+'">'+list.map(function(t,i){return'<option value="'+i+'"'+(i===v?' selected':'')+'>'+t+'</option>'}).join('')+'</select>';
+  }
+  var NN=[];for(var k=10;k<100;k++)NN.push(String(k));
+  function pickName(){return[+$('tw-adj').value,+$('tw-noun').value,+$('tw-nn').value]}
+  function namePreview(){
+    var n=pickName();$('tw-name').textContent=nameOf({adj:n[0],noun:n[1],nn:n[2]});
+    $('tw-sname').disabled=n[0]===S.adj&&n[1]===S.noun&&n[2]===S.nn;
+  }
+  function questsHtml(){
+    var day=today(),done=S.qday===day?S.qd:0;
+    return '<div class="tw-qs">'+quests(S,day).map(function(q,i){
+      var p=Math.min(q.n,qprog(S,q)),ok=owns(done,i);
+      return '<div class="tw-q'+(ok?' ok':'')+'"><span>'+(ok?'&#10004; ':'')+q.txt+'</span><span class="pr">'+p+'/'+q.n+'</span><span class="rw"><i class="coin"></i>'+q.r+'</span></div>';
+    }).join('')+'</div>';
   }
   function showAccount(){
     if(!S){showWelcome();return}
-    var sk=skinOf(),daily=S.day!==today(),nown=0;
-    for(var i=0;i<SK.length;i++)if(owns(i))nown++;
+    var daily=S.day!==today(),lv=level(S),x=xp(S),a=need(lv),b=need(lv+1),nown=bits(S.owned)+bits(S.ob)+bits(S.ot)-3;
+    var next=GORD.filter(function(g){return UNL[g]===lv+1}).map(function(g){return GNAME[g]});
     modal('<h2>Аккаунт</h2>'+
-      '<div class="tw-hero">'+tankSvg(sk)+'<div><div class="n">'+esc(nameOf(S.id))+'</div><p>Пароль: <b>'+pwOf(S.id)+'</b> · скин: '+sk.n+'</p></div></div>'+
-      '<div class="tw-stats"><div><b>'+S.coins+'</b>монет</div><div><b>'+S.games+'</b>игр</div><div><b>'+S.wins+'</b>побед</div><div><b>'+S.stars+'</b>звёзд</div><div><b>'+nown+'/'+SK.length+'</b>скинов</div></div>'+
-      '<p>Монеты: 10 за каждую сыгранную игру, 25 за победу и 5 за каждую звезду.</p>'+
+      '<div class="tw-hero">'+tankSvg(SK[S.skin])+'<div><div class="n" id="tw-name">'+esc(nameOf(S))+'</div><p>Пароль: <b>'+pwOf(S.id)+'</b></p></div></div>'+
+      '<div class="tw-lv"><b>Уровень '+lv+'</b><span class="xpb big"><i style="width:'+Math.round(100*(x-a)/(b-a))+'%"></i></span><span>'+(x-a)+'/'+(b-a)+' опыта</span></div>'+
+      (next.length?'<p>На '+(lv+1)+' уровне откроется: '+next.join(', ')+'. Опыт: 20 за матч и ещё 30 за победу.</p>':'<p>Все игры открыты!</p>')+
+      '<div class="tw-stats"><div><b>'+S.coins+'</b>монет</div><div><b>'+S.games+'</b>игр</div><div><b>'+S.wins+'</b>побед</div><div><b>'+nown+'</b>покупок</div></div>'+
+      '<h2 style="font-size:18px">Задания дня</h2>'+questsHtml()+
       '<div class="tw-row"><button class="tw-btn pri" data-a="daily"'+(daily?'':' disabled')+'><i class="coin"></i>'+(daily?'Ежедневный бонус +'+DAILY:'Бонус уже получен сегодня')+'</button>'+
-      '<button class="tw-btn blue" data-a="shop">Магазин скинов</button></div>'+
+      '<button class="tw-btn blue" data-a="shop">Магазин</button><button class="tw-btn" data-a="help">Как получить монеты</button></div>'+
+      '<h2 style="font-size:18px">Конструктор имени</h2>'+
+      '<div class="tw-name">'+sel('tw-adj',ADJ,S.adj)+sel('tw-noun',NOUN,S.noun)+sel('tw-nn',NN,S.nn)+'</div>'+
+      '<div class="tw-row"><button class="tw-btn blue" data-a="rname">Случайное</button><button class="tw-btn pri" data-a="sname" id="tw-sname" disabled>Сохранить имя</button></div>'+
       '<h2 style="font-size:18px">Секретное число</h2>'+codeBox()+
       '<p style="font-size:12px">Число меняется после игр и покупок. Браузер помнит его до нажатия «Выйти»; перед выходом запиши текущее число.</p>'+
       '<div class="tw-row"><button class="tw-btn" data-a="logout">Выйти</button></div>');
   }
+  function showHelp(){
+    var rows=[['Сыграть матч','+10'],['Победа','+25'],['Уничтоженный танк','+3 (до 15 за матч)'],['Задание дня','+30…80, три задания каждый день'],['Новый уровень','+50'],['Ежедневный бонус','+'+DAILY+' раз в день (в окне аккаунта)']];
+    modal('<h2>Как получить монеты</h2><div class="tw-help">'+rows.map(function(r){return'<div><span>'+r[0]+'</span><b><i class="coin"></i>'+r[1]+'</b></div>'}).join('')+'</div>'+
+      '<p>Тренировочная площадка монет и опыта не даёт. Монеты тратятся в магазине на скины танка, формы пуль и следы.</p>'+
+      '<div class="tw-row">'+(S?'<button class="tw-btn blue" data-a="shop">В магазин</button><button class="tw-btn" data-a="acc">Аккаунт</button>':'')+'</div>');
+  }
   function showShop(){
     if(!S){showWelcome();return}
-    var h=SK.map(function(s,i){
-      var eq=S.skin===i,b;
-      if(eq)b='<button class="tw-btn" disabled>Надет</button>';
-      else if(owns(i))b='<button class="tw-btn blue" data-a="equip" data-id="'+i+'">Надеть</button>';
+    var tabs=['Скины','Пули','Следы'],list=[SK,BS,BT][shopTab],m=[S.owned,S.ob,S.ot][shopTab],eqi=[S.skin,S.bs,S.bt][shopTab];
+    var h=list.map(function(s,i){
+      var eq=eqi===i,b,pic=shopTab===0?tankSvg(s):shopTab===1?shotSvg(i,0):shotSvg(S.bs,i);
+      if(eq)b='<button class="tw-btn" disabled>Выбрано</button>';
+      else if(owns(m,i))b='<button class="tw-btn blue" data-a="equip" data-id="'+i+'">Выбрать</button>';
       else b='<button class="tw-btn pri" data-a="buy" data-id="'+i+'"'+(S.coins<s.price?' disabled':'')+'><i class="coin"></i>'+s.price+'</button>';
-      return '<div class="tw-sk'+(eq?' eq':'')+'">'+tankSvg(s)+'<div class="n">'+s.n+'</div>'+b+'</div>';
+      return '<div class="tw-sk'+(eq?' eq':'')+'">'+pic+'<div class="n">'+s.n+'</div>'+b+'</div>';
     }).join('');
-    modal('<h2>Магазин скинов</h2><div class="tw-row" style="font-size:18px;gap:6px"><i class="coin"></i>'+S.coins+'</div>'+
-      '<p>Скин меняет цвет твоего танка во всех играх.</p><div class="tw-shop">'+h+'</div>',true);
+    modal('<h2>Магазин</h2><div class="tw-row"><div class="tw-tabs">'+tabs.map(function(t,i){return'<button class="tw-btn'+(i===shopTab?' blue':'')+'" data-a="tab" data-id="'+i+'">'+t+'</button>'}).join('')+'</div>'+
+      '<span style="flex:1"></span><span style="display:inline-flex;gap:6px;align-items:center;font-size:18px"><i class="coin"></i>'+S.coins+'</span></div>'+
+      '<p>'+['Скин меняет цвет твоего танка во всех играх.','Форма твоих снарядов во всех играх со стрельбой.','След, который тянется за твоими снарядами.'][shopTab]+
+      ' <a href="#" data-a="help">Как получить монеты?</a></p><div class="tw-shop">'+h+'</div>',true);
   }
 
   /* ---------- действия ---------- */
@@ -190,8 +330,9 @@
       case'close':mustPick=false;closeModal();break;
       case'new':{
         var r=new Uint32Array(1);crypto.getRandomValues(r);
-        S={id:r[0]&0xffffff,ver:1,coins:WELCOME,owned:1,skin:0,games:0,wins:0,stars:0,day:0};
-        commit();showCreated();toast('+'+WELCOME);break;
+        var nid=r[0]&0xffffff,g=genName(nid);
+        S={id:nid,ver:3,coins:WELCOME,games:0,wins:0,day:0,owned:1,skin:0,ob:1,bs:0,ot:1,bt:0,adj:g[0],noun:g[1],nn:g[2],qday:0,qm:0,qw:0,qk:0,qg:0,qd:0};
+        commit();showCreated();toast('<i class="coin"></i>+'+WELCOME);break;
       }
       case'enter':{
         var s=decode($('tw-in').value);
@@ -202,31 +343,42 @@
       case'logout':
         if(btn&&!btn.dataset.sure){btn.dataset.sure=1;btn.textContent='Точно выйти? Число сотрётся из браузера';btn.classList.add('warn');return}
         S=null;commit();showWelcome();break;
+      case'acc':showAccount();break;
+      case'help':showHelp();break;
       case'shop':showShop();break;
-      case'daily':if(S.day!==today()){S.day=today();S.coins+=DAILY;commit();toast('+'+DAILY);showAccount()}break;
-      case'buy':{
-        var i=+id;
-        if(!owns(i)&&S.coins>=SK[i].price){S.coins-=SK[i].price;S.owned|=1<<i;S.skin=i;commit();showShop()}
+      case'tab':shopTab=+id;showShop();break;
+      case'daily':if(S.day!==today()){S.day=today();S.coins+=DAILY;commit();toast('<i class="coin"></i>+'+DAILY);showAccount()}break;
+      case'rname':{
+        var q=new Uint32Array(3);crypto.getRandomValues(q);
+        $('tw-adj').value=q[0]%ADJ.length;$('tw-noun').value=q[1]%NOUN.length;$('tw-nn').value=q[2]%90;namePreview();break;
+      }
+      case'sname':{var n=pickName();S.adj=n[0];S.noun=n[1];S.nn=n[2];commit();showAccount();toast('Имя сохранено');break}
+      case'buy':case'equip':{
+        var i=+id,F=['owned','ob','ot'][shopTab],E=['skin','bs','bt'][shopTab],L=[SK,BS,BT][shopTab];
+        if(!L[i])break;
+        if(a==='buy'){if(owns(S[F],i)||S.coins<L[i].price)break;S.coins-=L[i].price;S[F]|=1<<i}
+        if(owns(S[F],i)){S[E]=i;commit();showShop()}
         break;
       }
-      case'equip':if(owns(+id)){S.skin=+id;commit();showShop()}break;
     }
   }
 
   document.addEventListener('click',function(e){
     var b=e.target.closest('[data-a]');
-    if(b&&$('tw-m').contains(b)){act(b.dataset.a,b.dataset.id,b);return}
+    if(b&&$('tw-m').contains(b)){e.preventDefault();act(b.dataset.a,b.dataset.id,b);return}
     if(e.target===$('tw-m'))closeModal();
   });
+  document.addEventListener('change',function(e){if(/^tw-(adj|noun|nn)$/.test(e.target.id))namePreview()});
   document.addEventListener('keydown',function(e){
     if($('tw-m').hidden)return;
     if(e.code==='Escape'){closeModal();e.stopPropagation()}
     if(e.key==='Enter'&&e.target.tagName==='INPUT'){var p=$('tw-m').querySelector('[data-enter]');if(p)p.click()}
   },true);
   $('tw-acc').addEventListener('click',showAccount);
+  $('tw-lvl').addEventListener('click',showAccount);
   $('tw-shop').addEventListener('click',showShop);
 
-  var saved=null;try{saved=localStorage.getItem(KEY)}catch(e){}
-  S=saved?decode(saved):null;
-  if(S){code=encode(S);bar()}else{commit();showWelcome()}
+  S=(function(){var c=load();return c?decode(c):null})();
+  commit(); /* старое число сразу переписывается в новый формат */
+  if(!S)showWelcome();
 })();
