@@ -40,7 +40,12 @@ GAME = {
     'defense': [STD], 'barrelball': [STD],
     'last': [("  const pal=Object.assign({},t.pal);\n", "  let pal=Object.assign({},t.pal);if(t===player)pal=twSkin(pal);\n")],
     'hide': [("  const pal=PAL[t.team?'red':(t===player?'me':'ally')];\n",
-              "  let pal=PAL[t.team?'red':(t===player?'me':'ally')];if(t===player)pal=twSkin(pal);\n")],
+              "  let pal=PAL[t.team?'red':(t===player?'me':'ally')];if(t===player)pal=twSkin(pal);\n"),
+             # надпись «бочка» стояла на краю плашки и вылезала на поле: плашка шире, текст внутри
+             ("    rr(VW/2-34,y-9,68,18,8,'rgba(246,233,194,.9)','#b79b5c',2);\n    g.save();g.translate(VW/2,y);",
+              "    const bw=player.dis?104:68,bx=player.dis?VW/2-26:VW/2;\n"
+              "    rr(VW/2-bw/2,y-9,bw,18,8,'rgba(246,233,194,.9)','#b79b5c',2);\n    g.save();g.translate(bx,y);"),
+             ("g.fillText('бочка',VW/2+34,y)", "g.fillText('бочка',VW/2+16,y)")],
     # лис остаётся рыжим: это его роль
     'fox': [("  const pal=t.role==='fox'?PAL.fox:(t===player?PAL.me:PAL.ally);\n",
              "  let pal=t.role==='fox'?PAL.fox:(t===player?PAL.me:PAL.ally);if(t===player&&t.role!=='fox')pal=twSkin(pal);\n")],
@@ -53,11 +58,38 @@ GAME = {
                   "  const pal=twSkin({b:'#4f9fe0',d:'#2b6aa6',l:'#9bd0f7',tr:'#3d4650'});\n")],
 }
 
+# Гонки: боты объезжают глину сбоку (в том числе по кустам) и иногда срезают через шорткат с шипами.
+RACE_SC = "const SC={snake:[[15,18,15,8],[18,34,18,26]],shoe:[[19,33.5,19,23.5]],swamp:[[20,35,20,26]]};\n"
+RACE = [
+    ("  e.lane+=clamp((e.laneTo||0)-e.lane,-70*dt,70*dt);", "  e.lane+=clamp((e.laneTo||0)-e.lane,-110*dt,110*dt);"),
+    ("function chooseLane(e){\n  let bestC=1e9,bl=0;\n  const pp=pointAt(e.s+84);\n  for(const l of[-30,-15,0,15,30]){",
+     RACE_SC + "function laneLim(){return track.W*TS/2+TS/2-4}\n"
+     "function sdS(x,y,s){const L=track.L;let d=projAll(x,y).s-s;d=((d%L)+L)%L;return d>L/2?d-L:d}\n"
+     "function chooseLane(e){\n  let bestC=1e9,bl=0;\n  const pp=pointAt(e.s+84),lim=laneLim(),LS=[];\n"
+     "  for(let l=-Math.floor(lim/14)*14;l<=lim;l+=14)LS.push(l);\n  for(const l of LS){"),
+    # дальние стены важны меньше: полосу всё равно пересчитывают каждые 0.35 с, а глина рядом важнее
+    ("        if(tl&&tl.t!=='bush')c+=off===0?60:25;\n",
+     "        const fw=k<=3?1:.2;\n        if(tl&&tl.t!=='bush')c+=(off===0?60:25)*fw;else if(tl&&off===0)c+=1.2;\n"),
+    ("else if(h==='m'&&off===0)c+=4;", "else if(h==='m')c+=off===0?22:7;"),
+    ("  const lane=clamp(e.lane+e.wob,-34,34),tp=pointAt(e.s+100);\n  let D=Math.atan2(tp.y+tp.ux*lane-e.y,tp.x-tp.uy*lane-e.x);\n",
+     "  const LL=laneLim(),lane=clamp(e.lane+e.wob,-LL,LL),tp=pointAt(e.s+(Math.abs(lane)>40?70:100));\n  let D=Math.atan2(tp.y+tp.ux*lane-e.y,tp.x-tp.uy*lane-e.x);\n"
+     "  if(!e.sc&&!e.done)for(const q of SC[selMap]||[]){\n"
+     "    const x1=q[0]*TS,y1=q[1]*TS,ds=sdS(x1,y1,e.s),lap=Math.floor(e.dist/track.L),id=q.join()+'@'+lap;\n"
+     "    if(ds>40&&ds<170&&e.scId!==id){e.scId=id;if(Math.random()<.45)e.sc={x1,y1,x2:q[2]*TS,y2:q[3]*TS,ph:0,T:0}}\n"
+     "  }\n"
+     "  if(e.sc){\n"
+     "    const q=e.sc;q.T+=dt;\n"
+     "    if(q.ph===0&&Math.hypot(q.x1-e.x,q.y1-e.y)<22)q.ph=1;\n"
+     "    if(q.T>9||e.fieldT>0||(q.ph===1&&Math.hypot(q.x2-e.x,q.y2-e.y)<36)||(q.ph===0&&sdS(q.x1,q.y1,e.s)<-60))e.sc=null;\n"
+     "    else D=q.ph?Math.atan2(q.y2-e.y,q.x2-e.x):Math.atan2(q.y1-e.y,q.x1-e.x);\n"
+     "  }\n"),
+]
+
 
 def patch_game(key, html):
     if 'function twSkin(' in html:
         return html
-    for a, b in GAME.get(key, []):
+    for a, b in GAME.get(key, []) + (RACE if key == 'race' else []):
         assert html.count(a) == 1, (key, a)
         html = html.replace(a, b)
     if key != 'practice':
