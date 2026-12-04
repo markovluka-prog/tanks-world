@@ -84,6 +84,8 @@ recs=",".join("['%s','%s']"%(g,META[g][1]) for g in ok)
 old="[['ctf','tankctf'],['hide','tankhide']]"
 assert old in t
 t=t.replace(old,"[['ctf','tankctf'],['hide','tankhide'],"+recs+"]")
+from meta import apply as meta_apply  # аккаунт-число, монеты, скины
+t=meta_apply(t)
 open("/Users/free/Tanks World/tanks-all.html","w",encoding="utf8").write(t)
 # проверка
 L2=t.split("\n");i2=[k for k,l in enumerate(L2) if l.startswith('<script id="data">')][0]
