@@ -101,10 +101,10 @@ let stats={found:0,caught:0,survived:0,disguises:0,stones:0,lured:0,shots:0,hits
 const down=new Set(),ptrs=new Set();
 let touchHold=false;
 const BTN={x:VW-40,y:VH-46,r:26};
-function btnShown(){return !!player&&!player.out&&player.role==='hider'&&(state==='hide'||state==='seek')}
-function toggleDis(){
-  const t=player;
-  if(!btnShown())return;
+function btnShown(t=player){return !!t&&!t.out&&t.role==='hider'&&(state==='hide'||state==='seek')}
+function toggleDis(t=player){
+  if(!btnShown(t))return;
+  if(window.twAskDis&&window.twAskDis())return; /* онлайн-гость: превращает хост */
   if(t.dis)exitDisguise(t);else if(t.disCD<=0)enterDisguise(t);
 }
 stage.addEventListener('pointerdown',e=>{
@@ -603,7 +603,7 @@ function stepPlayer(t,dt){
   if(edge){
     t.dir=-t.dir;
     if(t.role==='hider'){
-      if(time-t.lastPress<0.32){toggleDis();t.lastPress=-9}
+      if(time-t.lastPress<0.32){toggleDis(t);t.lastPress=-9}
       else t.lastPress=time;
     }else if(t.ammo>=1)fireT(t);
   }

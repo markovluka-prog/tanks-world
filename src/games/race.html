@@ -367,8 +367,9 @@ function gatePass(t){
 function finish(t){
   t.done=true;t.place=finishOrder.length+1;t.finT=raceT;finishOrder.push(t);
   t.stopT=0;
-  if(t===player)endRace();
-  else if(finishOrder.length>=3&&!player.done){player.done=true;player.place=4;player.finT=raceT;finishOrder.push(player);endRace()}
+  /* заезд идёт, пока финишировали не все люди (в онлайне их несколько) */
+  if(!tanks.some(a=>(a===player||a.net)&&!a.done))endRace();
+  else if(finishOrder.length>=3){const l=tanks.find(a=>!a.done);if(l){l.done=true;l.place=4;l.finT=raceT;finishOrder.push(l)}endRace()}
 }
 function endRace(){
   if(state==='over')return;

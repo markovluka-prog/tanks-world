@@ -639,7 +639,7 @@ function damage(t,b){
       killsTotal++;stats.kills++;
       if(t.type==='boss'){stats.bosses++;banner('Босс повержен!','#ffd23f')}
       dropLoot(t);
-    }else if(t===player){
+    }else if(t===player||t.net){
       stats.deaths++;
       if(lives>0){lives--;t.rt=4}else t.rt=1e9;
     }else t.rt=1e9;
@@ -1032,7 +1032,7 @@ function update(dt){
     }
     for(const t of tanks){
       if(!t.alive){
-        if(t===player&&t.rt<1e8){t.rt-=dt;if(t.rt<=0)respawn(t)}
+        if((t===player||t.net)&&t.rt<1e8){t.rt-=dt;if(t.rt<=0)respawn(t)}
         continue;
       }
       t.cd-=dt;t.speed=Math.max(0,t.speed-dt);t.shield=Math.max(0,t.shield-dt);
@@ -1060,7 +1060,7 @@ function update(dt){
     updateBullets(dt);
     tanks=tanks.filter(t=>t.team===0||t.alive);
     /* поражение: все свои танки уничтожены без возрождения */
-    if(state==='play'&&!tanks.some(t=>t.team===0&&t.alive)&&!(player&&!player.alive&&player.rt<1e8)){
+    if(state==='play'&&!tanks.some(t=>t.team===0&&t.alive)&&!tanks.some(a=>(a===player||a.net)&&!a.alive&&a.rt<1e8)){
       endGame(1,'Все танки уничтожены');
     }
   }else if(state==='over'){

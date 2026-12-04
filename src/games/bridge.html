@@ -152,7 +152,8 @@ function stepTank(t,dt){
   }
   if(t.y<finishY){
     t.done=playT;place++;t.place=place;
-    if(t===player)finish();else say(t.name+' на финише!');
+    if(t!==player)say(t.name+' на финише!');
+    if(!tanks.some(a=>(a===player||a.net)&&!a.done))finish();
   }
 }
 function finish(){

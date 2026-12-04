@@ -171,6 +171,7 @@
     var w=get('winner');
     if(pl.team===1&&(w===0||w===1))set('winner',1-w);
     if(G==='race')set('resultPlace',pl.place||4);
+    if(G==='last'){var pp=pl.alive?1:pl.place,st=get('stats');set('winner',pl.alive?0:1);if(st)st.place=pp;set('winMsg',pl.alive?'Победа! Ты последний':'Ты выбыл: '+pp+' место')}
     set('state','menu');
     try{oS()}catch(e){console.error(e)}
     showMenu();
@@ -249,7 +250,11 @@
     snap:function(m){if(!N.host()&&get('state')!=='menu')applySnap(m.v)},
     end:function(){if(!N.host())endLocal()},
     stop:function(){if(!N.host()&&cStarted){cStarted=false;ended=true;set('state','menu');showMenu()}},
-    'in':function(m){if(N.host())TWNH[m.id]=!!m.h},
+    'in':function(m){
+      if(!N.host())return;
+      TWNH[m.id]=!!m.h;
+      if(m.d){var t=(get('tanks')||[]).find(function(t){return t.net&&t.net.id===m.id});if(t){if(typeof ability==='function')ability(m.ab|0,t);else if(typeof toggleDis==='function')toggleDis(t)}}
+    },
     players:function(){if(!cStarted&&get('state')==='menu')wait(true);else paint()}
   });
   if(TY){
@@ -257,5 +262,6 @@
     cards.forEach(function(b){b.addEventListener('click',function(){setTimeout(function(){N.setType(get(TY.v))},0)})});
     N.setType(get(TY.v));
   }
+  window.twAskDis=function(i){if(N.host())return false;N.send('in',{id:me,h:!!lastH,d:1,ab:i|0});return true};
   wait(true);
 })();

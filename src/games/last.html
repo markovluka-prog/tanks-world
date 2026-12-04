@@ -522,8 +522,9 @@ function endGame(won){
 function checkEnd(){
   if(state!=='play')return;
   const n=tanks.filter(a=>a.alive).length;
-  if(!player.alive)endGame(false);
-  else if(n<=1)endGame(true);
+  /* матч идёт, пока жив хоть один человек (в онлайне их несколько) и танков больше одного */
+  if(!tanks.some(t=>t.alive&&(t===player||t.net)))endGame(false);
+  else if(n<=1)endGame(player.alive);
 }
 function seen(o,v){
   if(!o.bush||o.revealT>time)return true;
