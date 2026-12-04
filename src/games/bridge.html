@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Танчики: стеклянный мост</title>
+<style>
+:root{--ink:#2b3a2f;--blue:#4f9fe0;--blue-d:#2b6aa6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#a9d27f;font-family:"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif;font-weight:800;color:var(--ink);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage{position:relative;height:100dvh;display:flex;align-items:center;justify-content:center;padding:6px}
+canvas{border-radius:14px;box-shadow:0 5px 0 #3f7d34;display:block}
+#menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#menu[hidden]{display:none}
+.card{background:#f6e9c2;border:4px solid #b79b5c;border-radius:18px;box-shadow:0 6px 0 #8a7340;padding:18px 20px;width:min(330px,90%);max-height:96%;overflow:auto;display:flex;flex-direction:column;gap:11px;text-align:center}
+.title{font-size:32px;line-height:1.05;color:#ffd23f;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}
+.btn{font:inherit;font-size:19px;color:#fff;border:0;border-radius:12px;padding:12px 10px;cursor:pointer;background:var(--blue);border-bottom:5px solid var(--blue-d)}
+.row{display:flex;gap:6px}
+.chip{flex:1;font:inherit;font-size:13px;line-height:1.15;border:3px solid #b79b5c;background:#fff7dc;color:#2b3a2f;border-radius:10px;padding:7px 4px;cursor:pointer}
+.chip.on{background:#ffd23f;border-color:#a8761a}
+.lbl{font-size:12px;opacity:.7;text-align:left;margin-bottom:-6px}
+.kh{font-size:12px;line-height:1.5;opacity:.8}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="960" height="1388"></canvas>
+  <div id="menu"><div class="card">
+    <div class="title" id="ttl">Стеклянный мост</div>
+    <div class="kh" id="sub">Гонка на скорость против трёх танков. В каждом ряду одно стекло крепкое, другое треснет. Перестраивайся на металлических балках. По мосту катятся бочки. Упал: назад на последнюю площадку, а дыра остаётся и подсказывает путь.</div>
+    <div class="lbl">Мост</div>
+    <div class="row"><button class="chip on" data-len="12">Короткий</button><button class="chip" data-len="18">Средний</button><button class="chip" data-len="24">Длинный</button></div>
+    <div class="lbl">Боты</div>
+    <div class="row"><button class="chip" data-lvl="0">Лёгкие</button><button class="chip" data-lvl="1">Средние</button><button class="chip" data-lvl="2">Сложные</button></div>
+    <button class="btn" id="go">Играть</button>
+    <div class="kh">Держишь Пробел или экран: едешь прямо. Отпустил: крутишься, после тапа в другую сторону.</div>
+    <button class="chip" onclick="parent.postMessage('home','*')">← Главное меню</button>
+  </div></div>
+</div>
+<script>
+const W=480,H=640,HUD=54,PW=130,RH=80,BEAM=42,L=W/2-PW,R=W/2+PW,SOLID=150;
+const FONT='"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif';
+const cv=document.getElementById('c'),g=cv.getContext('2d'),menu=document.getElementById('menu'),stage=document.getElementById('stage'),ttl=document.getElementById('ttl'),sub=document.getElementById('sub');
+function fit(){const k=Math.min((stage.clientWidth-12)/W,(stage.clientHeight-12)/(H+HUD));if(k>0){cv.style.width=Math.floor(W*k)+'px';cv.style.height=Math.floor((H+HUD)*k)+'px'}}
+addEventListener('resize',fit);
+let len=12,botLv=1;try{const v=localStorage.getItem('tanklvl');if(v!==null&&+v>=0&&+v<3)botLv=+v}catch(e){}
+let state='menu',time=0,playT=0,stateT=0,rows=[],plats=[],barrels=[],tanks=[],parts=[],player,finishY=0,cam=0,place=0,falls=0,msg='',msgT=0;
+const down=new Set(),ptrs=new Set();
+addEventListener('keydown',e=>{if(e.code==='Escape')parent.postMessage('home','*');if(state!=='menu'&&['Space','Enter','ArrowUp'].includes(e.code))e.preventDefault();down.add(e.code)});
+addEventListener('keyup',e=>down.delete(e.code));
+addEventListener('blur',()=>{down.clear();ptrs.clear()});
+stage.addEventListener('pointerdown',e=>{if(!e.target.closest('.btn,.chip'))ptrs.add(e.pointerId)});
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>ptrs.delete(e.pointerId));
+stage.addEventListener('contextmenu',e=>e.preventDefault());
+const holdNow=()=>ptrs.size>0||['Space','Enter','KeyW','ArrowUp'].some(k=>down.has(k));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const wrap=a=>((a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
+let AC=null;
+function beep(f0,f1,d,type,v){if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);gn.gain.setValueAtTime(v,t);gn.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(gn);gn.connect(AC.destination);o.start(t);o.stop(t+d)}
+function soundOn(){try{return localStorage.getItem('tanksnd')!=='0'}catch(e){return true}}
+function sfx(n){if(!soundOn())return;if(n==='break'){beep(1800,200,.25,'square',.07);beep(900,90,.3,'sawtooth',.05)}else if(n==='hit')beep(180,60,.2,'sine',.2);else if(n==='step')beep(900,1200,.06,'triangle',.05);else if(n==='win'){beep(523,1047,.4,'triangle',.15)}else beep(330,150,.4,'triangle',.15)}
+function say(t){msg=t;msgT=1.6}
+function build(){
+  rows=[];plats=[];barrels=[];
+  let y=0;
+  const plat=()=>{plats.push({y0:y-SOLID,y1:y});y-=SOLID};
+  plat();
+  for(let i=0;i<len;i++){
+    rows.push({y0:y-RH,y1:y,safe:Math.random()<.5?0:1,broken:false,known:false});y-=RH;
+    if((i+1)%4!==0&&i!==len-1)y-=BEAM;
+    if((i+1)%4===0||i===len-1){
+      plat();
+      if(i!==len-1){
+        const p=plats[plats.length-1],v=[70,100,135][botLv]*(Math.random()<.5?1:-1);
+        barrels.push({x:L+20+Math.random()*(R-L-40),y:p.y0+SOLID*.5,v,a:0});
+      }
+    }
+  }
+  /* бочки и на самом стекле: в каждом четвёртом блоке катятся поперёк */
+  for(let i=2;i<len;i+=4){const r=rows[i];barrels.push({x:L+20,y:(r.y0+r.y1)/2,v:[55,80,105][botLv],a:0})}
+  finishY=plats[plats.length-1].y0+SOLID*.55;
+}
+function mkTank(i){
+  const pal=[['#4f9fe0','#2b6aa6','#9bd0f7','Ты'],['#e9645a','#a8372f','#f8a79d','Миша'],['#f3c33a','#a8761a','#ffe9a8','Катя'],['#9b6fd6','#6240a0','#cdb4f2','Дима']][i];
+  const x=L+35+i*63;
+  return{i,x,y:-60,a:-Math.PI/2,dir:1,prev:false,tread:0,pal,name:pal[3],cpx:x,cpy:-60,stun:0,fall:0,inv:0,done:0,fwd:false,wait:0,pick:{}};
+}
+function start(){
+  try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();else AC.resume()}catch(e){AC=null}
+  build();parts=[];tanks=[0,1,2,3].map(mkTank);player=tanks[0];
+  cam=player.y-H*.72;place=0;falls=0;msgT=0;playT=0;stateT=0;state='ready';menu.hidden=true;
+}
+const rowAt=y=>rows.findIndex(r=>y>=r.y0&&y<r.y1);
+function shards(x,y){for(let i=0;i<14;i++){const a=Math.random()*7,v=40+Math.random()*120;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:2+Math.random()*4,life:.6,col:i%2?'#d9f4ff':'#9fd9f2'})}}
+function drop(t){
+  t.fall=1;sfx('break');shards(t.x,t.y);
+  if(t===player){falls++;say('Стекло треснуло!')}
+}
+function botDrive(t,dt){
+  const spd=[105,130,155][botLv];
+  let tx,ty;
+  const i=rows.findIndex(r=>t.y>r.y0);
+  if(i<0){tx=W/2;ty=finishY-40}
+  else{
+    const r=rows[i];
+    let side;
+    if(r.broken||r.known)side=r.safe;
+    else{
+      if(t.pick[i]===undefined){
+        /* думает перед неизвестным рядом: вдруг кто-то проверит раньше */
+        t.pick[i]=Math.random()<.5?0:1;t.wait=[.3,.6,1.1][botLv]+Math.random()*.5;
+      }
+      side=t.pick[i];
+    }
+    tx=side?W/2+PW/2:W/2-PW/2;
+    const below=t.y>=r.y1;
+    /* сначала по балке встать напротив нужного стекла, потом ехать прямо вперёд */
+    if(below&&(Math.abs(t.x-tx)>24||t.y>r.y1+34))ty=r.y1+20;
+    else ty=r.y0-22;
+    if(below&&t.y<r.y1+40&&t.wait>0&&!r.known&&!r.broken){t.wait-=dt;return false}
+  }
+  const err=wrap(Math.atan2(ty-t.y,tx-t.x)-t.a);
+  if(t.fwd){if(Math.abs(err)>.3)t.fwd=false}else if(Math.abs(err)<.1)t.fwd=true;
+  if(!t.fwd){t.a+=clamp(err,-3*dt,3*dt);return false}
+  t.x+=Math.cos(t.a)*spd*dt;t.y+=Math.sin(t.a)*spd*dt;return true;
+}
+function stepTank(t,dt){
+  if(t.done)return;
+  if(t.fall>0){t.fall-=dt*1.1;if(t.fall<=0){t.fall=0;t.x=t.cpx;t.y=t.cpy;t.a=-Math.PI/2;t.inv=1;t.fwd=false}return}
+  t.stun=Math.max(0,t.stun-dt);t.inv=Math.max(0,t.inv-dt);
+  const ox=t.x,oy=t.y;
+  if(t===player){
+    const hold=holdNow(),edge=hold&&!t.prev;t.prev=hold;
+    if(edge)t.dir=-t.dir;
+    if(!t.stun){if(hold){t.x+=Math.cos(t.a)*160*dt;t.y+=Math.sin(t.a)*160*dt}else t.a+=3*t.dir*dt}
+  }else if(!t.stun)botDrive(t,dt);
+  t.x=clamp(t.x,L+17,R-17);t.y=Math.min(t.y,-20);
+  t.tread+=Math.hypot(t.x-ox,t.y-oy);
+  const i=rowAt(t.y);
+  if(i>=0){
+    const r=rows[i],side=t.x<W/2?0:1;
+    if(side!==r.safe){r.broken=true;r.known=true;drop(t);return}
+    if(!r.known&&Math.abs(t.y-(r.y0+r.y1)/2)<30){r.known=true;if(t===player)sfx('step')}
+  }
+  for(const p of plats)if(t.y>p.y0+20&&t.y<p.y1-20&&p.y1<t.cpy){t.cpx=t.x;t.cpy=p.y1-28;if(t===player)say('Площадка сохранена')}
+  if(!t.inv)for(const b of barrels)if(Math.hypot(b.x-t.x,b.y-t.y)<31){
+    /* бочка сбивает и откатывает назад */
+    t.stun=.7;t.inv=1.4;sfx('hit');
+    const j=rowAt(t.y);
+    if(j<0)t.y+=34;
+    else t.x=rows[j].safe?W/2+PW/2:W/2-PW/2;
+  }
+  if(t.y<finishY){
+    t.done=playT;place++;t.place=place;
+    if(t===player)finish();else say(t.name+' на финише!');
+  }
+}
+function finish(){
+  if(state!=='play')return;
+  state='over';stateT=0;sfx(player.place===1?'win':'lose');
+}
+function results(){
+  const won=player.place===1,st=player.place===1?3:player.place===2?2:player.place===3?1:0;
+  let rec={wins:0,games:0,stars:0,best:{}};
+  try{rec=Object.assign(rec,JSON.parse(localStorage.getItem('tankbridge')||'{}'))}catch(e){}
+  rec.games++;if(won)rec.wins++;rec.stars+=st;rec.best=rec.best||{};
+  if(!rec.best[len]||player.done<rec.best[len])rec.best[len]=player.done;
+  try{localStorage.setItem('tankbridge',JSON.stringify(rec))}catch(e){}
+  ttl.textContent=won?'Победа!':player.place+' место';
+  sub.textContent='Твоё время: '+player.done.toFixed(1)+' с. Падений: '+falls+'. Лучшее на этом мосту: '+rec.best[len].toFixed(1)+' с.';
+  state='menu';menu.hidden=false;
+}
+function update(dt){
+  time+=dt;msgT-=dt;
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)parts.splice(i,1)}
+  if(state==='menu')return;
+  for(const b of barrels){b.x+=b.v*dt;b.a+=b.v*dt/18;if(b.x<L+18){b.x=L+18;b.v=Math.abs(b.v)}if(b.x>R-18){b.x=R-18;b.v=-Math.abs(b.v)}}
+  stateT+=dt;
+  if(state==='ready'){if(stateT>2){state='play';stateT=0}}
+  else if(state==='play'){playT+=dt;for(const t of tanks)stepTank(t,dt)}
+  else if(state==='over'&&stateT>2){results();return}
+  cam+=(player.y-H*.68-cam)*Math.min(1,dt*7);
+}
+function rr(x,y,w,h,r,fill,stroke,lw=2){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
+function circ(x,y,r,fill,stroke,lw=2){g.beginPath();g.arc(x,y,r,0,7);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
+function bigText(s,y,size=34,fill='#ffd23f'){g.font='800 '+size+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=size/4.2;g.strokeStyle='#2b3a2f';g.strokeText(s,W/2,y);g.fillStyle=fill;g.fillText(s,W/2,y)}
+function drawTank(t){
+  const[b,d,l]=t.pal,k=t.fall>0?Math.max(.1,t.fall):1;
+  g.save();g.translate(t.x,t.y);g.scale(k,k);g.globalAlpha=t.inv>0&&!t.fall&&Math.floor(time*14)%2?.45:1;
+  g.save();g.rotate(t.a);
+  for(const sy of[-18,9]){rr(-20,sy,40,9,4,'#3d4650','#22282e');g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=1.6;g.beginPath();const off=t.tread%8;for(let n=0;n<6;n++){const x=-20+((n*8+off)%40);g.moveTo(x,sy+1.5);g.lineTo(x,sy+7.5)}g.stroke()}
+  rr(-17,-11,34,22,6,b,d,2.5);rr(2,-3.5,25,7,2.5,b,d,2.5);circ(-2,0,10,b,d,2.5);circ(-2,0,5,l,d,1.5);
+  g.restore();g.restore();g.globalAlpha=1;
+  if(!t.fall){g.font='800 11px '+FONT;g.textAlign='center';g.lineWidth=3;g.strokeStyle='#2b3a2f';g.strokeText(t.name,t.x,t.y-27);g.fillStyle=t===player?'#ffd23f':'#fff';g.fillText(t.name,t.x,t.y-27);
+    if(t.stun>0)bigStars(t.x,t.y)}
+}
+function bigStars(x,y){for(let n=0;n<3;n++){const a=time*7+n*2.1;circ(x+Math.cos(a)*17,y-14+Math.sin(a)*6,3,'#ffd23f','#a8761a',1)}}
+function drawBarrel(b){
+  g.fillStyle='rgba(0,0,0,.2)';g.beginPath();g.ellipse(b.x+3,b.y+5,18,13,0,0,7);g.fill();
+  g.save();g.translate(b.x,b.y);g.rotate(b.a);
+  circ(0,0,17,'#c58e4c','#7d4f24',3);circ(0,0,12,'#d9a05c','#a8763a',2);
+  g.strokeStyle='#a8763a';g.lineWidth=2;g.beginPath();g.moveTo(-10,-4);g.lineTo(4,-4);g.moveTo(-10,4);g.lineTo(4,4);g.stroke();
+  circ(10,0,4.5,'#8a5a2b','#3a200c',2);
+  g.restore();
+}
+function draw(){
+  g.setTransform(2,0,0,2,0,0);
+  g.fillStyle='#f6e9c2';g.fillRect(0,0,W,HUD);g.fillStyle='#b79b5c';g.fillRect(0,HUD-4,W,4);
+  if(state!=='menu'){
+    const lead=1+tanks.filter(t=>t!==player&&(t.done?!player.done||t.done<player.done:!player.done&&t.y<player.y)).length;
+    g.textAlign='center';g.textBaseline='middle';g.fillStyle='#2b3a2f';
+    g.font='800 26px '+FONT;g.fillText((player.done||playT).toFixed(1)+' с',W/2,22);
+    g.font='800 12px '+FONT;g.fillText('место '+lead+' из 4, падений '+falls,W/2,42);
+  }
+  g.save();g.beginPath();g.rect(0,HUD,W,H);g.clip();g.translate(0,HUD);
+  g.fillStyle='#2f4a5c';g.fillRect(0,0,W,H);
+  g.fillStyle='rgba(255,255,255,.08)';for(let i=0;i<30;i++){const x=(i*97)%W,y=(((i*173-cam*.35)%H)+H)%H;g.fillRect(x,y,3,14)}
+  g.translate(0,-cam);
+  if(rows.length){
+    for(const p of plats){
+      rr(L-8,p.y0,R-L+16,p.y1-p.y0,6,'#e6d4a3','#8a7340',3);
+      g.fillStyle='#d6c28c';for(let x=L+14;x<R;x+=44)for(let y=p.y0+18;y<p.y1;y+=40)circ(x,y,4,'#d6c28c');
+    }
+    for(const r of rows){
+      rr(L,r.y1,R-L,BEAM,3,'#8d9aa6','#59636e',2);
+      for(let x=L+16;x<R;x+=38)circ(x,r.y1+BEAM/2,3,'#59636e');
+    }
+    for(const r of rows)for(let s=0;s<2;s++){
+      const x=s?W/2:L;
+      if(r.broken&&s!==r.safe){
+        g.strokeStyle='#bfe9fb';g.lineWidth=2;g.beginPath();
+        for(let k=0;k<6;k++){const px=x+10+k*22;g.moveTo(px,r.y0+2);g.lineTo(px+6,r.y0+14+(k%3)*5);g.lineTo(px+13,r.y0+2);g.moveTo(px,r.y1-2);g.lineTo(px+7,r.y1-13-(k%2)*6);g.lineTo(px+13,r.y1-2)}
+        g.stroke();continue;
+      }
+      rr(x+4,r.y0+4,PW-8,RH-8,8,r.known&&s===r.safe?'rgba(150,235,170,.7)':'rgba(170,225,250,.55)','#bfe9fb',3);
+      g.strokeStyle='rgba(255,255,255,.75)';g.lineWidth=4;g.beginPath();g.moveTo(x+18,r.y0+34);g.lineTo(x+40,r.y0+14);g.moveTo(x+30,r.y0+46);g.lineTo(x+64,r.y0+15);g.stroke();
+    }
+    g.strokeStyle='#8a7340';g.lineWidth=8;g.beginPath();g.moveTo(L-8,60);g.lineTo(L-8,plats[plats.length-1].y0);g.moveTo(R+8,60);g.lineTo(R+8,plats[plats.length-1].y0);g.stroke();
+    for(let k=0;k<13;k++){g.fillStyle=k&1?'#2b3a2f':'#fff';g.fillRect(L+k*20,finishY-6,20,12)}
+    barrels.forEach(drawBarrel);
+    tanks.forEach(drawTank);
+  }
+  for(const p of parts){g.globalAlpha=Math.min(1,p.life*2);circ(p.x,p.y,p.r,p.col)}
+  g.globalAlpha=1;
+  g.translate(0,cam);
+  if(state==='ready'){bigText('Кто быстрее перейдёт мост?',H*.32,24);bigText('Одно стекло в ряду крепкое',H*.32+32,16,'#fff7dc')}
+  if(state==='over')bigText(player.place===1?'Первый!':player.place+' место',H*.35,38);
+  if(msgT>0&&state==='play')bigText(msg,70,20,'#fff7dc');
+  g.restore();
+}
+function pick(attr,fn){document.querySelectorAll('['+attr+']').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('['+attr+']').forEach(x=>x.classList.toggle('on',x===b));fn(+b.getAttribute(attr))}))}
+pick('data-len',v=>{len=v});
+pick('data-lvl',v=>{botLv=v;try{localStorage.setItem('tanklvl',v)}catch(e){}});
+document.querySelectorAll('[data-lvl]').forEach(b=>b.classList.toggle('on',+b.getAttribute('data-lvl')===botLv));
+document.getElementById('go').addEventListener('click',start);
+let last=0;
+function loop(ts){const dt=Math.min(.033,(ts-last)/1000||0);last=ts;update(dt);draw();requestAnimationFrame(loop)}
+fit();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

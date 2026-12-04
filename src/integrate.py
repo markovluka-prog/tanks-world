@@ -1,0 +1,103 @@
+import json,re,subprocess,sys,os
+READY=sys.argv[1].split(',')
+sys.path.insert(0,os.getcwd())
+from botpatch import patch
+import math
+META={
+ 'practice':('Тренировочная площадка','tankpractice','#6fa8c9','#3d7393','Потренируйся без соперников: стрельба по мишеням, езда по кольцам и уклонение от пушек. Три уровня сложности.'),
+ 'king':('Царь горы','tankking','#f3c33a','#a8761a','3 на 3: удерживай горку в центре карты. Очки идут команде, у которой в зоне больше танков, до 100 очков, без таймера.'),
+ 'escort':('Эскорт','tankescort','#8d7bd1','#5a49a0','Два раунда со сменой ролей: охрана ведёт бронегрузовик к цели, нападающие хотят его взорвать. Опасные обочины и чекпоинты.'),
+ 'barrelball':('Бочка-мяч','tankbarrelball','#e08a3c','#a8571c','Футбол 3 на 3: толкай большую бочку корпусом и выстрелами в чужие ворота, до 5 голов. Выстрелы только оглушают, никто не погибает.'),
+ 'points':('Контрольные точки','tankpoints','#3fb0a8','#237a74','3 на 3: захватывай радиомачты. Каждая точка даёт очки, три из пяти включают доминирование. До 120 очков.'),
+ 'defense':('Оборона базы','tankdefense','#c75b5b','#8a2f2f','Кооператив: вместе с ботами защищай штаб от 8 волн врагов, ставь мины и взрывай бочки на толпе.'),
+ 'race':('Гонка','tankrace','#5aa0e0','#2b6aa6','Гонка на 3 круга по трассе против трёх ботов: бонусы, мины-ловушки, грязь и рискованные шорткаты. Без стрельбы.'),
+ 'sapper':('Сапёр','tanksapper','#7fb05a','#4a7a2f','Доберись до флага и вернись, не подорвавшись. Мины скрыты: проезжай клетки и стреляй, цифра покажет мины вокруг.'),
+ 'dodge':('Вышибалы','tankdodge','#e0782f','#a84f12','Корт посередине, вышибалы за забором на торцах. Выбитый переходит за забор и сам выбивает, выбивший троих возвращается бегать. Последний бегающий побеждает.'),
+ 'bridge':('Стеклянный мост','tankbridge','#4fb3d9','#2b7a99','Гонка на скорость по стеклянному мосту: угадывай крепкое стекло, уворачивайся от бочек и обгони трёх соперников.'),
+ 'last':('Последний танк','tanklast','#e9645a','#a8372f','Каждый сам за себя: ты и 7 ботов, огненная зона сужается. Бонусы, взрывные бочки, победа у последнего.'),
+ 'fox':('Охота на лис','tankfox','#e0a030','#a8761a','Один лис против трёх гончих: ложные следы, бочка и рывок. Следы на земле выдают лиса.'),
+ 'murder':('Murder Mystery','tankmurder','#7a5aa8','#4a3270','Тайные роли: убийца, шериф и мирные. Мирные собирают монеты и выясняют, кто убийца.'),
+}
+def tank(x,y,a,c,d):
+    return '<g transform="translate(%d %d) rotate(%d)"><rect x="-20" y="-18" width="40" height="9" rx="4" fill="#3d4650"/><rect x="-20" y="9" width="40" height="9" rx="4" fill="#3d4650"/><rect x="-17" y="-11" width="34" height="22" rx="6" fill="%s" stroke="%s" stroke-width="2.5"/><rect x="2" y="-3.5" width="26" height="7" rx="2.5" fill="%s" stroke="%s" stroke-width="2.5"/></g>'%(x,y,a,c,d,c,d)
+GL={
+ 'practice':'<g fill="#fff" stroke="#a8372f" stroke-width="4"><circle cx="160" cy="65" r="34"/><circle cx="160" cy="65" r="19" fill="#e9645a"/><circle cx="160" cy="65" r="6"/></g>',
+ 'king':'<circle cx="160" cy="65" r="40" fill="#ffe28a" opacity=".6" stroke="#a8761a" stroke-width="3" stroke-dasharray="6 5"/><path d="M146 72l4-18 10 10 10-10 4 18z" fill="#f3c33a" stroke="#a8761a" stroke-width="2.5" stroke-linejoin="round"/>',
+ 'escort':'<path d="M0 100H320" stroke="#b9a97a" stroke-width="26"/><path d="M0 100H320" stroke="#fff" stroke-width="2" stroke-dasharray="12 10"/><rect x="130" y="82" width="64" height="34" rx="6" fill="#8d9aa6" stroke="#59636e" stroke-width="3"/><rect x="188" y="88" width="22" height="22" rx="5" fill="#aab4bf" stroke="#59636e" stroke-width="3"/>',
+ 'barrelball':'<rect x="10" y="40" width="14" height="50" fill="#fff" opacity=".7"/><rect x="296" y="40" width="14" height="50" fill="#fff" opacity=".7"/><circle cx="160" cy="65" r="22" fill="#c58e4c" stroke="#7d4f24" stroke-width="3"/><circle cx="160" cy="65" r="15" fill="#d9a05c" stroke="#a8763a" stroke-width="2"/><circle cx="173" cy="65" r="5" fill="#8a5a2b" stroke="#4a2c12" stroke-width="2"/>',
+ 'points':''.join('<circle cx="%d" cy="%d" r="15" fill="%s" opacity=".85" stroke="#2b3a2f" stroke-width="3"/><circle cx="%d" cy="%d" r="24" fill="none" stroke="%s" stroke-width="3" stroke-dasharray="5 4"/>'%(x,y,c,x,y,c) for x,y,c in((90,36,'#4f9fe0'),(160,70,'#fff'),(230,36,'#e9645a'),(90,100,'#4f9fe0'),(230,100,'#e9645a'))),
+ 'defense':'<rect x="132" y="82" width="56" height="36" rx="8" fill="#aab4bf" stroke="#59636e" stroke-width="3"/><rect x="150" y="68" width="20" height="14" fill="#4f9fe0" stroke="#2b6aa6" stroke-width="2.5"/>'+''.join('<circle cx="%d" cy="%d" r="9" fill="#e9645a" stroke="#a8372f" stroke-width="2.5"/>'%(x,y) for x,y in((50,24),(110,18),(210,18),(270,26),(160,10))),
+ 'race':'<path d="M20 100Q60 20 160 40T300 90" fill="none" stroke="#b9a97a" stroke-width="30" stroke-linecap="round"/><path d="M20 100Q60 20 160 40T300 90" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="10 9"/><g fill="#2b3a2f"><rect x="270" y="58" width="8" height="8"/><rect x="286" y="58" width="8" height="8"/><rect x="278" y="66" width="8" height="8"/><rect x="294" y="66" width="8" height="8"/></g>',
+ 'sapper':'<g font-size="22" font-weight="800" fill="#2b3a2f" text-anchor="middle" font-family="Arial">'+''.join('<rect x="%d" y="%d" width="40" height="40" fill="%s" stroke="#6a8a4a" stroke-width="2"/><text x="%d" y="%d">%s</text>'%(x,y,f,x+20,y+28,t) for x,y,f,t in((60,10,'#d8e6b8','1'),(100,10,'#d8e6b8','2'),(60,50,'#b8cf92',''),(100,50,'#d8e6b8','1'),(140,50,'#b8cf92',''),(180,50,'#b8cf92','')))+'</g><circle cx="200" cy="30" r="12" fill="#2b3a2f"/><path d="M200 12v-6M188 18l-5-4M212 18l5-4" stroke="#2b3a2f" stroke-width="3"/>',
+ 'dodge':'<rect x="40" y="10" width="240" height="110" rx="6" fill="none" stroke="#fff" stroke-width="3" opacity=".7" stroke-dasharray="10 6"/><circle cx="215" cy="62" r="14" fill="#fff" stroke="#e0782f" stroke-width="4"/><path d="M215 48v28M201 62h28" stroke="#e0782f" stroke-width="2.5"/><circle cx="120" cy="40" r="9" fill="#4f9fe0" stroke="#2b6aa6" stroke-width="2.5"/><circle cx="110" cy="90" r="9" fill="#4f9fe0" stroke="#2b6aa6" stroke-width="2.5"/>',
+ 'bridge':'<rect x="108" width="104" height="130" fill="#2f4a5c"/><rect x="118" y="10" width="40" height="30" rx="5" fill="rgba(170,225,250,.9)" stroke="#2b7a99" stroke-width="2.5"/><rect x="118" y="48" width="40" height="30" rx="5" fill="rgba(170,225,250,.9)" stroke="#2b7a99" stroke-width="2.5"/><rect x="118" y="86" width="40" height="30" rx="5" fill="rgba(170,225,250,.9)" stroke="#2b7a99" stroke-width="2.5"/><rect x="162" y="10" width="40" height="30" rx="5" fill="rgba(170,225,250,.9)" stroke="#2b7a99" stroke-width="2.5"/><rect x="162" y="48" width="40" height="30" rx="5" fill="rgba(170,225,250,.9)" stroke="#2b7a99" stroke-width="2.5"/><rect x="162" y="86" width="40" height="30" rx="5" fill="rgba(170,225,250,.9)" stroke="#2b7a99" stroke-width="2.5"/><circle cx="182" cy="63" r="13" fill="#c58e4c" stroke="#7d4f24" stroke-width="3"/>',
+ 'last':'<circle cx="160" cy="65" r="56" fill="none" stroke="#ff7a2e" stroke-width="6" stroke-dasharray="14 8"/><circle cx="160" cy="65" r="34" fill="rgba(255,255,255,.18)"/><path d="M148 72l12-16 12 16z" fill="#ffd23f" stroke="#a8761a" stroke-width="2.5" stroke-linejoin="round"/>',
+ 'fox':'<g fill="#7a5a30" opacity=".7">'+''.join('<circle cx="%d" cy="%d" r="4"/>'%(x,y) for x,y in((60,90),(90,80),(120,88),(150,76),(180,84)))+'</g><circle cx="238" cy="62" r="22" fill="#6fbf55" stroke="#3f7d34" stroke-width="3"/><circle cx="256" cy="74" r="16" fill="#62b04b" stroke="#3f7d34" stroke-width="3"/><path d="M210 28l10 12 8-14 8 14 10-12-4 24h-28z" fill="#e0a030" stroke="#a8761a" stroke-width="2.5" stroke-linejoin="round"/>',
+ 'murder':'<path d="M150 20l22 38-10 6-26-34z" fill="#c9d1d9" stroke="#59636e" stroke-width="3" stroke-linejoin="round"/><rect x="160" y="58" width="12" height="38" rx="4" transform="rotate(-30 166 77)" fill="#7a5aa8" stroke="#4a3270" stroke-width="3"/><text x="230" y="80" font-size="56" font-weight="800" fill="#4a3270" text-anchor="middle" font-family="Arial">?</text>',
+}
+def svg(g,col,dk):
+    return '<svg viewBox="0 0 320 130" aria-hidden="true"><rect width="320" height="130" fill="#cfe3a4"/><g fill="#c6dc9a"><rect x="0" y="0" width="40" height="40"/><rect x="80" y="0" width="40" height="40"/><rect x="160" y="0" width="40" height="40"/><rect x="240" y="0" width="40" height="40"/><rect x="40" y="40" width="40" height="40"/><rect x="120" y="40" width="40" height="40"/><rect x="200" y="40" width="40" height="40"/><rect x="280" y="40" width="40" height="40"/><rect x="0" y="80" width="40" height="40"/><rect x="80" y="80" width="40" height="40"/><rect x="160" y="80" width="40" height="40"/><rect x="240" y="80" width="40" height="40"/></g>'+GL[g]+tank(48,98,-20,'#4f9fe0','#2b6aa6')+tank(276,32,160,'#e9645a','#a8372f')+'</svg>'
+
+base=open('backup.html',encoding='utf8').read()
+L=base.split("\n")
+i=[k for k,l in enumerate(L) if l.startswith('<script id="data">')][0]
+d=json.loads(L[i][len('<script id="data">window.GAMES='):-len(';</script>')])
+d['hide']=open('hide.html',encoding='utf8').read();d['ctf']=open('ctf.html',encoding='utf8').read()
+ok=[]
+for g in ('ctf','hide'):
+    d[g],lg=patch(g,d[g]);print(g,lg)
+for g in READY:
+    s=open('games/%s.html'%g,encoding='utf8').read()
+    m=re.search(r"<script>\n(.*?)</script>",s,re.S)
+    pass
+    if g not in ('practice','bridge'):
+        s,lg=patch(g,s);print(g,lg)
+    d[g]=s;ok.append(g)
+L[i]='<script id="data">window.GAMES='+json.dumps(d,ensure_ascii=False).replace("</","<\\/")+';</script>'
+t="\n".join(L)
+# описания двух старых игр
+t=t.replace("шкала «холодно-горячо» и шаги выдают соперников.","шаги выдают соперников. Бочки-маскировка, бонусы, взрывные бочки, шипы. 10 карт и 3 режима.")
+t=t.replace("союзники координируются с тобой.","союзники координируются с тобой. 10 карт, 3 режима, взрывные бочки, огонь, грязь, метеориты. Без таймера.",1)
+# CSS
+t=t.replace(".cards{display:flex;flex-direction:column;gap:14px;width:min(380px,100%)}",".cards{display:grid;grid-template-columns:1fr;gap:14px;width:min(380px,100%)}")
+t=t.replace("@media (min-width:760px) and (min-height:520px){.cards{flex-direction:row;width:min(780px,100%)}}","@media (min-width:640px){.cards{grid-template-columns:repeat(2,1fr);width:min(780px,100%)}}\n@media (min-width:1000px){.cards{grid-template-columns:repeat(3,1fr);width:min(1120px,100%)}}")
+t=t.replace("#home{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;","#home{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;")
+t=t.replace("#home[hidden]{display:none}","#home[hidden]{display:none}\n#home>:first-child{margin-top:auto}\n#home>:last-child{margin-bottom:auto}")
+# карточки
+cards=""
+for g in ok:
+    ttl,key,col,dk,desc=META[g]
+    cards+='''    <button class="game" data-g="%s">
+      %s
+      <div class="gt">%s</div>
+      <div class="gd">%s</div>
+      <div class="go" style="background:%s;border-bottom-color:%s">Играть</div>
+      <div class="rec" id="rec-%s"></div>
+    </button>
+'''%(g,svg(g,col,dk),ttl,desc,col,dk,g)
+marker='''      <div class="rec" id="rec-hide"></div>
+    </button>
+'''
+assert t.count(marker)==1
+t=t.replace(marker,marker+cards)
+recs=",".join("['%s','%s']"%(g,META[g][1]) for g in ok)
+old="[['ctf','tankctf'],['hide','tankhide']]"
+assert old in t
+t=t.replace(old,"[['ctf','tankctf'],['hide','tankhide'],"+recs+"]")
+open("/Users/free/Tanks World/tanks-all.html","w",encoding="utf8").write(t)
+# проверка
+L2=t.split("\n");i2=[k for k,l in enumerate(L2) if l.startswith('<script id="data">')][0]
+d2=json.loads(L2[i2][len('<script id="data">window.GAMES='):-len(';</script>')])
+print('included',ok,'keys',list(d2.keys()))
+m=re.findall(r"<script>\n(.*?)</script>",t,re.S)
+open('/private/tmp/_home.js','w',encoding='utf8').write(m[-1])
+print(subprocess.run(['node','--check','/private/tmp/_home.js'],capture_output=True,text=True).returncode)
+
+os.makedirs('chk',exist_ok=True)
+bad=0
+for k,v in d2.items():
+    js="\n".join(re.findall(r"<script>\n(.*?)</script>",v,re.S))
+    open('chk/%s.js'%k,'w',encoding='utf8').write(js)
+    r=subprocess.run(['node','--check','chk/%s.js'%k],capture_output=True,text=True)
+    if r.returncode:bad+=1;print('BAD',k,r.stderr[:300])
+print('syntax bad',bad)
