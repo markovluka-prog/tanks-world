@@ -87,7 +87,7 @@ function say(t){msg=t;msgT=1.2}
 function start(){
   state='play';menu.hidden=true;exit.hidden=false;
   BOXES.splice(0,BOXES.length,...BOXES_ALL.map(b=>b.slice()));
-  T={x:W/2,y:H-80,a:-Math.PI/2,dir:1,cd:0,inv:0,tread:0,recoil:0};parts=[];
+  T={x:W/2,y:H-80,a:-Math.PI/2,dir:1,cd:0,inv:0,tread:0,recoil:0,ammo:5,ammoT:0};parts=[];
   shots=hits=score=streak=0;best=0;msgT=0;bullets=[];targets=[];turrets=[];prev=true;ringT=0;
   if(mode==='shoot')for(let i=0;i<4;i++)targets.push(mkTarget());
   if(mode==='drive')ring=freeSpot();
@@ -96,12 +96,13 @@ function start(){
 function update(dt){
   if(state!=='play')return;
   time+=dt;msgT-=dt;T.cd-=dt;T.inv-=dt;T.recoil=Math.max(0,T.recoil-dt*8);
+  T.ammoT+=dt;if(T.ammoT>=0.8){T.ammoT=0;T.ammo=Math.min(5,T.ammo+1)}
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt;if(p.life<=0)parts.splice(i,1)}
   const ox=T.x,oy=T.y;
   const hold=holdNow(),edge=hold&&!prev;prev=hold;
   if(edge){
     T.dir=-T.dir;
-    if(mode==='shoot'&&T.cd<=0){bullets.push({x:T.x+Math.cos(T.a)*28,y:T.y+Math.sin(T.a)*28,vx:Math.cos(T.a)*440,vy:Math.sin(T.a)*440,mine:true});shots++;T.cd=.25;T.recoil=1;burst(T.x+Math.cos(T.a)*31,T.y+Math.sin(T.a)*31,['#fff3c4'],5)}
+    if(mode==='shoot'&&T.cd<=0&&T.ammo>=1){T.ammo--;bullets.push({x:T.x+Math.cos(T.a)*28,y:T.y+Math.sin(T.a)*28,vx:Math.cos(T.a)*440,vy:Math.sin(T.a)*440,mine:true});shots++;T.cd=.25;T.recoil=1;burst(T.x+Math.cos(T.a)*31,T.y+Math.sin(T.a)*31,['#fff3c4'],5)}
   }
   if(hold){T.x+=Math.cos(T.a)*160*dt;T.y+=Math.sin(T.a)*160*dt}else T.a+=3*T.dir*dt;
   T.x=clamp(T.x,57,W-57);T.y=clamp(T.y,57,H-57);
@@ -211,6 +212,7 @@ function drawHUD(){
   g.textAlign='center';g.textBaseline='middle';g.fillStyle='#2b3a2f';
   g.font='800 22px '+FONT;g.fillText(a,W/2,19);
   g.font='800 12px '+FONT;g.fillText(b,W/2,40);
+  if(mode==='shoot')for(let k=0;k<5;k++){g.fillStyle=k<T.ammo?'#e0a800':'#d6c8a0';g.fillRect(W-62+k*11,34,8,12)}
 }
 function draw(){
   g.setTransform(2,0,0,2,0,0);

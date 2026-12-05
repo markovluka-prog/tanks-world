@@ -459,7 +459,7 @@ const GUNS=[
   {nm:'Пушка',n:1,spread:0,sp:440,life:2.2,dmg:1},
   {nm:'Двустволка',n:2,spread:.16,sp:440,life:1.8,dmg:1},
   {nm:'Дробовик',n:5,spread:.17,sp:400,life:.6,dmg:1},
-  {nm:'Пулемёт',n:1,spread:0,sp:520,life:1.4,dmg:1,free:true},
+  {nm:'Пулемёт',n:1,spread:0,sp:520,life:1.4,dmg:1},
   {nm:'Веер',n:3,spread:.38,sp:420,life:1.5,dmg:1},
   {nm:'Снайперка',n:1,spread:0,sp:820,life:1.4,dmg:2},
   {nm:'Базука',n:1,spread:0,sp:330,life:2,dmg:3},
@@ -506,7 +506,7 @@ function fireT(t){
   }
   if(t===player)stats.shots++;
   sfx('shoot',t.x,t.y);
-  if(!(t.inf>0)&&!w.free)t.ammo=Math.max(0,t.ammo-1);
+  if(!(t.inf>0))t.ammo=Math.max(0,t.ammo-1);
   t.recoil=1;
   sparks(t.x+cx*31,t.y+cy*31,'#fff3c4');
 }
@@ -1056,6 +1056,15 @@ function drawZone(){
     g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=3;g.beginPath();g.arc(z.tx,z.ty,z.tr,0,Math.PI*2);g.stroke();g.restore();
   }
 }
+function drawAmmo(){
+  if(!player||!player.alive||state==='menu')return;
+  const n=5,w=14,x0=VW/2-n*w/2,y=VH-14;
+  rr(x0-6,y-9,n*w+12,18,8,'rgba(246,233,194,.9)','#b79b5c',2);
+  for(let k=0;k<n;k++){
+    const on=player.inf>0||k<player.ammo;
+    rr(x0+k*w+1.5,y-5.5,w-3,11,2,on?(player.inf>0?'#f3b61f':'#ffe066'):'#d6c8a0',on?'#a8761a':'#b9a97a',1.4);
+  }
+}
 function drawHUD(){
   g.fillStyle='#f6e9c2';g.fillRect(0,0,VW,HUD);
   g.fillStyle='#b79b5c';g.fillRect(0,HUD-4,VW,4);
@@ -1135,7 +1144,7 @@ function draw(){
   
   g.restore();
   if(state!=='menu'){
-    drawMinimap();drawArrow();
+    drawMinimap();drawArrow();drawAmmo();
   }
   banners.forEach((b,i)=>{
     g.globalAlpha=Math.min(1,b.t*2);

@@ -572,6 +572,9 @@ function kill(v,k,how){
   checkWin();
 }
 function fireGun(t){
+  if(t.ammo===undefined)t.ammo=5;
+  if(t.ammo<1)return;
+  t.ammo--;
   const a=t.a+(t.kind==='bot'?t.aimErr:0);
   bullets.push({x:t.x+Math.cos(a)*26,y:t.y+Math.sin(a)*26,vx:Math.cos(a)*460,vy:Math.sin(a)*460,o:t,life:.78});
   t.cd=3;t.recoil=1;sparks(t.x+Math.cos(a)*30,t.y+Math.sin(a)*30,'#fff3c4');
@@ -579,6 +582,9 @@ function fireGun(t){
   if(t===player)stats.shots++;
 }
 function throwKnife(t){
+  if(t.ammo===undefined)t.ammo=5;
+  if(t.ammo<1)return;
+  t.ammo--;
   const a=t.a;
   knives.push({x:t.x+Math.cos(a)*22,y:t.y+Math.sin(a)*22,vx:Math.cos(a)*420,vy:Math.sin(a)*420,o:t,life:220/420,rot:0});
   t.throwCD=5;sfx('throw',t.x,t.y);
@@ -1109,7 +1115,8 @@ function update(dt){
     tanks.forEach(t=>{t.bush=t.alive&&tankBush(t)});
     for(const t of tanks){
       if(!t.alive)continue;
-      t.stabCD-=dt;t.throwCD-=dt;t.cd-=dt;t.stabFlash=Math.max(0,t.stabFlash-dt);
+      t.stabCD-=dt;t.throwCD-=dt;t.cd-=dt;
+      if(t.ammo===undefined)t.ammo=5;t.ammoT=(t.ammoT||0)+dt;if(t.ammoT>=5){t.ammoT=0;t.ammo=Math.min(5,t.ammo+1)}t.stabFlash=Math.max(0,t.stabFlash-dt);
       t.recoil=Math.max(0,t.recoil-dt*8);
       if(t.kind==='player')stepPlayer(t,dt);else{t.iD=t.iAim=t.iShot=null;stepBot(t,dt);botButton(t,dt,stepPlayer,true,true)}
     }
@@ -1462,6 +1469,11 @@ function draw(){
   g.globalAlpha=1;
   g.restore();
   drawMinimap();
+  if(player&&state!=='menu'&&(player.role==='sher'||player.role==='mur')){
+    const x0=VW/2-35,y=VH-14;
+    rr(x0-6,y-9,82,18,8,'rgba(246,233,194,.9)','#b79b5c',2);
+    for(let k=0;k<5;k++){const on=k<(player.ammo===undefined?5:player.ammo);rr(x0+k*14+1.5,y-5.5,11,11,2,on?'#ffe066':'#d6c8a0',on?'#a8761a':'#b9a97a',1.4)}
+  }
   drawAbility();
   banners.forEach((b,i)=>{
     g.globalAlpha=Math.min(1,b.t*2);

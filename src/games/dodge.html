@@ -365,7 +365,7 @@ function startRound(){
   let si=0;
   for(const t of tanks){
     t.role=t===thr?'thrower':'runner';
-    t.by=null;t.outAt=0;t.k=0;t.cd=0;t.prev=false;t.dir=1;t.stun=0;t.hzCD=0;t.spT=0;t.sh=false;t.inv=0;t.dry=0;t.power=false;t.flash=0;t.recoil=0;
+    t.ammo=5;t.ammoT=0;t.by=null;t.outAt=0;t.k=0;t.cd=0;t.prev=false;t.dir=1;t.stun=0;t.hzCD=0;t.spT=0;t.sh=false;t.inv=0;t.dry=0;t.power=false;t.flash=0;t.recoil=0;
     t.goal=null;t.thinkT=0;t.unT=0;t.st=0;t.stuckN=0;t.patrol=null;t.vx=t.vy=0;
     const p=t===thr?SPT:spots[si++];
     t.x=p[0]*TS+TS/2;t.y=p[1]*TS+TS/2;
@@ -397,6 +397,9 @@ function endRound(forced){
 
 /* ---------- ball & hits ---------- */
 function throwBall(t){
+  if(t.ammo===undefined)t.ammo=5;
+  if(t.ammo<1)return;
+  t.ammo--;
   const pw=t.power,sp=pw?520:400;
   let sx=t.x+Math.cos(t.ta)*24,sy=t.y+Math.sin(t.ta)*24;
   if(bulletSolid(sx,sy)){sx=t.x;sy=t.y}
@@ -720,6 +723,8 @@ function pushApart(){
   tanks.forEach(collideTiles);
 }
 function tickTank(t,dt){
+  if(t.ammo===undefined)t.ammo=5;
+  t.ammoT=(t.ammoT||0)+dt;if(t.ammoT>=2){t.ammoT=0;t.ammo=Math.min(5,t.ammo+1)}
   t.cd-=dt;t.stun=Math.max(0,t.stun-dt);t.hzCD=Math.max(0,t.hzCD-dt);t.spT=Math.max(0,t.spT-dt);
   t.inv=Math.max(0,t.inv-dt);t.flash=Math.max(0,t.flash-dt);t.recoil=Math.max(0,t.recoil-dt*8);
   t.bush=inBush(t);
@@ -971,6 +976,11 @@ function drawAmmo(){
   const y=VH-14,w=96,k=clamp(1-player.cd/0.9,0,1);
   rr(VW/2-w/2-6,y-9,w+12,18,8,'rgba(246,233,194,.9)','#b79b5c',2);
   rr(VW/2-w/2,y-5,w*k,10,4,player.power?'#ffb02e':'#f0793c');
+  if(true){
+    const x0=VW/2-35,y=VH-36;
+    rr(x0-6,y-9,82,18,8,'rgba(246,233,194,.9)','#b79b5c',2);
+    for(let k=0;k<5;k++){const on=k<(player.ammo===undefined?5:player.ammo);rr(x0+k*14+1.5,y-5.5,11,11,2,on?'#ffe066':'#d6c8a0',on?'#a8761a':'#b9a97a',1.4)}
+  }
 }
 function drawMinimap(){
   if(!grid||state==='menu')return;
