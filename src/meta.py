@@ -43,6 +43,7 @@ GAME = {
     'ctf': [STD], 'king': [STD], 'escort': [STD], 'points': [STD], 'race': [STD],
     'defense': [STD], 'barrelball': [STD],
     'last': [("  const pal=Object.assign({},t.pal);\n", "  let pal=Object.assign({},t.pal);pal=twSkinT(t,pal);\n")],
+    **{k: [("  const pal=Object.assign({},t.pal);\n", "  let pal=Object.assign({},t.pal);pal=twSkinT(t,pal);\n")] for k in ('hats', 'crusher', 'arms')},
     'hide': [("  const pal=PAL[t.team?'red':(t===player?'me':'ally')];\n",
               "  let pal=PAL[t.team?'red':(t===player?'me':'ally')];pal=twSkinT(t,pal);\n"),
              # надпись «бочка» стояла на краю плашки и вылезала на поле: плашка шире, текст внутри

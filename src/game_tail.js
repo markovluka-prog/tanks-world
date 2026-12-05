@@ -251,6 +251,7 @@
     if(!pl||!(pl.net&&pl.net.id===me)){set('state','menu');showMenu();return}
     var w=get('winner');
     if(pl.team===1&&(w===0||w===1))set('winner',1-w);
+    if(G==='hats'||G==='arms'||G==='crusher'){var won=get('champ')===pl.id;set('winner',won?0:1);set('winMsg',won?'Победа!':'Матч окончен');var s2=get('stats');if(s2)s2.place=won?1:G==='crusher'?(pl.place||2):2}
     if(G==='race')set('resultPlace',pl.place||4);
     if(G==='last'){var pp=pl.alive?1:pl.place,st=get('stats');set('winner',pl.alive?0:1);if(st)st.place=pp;set('winMsg',pl.alive?'Победа! Ты последний':'Ты выбыл: '+pp+' место')}
     set('state','menu');

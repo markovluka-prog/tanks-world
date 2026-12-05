@@ -4,6 +4,9 @@ sys.path.insert(0,os.getcwd())
 from botpatch import patch
 import math
 META={
+ 'hats':('Hat Holder','tankhats','#7a5aa8','#4a3270','Каждый сам за себя: одна шляпа на всех. Проноси её 20 секунд в сумме, пока остальные за тобой охотятся.'),
+ 'crusher':('Tank Crusher','tankcrusher','#8d9aa6','#59636e','Подбери ключ от мега-танка и дави всех. Побеждает тот, кто уничтожит больше танков на мега-танке.'),
+ 'arms':('Arms Race','tankarms','#e9645a','#a8372f','Каждое уничтожение даёт новое оружие. Пройди все 8 ступеней первым.'),
  'tankrun':('Танкобег','tanktankrun','#5aa0e0','#2b6aa6','Танк едет сам, а тап переворачивает гравитацию. 25 уровней: шипы, ямы, пилы и лазеры.'),
  'practice':('Тренировочная площадка','tankpractice','#6fa8c9','#3d7393','Потренируйся без соперников: стрельба по мишеням, езда по кольцам и уклонение от пушек. Три уровня сложности.'),
  'king':('Царь горы','tankking','#f3c33a','#a8761a','3 на 3: удерживай горку в центре карты. Очки идут команде, у которой в зоне больше танков, до 100 очков, без таймера.'),
@@ -22,6 +25,9 @@ META={
 def tank(x,y,a,c,d):
     return '<g transform="translate(%d %d) rotate(%d)"><rect x="-20" y="-18" width="40" height="9" rx="4" fill="#3d4650"/><rect x="-20" y="9" width="40" height="9" rx="4" fill="#3d4650"/><rect x="-17" y="-11" width="34" height="22" rx="6" fill="%s" stroke="%s" stroke-width="2.5"/><rect x="2" y="-3.5" width="26" height="7" rx="2.5" fill="%s" stroke="%s" stroke-width="2.5"/></g>'%(x,y,a,c,d,c,d)
 GL={
+ 'hats':'<ellipse cx="160" cy="82" rx="40" ry="12" fill="#2b2440"/><rect x="137" y="35" width="46" height="46" rx="6" fill="#3a3158" stroke="#14101f" stroke-width="3"/><rect x="137" y="62" width="46" height="11" fill="#ffd23f"/>',
+ 'crusher':'<g transform="translate(150 65) scale(1.9)"><rect x="-22" y="-19" width="44" height="10" rx="4" fill="#3d4650"/><rect x="-22" y="9" width="44" height="10" rx="4" fill="#3d4650"/><rect x="-18" y="-12" width="36" height="24" rx="6" fill="#8d9aa6" stroke="#3d4650" stroke-width="2.5"/><rect x="2" y="-5" width="28" height="10" rx="3" fill="#59636e"/></g><g fill="none" stroke="#a8761a" stroke-width="7" stroke-linecap="round"><circle cx="252" cy="95" r="12"/><path d="M264 95h34M286 95v13M298 95v11"/></g>',
+ 'arms':'<g fill="#f3c33a" stroke="#a8761a" stroke-width="3"><rect x="115" y="80" width="26" height="26"/><rect x="147" y="60" width="26" height="46"/><rect x="179" y="38" width="26" height="68"/></g><path d="M118 52L192 16M192 16l-20 1M192 16l-11 17" stroke="#a8372f" stroke-width="6" fill="none" stroke-linecap="round"/>',
  'tankrun':'<path d="M0 12H320M0 118H320" stroke="#3f7d34" stroke-width="22"/><path d="M120 107l10-22 10 22zm20 0l10-22 10 22zM210 23l10 22 10-22z" fill="#c9d1d9" stroke="#59636e" stroke-width="3"/><g transform="translate(70 40) scale(1 -1)"><rect x="-22" y="4" width="44" height="12" rx="6" fill="#3d4650"/><rect x="-17" y="-8" width="34" height="13" rx="4" fill="#4f9fe0"/><rect x="0" y="-16" width="28" height="6" rx="3" fill="#2b6aa6"/><rect x="-11" y="-19" width="19" height="13" rx="6" fill="#9bd0f7"/></g><circle cx="270" cy="75" r="18" fill="#e9645a" stroke="#a8372f" stroke-width="5" stroke-dasharray="7 5"/>',
  'practice':'<g fill="#fff" stroke="#a8372f" stroke-width="4"><circle cx="160" cy="65" r="34"/><circle cx="160" cy="65" r="19" fill="#e9645a"/><circle cx="160" cy="65" r="6"/></g>',
  'king':'<circle cx="160" cy="65" r="40" fill="#ffe28a" opacity=".6" stroke="#a8761a" stroke-width="3" stroke-dasharray="6 5"/><path d="M146 72l4-18 10 10 10-10 4 18z" fill="#f3c33a" stroke="#a8761a" stroke-width="2.5" stroke-linejoin="round"/>',
