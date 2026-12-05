@@ -97,7 +97,7 @@ function drop(t){
   if(t===player){falls++;say('Стекло треснуло!')}
 }
 function botDrive(t,dt){
-  const spd=[105,130,155][botLv];
+  const spd=[115,150,178][botLv];
   let tx,ty;
   const i=rows.findIndex(r=>t.y>r.y0);
   if(i<0){tx=W/2;ty=finishY-40}
@@ -108,7 +108,7 @@ function botDrive(t,dt){
     else{
       if(t.pick[i]===undefined){
         /* думает перед неизвестным рядом: вдруг кто-то проверит раньше */
-        t.pick[i]=Math.random()<.5?0:1;t.wait=[.3,.6,1.1][botLv]+Math.random()*.5;
+        t.pick[i]=Math.random()<.5?0:1;t.wait=[.2,.35,.7][botLv]+Math.random()*.2;
       }
       side=t.pick[i];
     }
@@ -121,7 +121,7 @@ function botDrive(t,dt){
   }
   const err=wrap(Math.atan2(ty-t.y,tx-t.x)-t.a);
   if(t.fwd){if(Math.abs(err)>.3)t.fwd=false}else if(Math.abs(err)<.1)t.fwd=true;
-  if(!t.fwd){t.a+=clamp(err,-3*dt,3*dt);return false}
+  if(!t.fwd){t.a+=clamp(err,-[3.5,5,7][botLv]*dt,[3.5,5,7][botLv]*dt);return false}
   t.x+=Math.cos(t.a)*spd*dt;t.y+=Math.sin(t.a)*spd*dt;return true;
 }
 function stepTank(t,dt){
