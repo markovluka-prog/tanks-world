@@ -74,6 +74,3 @@
 .tw-chk{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
 .tw-chk input{width:20px;height:20px;accent-color:#5fbf5a}
 .tw-link{background:none;border:0;padding:0;font:inherit;font-size:14px;color:#2b6aa6;text-decoration:underline;cursor:pointer}
-.game .tw-play{display:flex;gap:8px;flex-wrap:wrap}
-.game .tw-play .tw-btn{flex:1;justify-content:center;font-size:13px;padding:4px 8px;white-space:nowrap}
-.game.locked .tw-play{visibility:hidden}

@@ -890,12 +890,12 @@ function stepBot(e,dt){
     else{
       e.burstT-=dt;
       if(e.burstT<=0){
-        if(ammoOk){fireT(e);e.burstLeft--;e.burstT=0.28+Math.random()*0.17}else e.burstLeft=0;
+        if(ammoOk){if(!e.shot){e.kick=0;e.kdir=Math.random()<.5?-1:1}else{e.kick+=e.kdir*(0.18+Math.random()*0.2);e.kdir=-e.kdir}const k=e.kick;e.ta+=k;fireT(e);e.ta-=k;e.shot=(e.shot||0)+1;e.burstLeft--;e.burstT=0.28+Math.random()*0.17}else e.burstLeft=0;
         if(e.burstLeft<=0)e.fcd=P.fcd*(0.85+Math.random()*0.3)*(tg===HQ?2:1);
       }
     }
   }else if(e.fcd<=0){
-    if(canSee&&e.see>e.react&&dist<P.range&&aerr<0.1&&ammoOk){e.burstLeft=Math.min(3,P.burst);e.burstT=0}
+    if(canSee&&e.see>e.react&&dist<P.range&&aerr<0.1&&ammoOk){e.burstLeft=Math.min(3,P.burst);e.burstT=0;e.shot=0}
     else if(!canSee&&wp&&wp.crate&&aerr<0.12&&ammoOk){fireT(e);e.fcd=0.9}
   }
 }

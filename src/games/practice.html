@@ -71,12 +71,22 @@ const FONT='"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif
 const decor=[];for(let i=0;i<40;i++)decor.push({x:rndD(50,W-50),y:rndD(50,H-50),s:rndD(2,5)});
 function rndD(a,b){return a+Math.random()*(b-a)}
 let parts=[];
+const BOXES_ALL=BOXES.map(b=>b.slice(0,3));
+/* снаряд пушки бьёт ящик: после трёх попаданий тот разваливается, чтобы за ним нельзя было стоять вечно */
+function hurtBox(x,y){
+  const i=BOXES.findIndex(([bx,by,s])=>Math.hypot(x-clamp(x,bx,bx+s),y-clamp(y,by,by+s))<3);
+  if(i<0)return;
+  const b=BOXES[i];b[3]=(b[3]||0)+1;
+  burst(x,y,['#d9a05c','#a8763a','#7d4f24'],b[3]<3?6:22);
+  if(b[3]>=3)BOXES.splice(i,1);
+}
 function hitBox(x,y,r){return BOXES.some(([bx,by,s])=>Math.hypot(x-clamp(x,bx,bx+s),y-clamp(y,by,by+s))<r)}
 function freeSpot(){for(let i=0;i<200;i++){const x=rnd(70,W-70),y=rnd(70,H-70);if(!hitBox(x,y,34)&&Math.hypot(x-T.x,y-T.y)>150)return{x,y}}return{x:60,y:60}}
 function mkTarget(){const p=freeSpot(),v=[0,45,95][lv],a=rnd(0,6.28);return{x:p.x,y:p.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:[22,18,14][lv]}}
 function say(t){msg=t;msgT=1.2}
 function start(){
   state='play';menu.hidden=true;exit.hidden=false;
+  BOXES.splice(0,BOXES.length,...BOXES_ALL.map(b=>b.slice()));
   T={x:W/2,y:H-80,a:-Math.PI/2,dir:1,cd:0,inv:0,tread:0,recoil:0};parts=[];
   shots=hits=score=streak=0;best=0;msgT=0;bullets=[];targets=[];turrets=[];prev=true;ringT=0;
   if(mode==='shoot')for(let i=0;i<4;i++)targets.push(mkTarget());
@@ -130,6 +140,7 @@ function update(dt){
       gone=true;burst(T.x,T.y,['#ffb02e','#fff3c4'],10);
       if(T.inv<=0){hits++;best=Math.max(best,score);score=0;T.inv=1;say('Задели! Счёт заново')}
     }
+    if(wall&&!b.mine)hurtBox(b.x,b.y);
     if(gone){if(wall){burst(b.x,b.y,['#dfe6ee'],5);if(b.mine)streak=0}bullets.splice(i,1)}
   }
 }

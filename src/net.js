@@ -1,14 +1,14 @@
 /* Онлайн: Supabase Realtime (каналы broadcast + presence), без своих таблиц.
    tw-lobby  — кто сейчас в сети (для друзей и приглашений);
    tw-r-КОД  — комната: игроки (presence) и сообщения игры (go / snap / end / in).
-   Хост — тот, кто раньше всех зашёл в комнату. В карточке игры: позвать друга (там же быстрая игра и комната по коду) или случайного игрока.
+   Хост — тот, кто раньше всех зашёл в комнату. В меню игры, под выбором ботов: позвать друга (там же быстрая игра и комната по коду) или случайного игрока.
    Список друзей — в окне аккаунта. */
 (function(){
   var KEY='sb_publishable_yX0EWf3P33twsEOIH3gtfQ_eLynPpj-';
   var WS='wss://cxhpcmgtvuhxhqhjryth.supabase.co/realtime/v1/websocket?apikey='+KEY+'&vsn=1.0.0';
   var MAX={ctf:6,hide:6,king:6,escort:6,points:6,bridge:4,last:8,race:4,defense:4,fox:4,murder:8,dodge:8,barrelball:6};
   var ws=null,ref=0,hb=null,openQ=[],ch={},room=null,handlers={},myTy=null,allowG=null,selG=null,retry=0;
-  var lobby={},invites={},declined={};
+  var lobby={},invites={},declined={},curG=null;
   function $(id){return document.getElementById(id)}
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
   function me(){return window.TW&&TW.me?TW.me():null}
@@ -115,7 +115,7 @@
     leaveCh(room.t);room=null;handlers={};allowG=null;relobby();
   }
   function openGame(g){
-    allowG=g;handlers={};
+    allowG=g;handlers={};remember(g);
     if(window.twOpen)twOpen(g);
   }
   function code4(){var A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='';var r=new Uint32Array(5);crypto.getRandomValues(r);for(var i=0;i<5;i++)s+=A[r[i]%A.length];return s}
@@ -195,26 +195,35 @@
       '<div class="tw-row"><button class="tw-btn pri" data-a="n-quick">Быстрая игра</button><button class="tw-btn blue" data-a="n-new">Своя комната</button>'+
       '<input class="tw-in" id="tw-code" placeholder="Код комнаты" maxlength="8" style="width:150px;text-transform:uppercase"><button class="tw-btn" data-a="n-code">Войти</button></div>');
   }
-  /* кнопки в карточках; клик по ним не должен запускать обычную игру */
-  function cardButtons(){
-    document.querySelectorAll('.game[data-g]').forEach(function(card){
-      var g=card.dataset.g;if(!MAX[g])return;
-      var row=document.createElement('div');row.className='tw-play';
-      [['Позвать друга','blue',showInvite],['Случайный игрок','pri',random]].forEach(function(x){
-        var b=document.createElement('span');
-        b.className='tw-btn '+x[1];b.textContent=x[0];b.tabIndex=0;b.setAttribute('role','button');
-        function go(e){
-          e.preventDefault();e.stopPropagation();
-          if(!me()){TW.login();return}
-          if(TW.canPlay(g))x[2](g);
-        }
-        b.addEventListener('click',go);
-        b.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' ')go(e)});
-        row.appendChild(b);
+  /* кнопки в меню игры (iframe), сразу под выбором ботов */
+  var picks=null; /* что было выбрано в меню: комната открывает игру заново */
+  function menuButtons(f){
+    var g=f.contentWindow&&curG,d=f.contentDocument;
+    if(!g||!MAX[g]||!d)return;
+    var lv=d.querySelector('#menu [data-lvl]');if(!lv)return;
+    if(picks&&picks.g===g&&room){
+      picks.sel.forEach(function(s){var b=d.querySelector(s);if(b)b.click()});
+    }
+    picks=null;
+    var row=d.createElement('div');row.className='row';row.id='tw-play';
+    [['Позвать друга',showInvite],['Случайный игрок',random]].forEach(function(x){
+      var b=d.createElement('button');b.type='button';b.className='chip';b.textContent=x[0];
+      b.addEventListener('click',function(){
+        if(!me()){TW.login();return}
+        x[1](g);
       });
-      card.insertBefore(row,card.querySelector('.rec'));
+      row.appendChild(b);
     });
+    var after=lv.closest('.row')||lv.parentNode;
+    after.parentNode.insertBefore(row,after.nextSibling);
   }
+  function remember(g){
+    var f=$('fr'),d=f&&f.contentDocument;if(!d||curG!==g)return;
+    picks={g:g,sel:Array.prototype.map.call(d.querySelectorAll('#menu .chip.on'),function(b){
+      return'#menu .chip'+Array.prototype.filter.call(b.attributes,function(a){return a.name.indexOf('data-')===0}).map(function(a){return'['+a.name+'="'+a.value+'"]'}).join('');
+    })};
+  }
+  document.addEventListener('load',function(e){if(e.target.id==='fr')menuButtons(e.target)},true);
   document.addEventListener('click',function(e){
     var b=e.target.closest('[data-a^="n-"]');if(!b)return;
     var a=b.dataset.a,id=b.dataset.id;
@@ -244,8 +253,8 @@
     active:function(g){return!!room&&room.g===g},
     allow:function(g){return allowG===g},
     leave:function(){leaveRoom()},
+    opened:function(g){curG=g},
     friendsHtml:friendsHtml
   };
-  cardButtons();
   setInterval(syncLobby,2000);setTimeout(syncLobby,300);
 })();

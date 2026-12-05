@@ -220,6 +220,7 @@
     },
     inject:function(html,k){
       curGame=k||null;
+      if(window.TWNET)TWNET.opened(curGame);
       if(!S)return html;
       var s=SK[S.skin],c={bs:S.bs,bt:S.bt};
       if(S.skin){c.p=s.p;c.rb=!!s.rb}
