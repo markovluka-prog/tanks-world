@@ -459,7 +459,7 @@ const GUNS=[
   {nm:'Пушка',n:1,spread:0,sp:440,life:2.2,dmg:1},
   {nm:'Двустволка',n:2,spread:.16,sp:440,life:1.8,dmg:1},
   {nm:'Дробовик',n:5,spread:.17,sp:400,life:.6,dmg:1},
-  {nm:'Пулемёт',n:1,spread:0,sp:520,life:1.4,dmg:1},
+  {nm:'Пулемёт',n:1,spread:0,sp:520,life:1.4,dmg:1,reload:.4},
   {nm:'Веер',n:3,spread:.38,sp:420,life:1.5,dmg:1},
   {nm:'Снайперка',n:1,spread:0,sp:820,life:1.4,dmg:2},
   {nm:'Базука',n:1,spread:0,sp:330,life:2,dmg:3},
@@ -838,7 +838,7 @@ function update(dt){
     for(const t of tanks){
       if(!t.alive){t.rt-=dt;if(t.rt<=0)respawn(t);continue}
       t.cd-=dt;t.inf=Math.max(0,t.inf-dt);t.speed=Math.max(0,t.speed-dt);t.shield=Math.max(0,t.shield-dt);
-      t.ammoT+=dt;if(t.ammoT>=0.8){t.ammoT=0;t.ammo=Math.min(5,t.ammo+1)}
+      t.ammoT+=dt;if(t.ammoT>=(GUNS[t.lvl||0].reload||0.8)){t.ammoT=0;t.ammo=Math.min(5,t.ammo+1)}
       t.flash=Math.max(0,t.flash-dt);t.inv=Math.max(0,t.inv-dt);t.recoil=Math.max(0,t.recoil-dt*8);
       if(t.kind==='player')stepPlayer(t,dt);else stepBot(t,dt);
       for(let i=bonuses.length-1;i>=0;i--){

@@ -577,7 +577,7 @@ function tankBush(t){const tl=solidAt(t.x,t.y);return !!(tl&&tl.t==='bush')}
 /* ---------- player ---------- */
 function stepPlayer(t,dt){
   const hold=t.kind==='bot'&&!t.net?!!t.vh:holdNow();
-  const fast=t.speed>0,rot=(fast?4.2:3.0),sp=(fast?195:150)*mudK(t)*(hat&&hat.who===t?.9:1);
+  const fast=t.speed>0,rot=(fast?4.2:3.0),sp=(fast?195:150)*mudK(t)*(hat&&hat.who===t?1.15:1);
   const ox=t.x,oy=t.y,bk=t.kind==='bot'&&!t.net?[1,1.12,1.22][typeof botLv==='undefined'?2:botLv]:1;
   if(hold){
     if(!t.prev){if(t.ammo>=1||t.inf>0){fireT(t);t.cd=Math.max(t.cd,0.14)}t.dir=-t.dir}
@@ -736,8 +736,9 @@ function stepBot(e,dt){
   /* бот только жмёт одну кнопку, танк считает тот же stepPlayer, что и у игрока */
   const armed=(e.ammo>=1||e.inf>0);
   const crate=!canSee&&wp&&wp.crate&&Math.hypot(wp.x-e.x,wp.y-e.y)<200;
-  const useBar=!grab&&!!(e.barrel&&!(canSee&&dist<130));
-  const foe=useBar||grab?false:canSee&&e.see>e.react&&dist<(e.pers.pref>250?520:430);
+  const useBar=!grab&&!(hat&&hat.who===e)&&!!(e.barrel&&!(canSee&&dist<130));
+  const run=!!(hat&&hat.who===e);
+  const foe=useBar||grab||run?false:canSee&&e.see>e.react&&dist<(e.pers.pref>250?520:430);
   const loaded=e.inf>0||e.ammo>=2||!canSee||dist<220; /* вблизи не выжидает */ /* копит патроны на очередь */
   const shoot=loaded&&armed&&e.dodgeT<=0&&e.fcd<=0&&(foe||(crate||useBar));
   const want=shoot?(foe?leadAim(e,tg,440,lv)+e.aimErr*[0.25,0.08,0.02][lv]:(useBar?Math.atan2(e.barrel.y-e.y,e.barrel.x-e.x):Math.atan2(wp.y-e.y,wp.x-e.x))):D;
