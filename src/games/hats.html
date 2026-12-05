@@ -582,7 +582,7 @@ function stepPlayer(t,dt){
   if(hold){
     if(!t.prev){if(t.ammo>=1||t.inf>0){fireT(t);t.cd=Math.max(t.cd,0.14)}t.dir=-t.dir}
     t.x+=Math.cos(t.a)*sp*bk*dt;t.y+=Math.sin(t.a)*sp*bk*dt;
-  }else t.a+=rot*bk*bk*t.dir*dt;
+  }else t.a+=rot*bk*bk*t.dir*dt*(t.kind==='bot'&&!t.net&&hat&&hat.who===t?3:1);
   t.prev=hold;t.ta=t.a;
   collideTiles(t);
   t.vx=(t.x-ox)/dt;t.vy=(t.y-oy)/dt;
@@ -642,16 +642,26 @@ function findBarrel(e,tg){
   }
   return null;
 }
+/* куда убегать: всегда далеко от себя, подальше от всех и не мимо преследователей */
 function fleeGoal(e){
-  if(!e.run||time>e.runT){
-    let best=null,bd=-1e9;
-    for(let i=0;i<16;i++){
-      const p=freeNear(TS*3+Math.random()*(WW-TS*6),TS*3+Math.random()*(WH-TS*6));
-      let near=1e9;for(const o of tanks)if(o!==e&&o.alive)near=Math.min(near,Math.hypot(o.x-p.x,o.y-p.y));
-      const v=Math.min(near,600)-Math.hypot(p.x-e.x,p.y-e.y)*.35;
-      if(v>bd){bd=v;best=p}
+  if(!e.run||time>e.runT||Math.hypot(e.run.x-e.x,e.run.y-e.y)<120){
+    const foes=tanks.filter(o=>o!==e&&o.alive);
+    let best=null,bv=-1e9;
+    for(let i=0;i<40;i++){
+      const p=freeNear(TS*2+Math.random()*(WW-TS*4),TS*2+Math.random()*(WH-TS*4));
+      const d=Math.hypot(p.x-e.x,p.y-e.y);
+      if(d<260||d>750)continue;
+      const a=Math.atan2(p.y-e.y,p.x-e.x);
+      let near=700,bad=0;
+      for(const o of foes){
+        near=Math.min(near,Math.hypot(o.x-p.x,o.y-p.y));
+        const od=Math.hypot(o.x-e.x,o.y-e.y);
+        if(od<420)bad+=Math.max(0,Math.cos(a-Math.atan2(o.y-e.y,o.x-e.x)))*(420-od);
+      }
+      const v=near-bad*1.5;
+      if(v>bv){bv=v;best=p}
     }
-    e.run=best;e.runT=time+1.2;
+    e.run=best||freeNear(WW-e.x,WH-e.y);e.runT=time+1.5;
   }
   return{x:e.run.x,y:e.run.y,mode:'flee'};
 }
@@ -719,7 +729,14 @@ function stepBot(e,dt){
   }else{
     if(goal.mode==='roam'&&Math.hypot(goal.x-e.x,goal.y-e.y)<25)hold=true;
     if(!hold){
-      wp=nextWP(e,getField(goal.x,goal.y),goal);
+      const field=getField(goal.x,goal.y);
+      wp=nextWP(e,field,goal);
+      /* убегая, срезает «лесенку» из клеток: едет к самой дальней видимой точке пути */
+      if(goal.mode==='flee')for(let i=0;i<6&&!wp.crate;i++){
+        const nx=nextWP(wp,field,goal);
+        if(nx.crate||!clearLine(e.x,e.y,nx.x,nx.y))break;
+        wp=nx;
+      }
       D=Math.atan2(wp.y-e.y,wp.x-e.x);
       if(wp.crate&&Math.hypot(wp.x-e.x,wp.y-e.y)<62)hold=true;
       if(urgent)k=1.15;
@@ -750,8 +767,8 @@ function stepBot(e,dt){
     if(e.vh){if(e.pt>0.03){e.vh=false;e.pt=0}}
     else if(e.pt>0.05){e.vh=true;e.pt=0;e.burstLeft--;if(!e.burstLeft)e.fcd=e.pers.fcd*[0.6,0.35,0.2][lv]*(0.85+Math.random()*0.3)}
   }else if(e.vh){
-    if(e.pt>0.03&&(shoot||hold||err>0.3)){e.vh=false;e.pt=0}
-  }else if(e.pt>0.03&&(shoot?err<[0.17,0.13,0.1][lv]:(!hold&&err<0.22))){
+    if(e.pt>0.03&&(shoot||hold||err>(goal.mode==='flee'?0.55:0.3))){e.vh=false;e.pt=0}
+  }else if(e.pt>0.03&&(shoot?err<[0.17,0.13,0.1][lv]:(!hold&&err<(goal.mode==='flee'?0.4:0.22)))){
     e.vh=true;e.pt=0;
     if(shoot){
       if(foe){e.burstLeft=Math.min(Math.floor(e.ammo)-1,lv?lv+1+(Math.random()<.5?1:0):2);e.fcd=0.2}else e.fcd=0.9;
