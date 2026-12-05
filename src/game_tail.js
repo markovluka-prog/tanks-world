@@ -287,7 +287,7 @@
 
   /* ---------- имена над танками ---------- */
   var labels=[];
-  if(G!=='murder'&&G!=='bridge'&&typeof drawTank==='function'){
+  if(G!=='murder'&&G!=='bridge'&&G!=='hide'&&G!=='fox'&&typeof drawTank==='function'){
     var oT=drawTank;
     drawTank=function(t){
       if(t&&t.twn&&t!==get('player')&&(get('tanks')||[]).indexOf(t)>=0)labels.push([t,g.getTransform()]);
@@ -306,6 +306,60 @@
     });
     g.restore();
   };
+
+  /* ---------- чат комнаты ---------- */
+  var chat=(function(){
+    var el=function(tag,css){var e=document.createElement(tag);e.style.cssText=css;return e};
+    var root=el('div','position:fixed;left:8px;top:72px;z-index:50;width:min(260px,70vw);font:700 13px Arial;color:#2b3a2f');
+    var btn=el('button','font:800 13px Arial;padding:6px 12px;border:3px solid #b79b5c;border-radius:12px;background:#f6e9c2;color:#2b3a2f;cursor:pointer');
+    var feed=el('div','margin-top:4px;pointer-events:none');
+    var panel=el('div','display:none;margin-top:4px;padding:8px;border:3px solid #b79b5c;border-radius:12px;background:#fffaf0');
+    var log=el('div','height:140px;overflow-y:auto;overflow-wrap:anywhere');
+    var form=el('form','display:flex;gap:4px;margin-top:6px');
+    var inp=el('input','flex:1;min-width:0;font:700 16px Arial;padding:4px 6px;border:2px solid #b79b5c;border-radius:8px');
+    var send=el('button','font:800 13px Arial;border:0;border-radius:8px;background:#4f9fe0;color:#fff;padding:0 10px');
+    var unread=0,lastSent=0;
+    btn.type='button';inp.maxLength=120;inp.placeholder='Сообщение';send.textContent='➤';
+    form.append(inp,send);panel.append(log,form);root.append(btn,panel,feed);document.body.appendChild(root);
+    var opened=function(){return panel.style.display!=='none'};
+    var title=function(){btn.textContent='Чат'+(unread?' ('+unread+')':'')};
+    /* набор текста и тапы по чату не должны управлять танком */
+    ['keydown','keyup','pointerdown','mousedown','touchstart','click'].forEach(function(ev){
+      root.addEventListener(ev,function(e){e.stopPropagation();if(ev==='keydown'&&e.key==='Escape')toggle(false)});
+    });
+    function line(n,text){
+      var d=el('div','margin:2px 0'),b=el('b','color:#2b6aa6');
+      b.textContent=n+': ';d.append(b,document.createTextNode(text));return d;
+    }
+    function add(n,text){
+      n=String(n||'Игрок').slice(0,15);text=String(text||'').slice(0,120);
+      if(!text)return;
+      log.appendChild(line(n,text));
+      while(log.children.length>50)log.firstChild.remove();
+      log.scrollTop=log.scrollHeight;
+      if(opened())return;
+      unread++;title();
+      /* закрытый чат: сообщение ненадолго всплывает под кнопкой */
+      var t=line(n,text);t.style.cssText+=';padding:4px 8px;border-radius:8px;background:rgba(255,250,240,.9)';
+      feed.appendChild(t);
+      while(feed.children.length>3)feed.firstChild.remove();
+      setTimeout(function(){t.remove()},5000);
+    }
+    function toggle(on){
+      panel.style.display=on?'':'none';
+      if(on){unread=0;title();feed.textContent='';log.scrollTop=log.scrollHeight;inp.focus()}else inp.blur();
+    }
+    btn.addEventListener('click',function(){btn.blur();toggle(!opened())});
+    form.addEventListener('submit',function(e){
+      e.preventDefault();
+      var text=inp.value.trim();
+      if(!text||Date.now()-lastSent<700)return;
+      lastSent=Date.now();inp.value='';
+      N.send('chat',{n:N.name(),t:text});add(N.name(),text);
+    });
+    title();
+    return{add:add};
+  })();
 
   /* ---------- склейка ---------- */
   var oU=update,oS=typeof showResults==='function'?showResults:(typeof results==='function'?results:null);
@@ -328,6 +382,7 @@
     if(typeof showResults==='function')showResults=wS;else results=wS;
   }
   N.bind({
+    chat:function(m){chat.add(m.n,m.t)},
     go:function(m){if(!N.host()&&!cStarted){cStarted=true;startLocal(m)}},
     snap:function(m){if(!N.host()&&get('state')!=='menu'){applySnap(m.v);addShots(m.s)}},
     end:function(){if(!N.host())endLocal()},

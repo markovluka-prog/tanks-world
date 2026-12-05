@@ -8,7 +8,7 @@
   var WS='wss://cxhpcmgtvuhxhqhjryth.supabase.co/realtime/v1/websocket?apikey='+KEY+'&vsn=1.0.0';
   var MAX={ctf:6,hide:6,king:6,escort:6,points:6,bridge:4,last:8,race:4,defense:4,fox:4,murder:8,dodge:8,barrelball:6};
   var ws=null,ref=0,hb=null,openQ=[],ch={},room=null,handlers={},myTy=null,allowG=null,selG=null,retry=0;
-  var lobby={},invites={},declined={},curG=null;
+  var lobby={},invites={},declined={},curG=null,invited={}; /* кого уже позвали в эту комнату */
   function $(id){return document.getElementById(id)}
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
   function me(){return window.TW&&TW.me?TW.me():null}
@@ -112,7 +112,7 @@
   }
   function leaveRoom(quiet){
     if(!room)return;
-    leaveCh(room.t);room=null;handlers={};allowG=null;relobby();
+    leaveCh(room.t);room=null;handlers={};allowG=null;invited={};relobby();
   }
   function openGame(g){
     allowG=g;handlers={};remember(g);
@@ -148,7 +148,14 @@
     var m=me();if(!m||!lobbyT)return;
     if(!room||room.g!==g)create(g);
     bcast(lobbyT,'inv',{to:id,from:m.id,fn:m.name,g:g,code:room.code});
+    invited[id]=1;
     TW.toast('Приглашение отправлено');
+  }
+  /* позвать из окна: оно остаётся открытым, чтобы звать следующих */
+  function inviteMore(ids){
+    var g=selG;
+    ids.forEach(function(id){invite(id,g)});
+    showInvite(g);
   }
 
   /* случайный игрок: любой, кто в сети и сейчас не играет; отказавшихся спрашиваем в последнюю очередь */
@@ -172,7 +179,9 @@
   function inviteList(){
     var fr=TW.friends();
     if(!fr.length)return'<p>Друзей пока нет. Добавь их в настройках аккаунта.</p><div class="tw-row"><button class="tw-btn" data-a="n-acc-open">Настройки аккаунта</button></div>';
-    return fr.map(function(f){return line(f.id,fname(f),lobby[f.id]?'<button class="tw-btn blue" data-a="n-inv" data-id="'+esc(f.id)+'">Позвать</button>':'')}).join('');
+    var rest=fr.filter(function(f){return lobby[f.id]&&!invited[f.id]});
+    return fr.map(function(f){return line(f.id,fname(f),!lobby[f.id]?'':invited[f.id]?'<button class="tw-btn" data-a="n-inv" data-id="'+esc(f.id)+'">Позвать ещё раз</button>':'<button class="tw-btn blue" data-a="n-inv" data-id="'+esc(f.id)+'">Позвать</button>')}).join('')+
+      (rest.length>1?'<div class="tw-row"><button class="tw-btn pri" data-a="n-all">Позвать всех в сети</button></div>':'');
   }
   function friendsHtml(){
     var m=me();if(!m)return'';
@@ -191,7 +200,7 @@
     if(!me()){TW.login();return}
     selG=g;
     TW.modal('<h2>'+esc(TW.gname(g))+': позвать друга</h2><div class="tw-qs" id="tw-inv">'+inviteList()+'</div>'+
-      '<p>Свободные места в матче займут боты. Карту, режим и ботов выбирает хост.</p>'+
+      '<p>Можно позвать несколько друзей: всего в этой игре до '+(MAX[g]||4)+' игроков. Свободные места в матче займут боты. Карту, режим и ботов выбирает хост.</p>'+
       '<div class="tw-row"><button class="tw-btn pri" data-a="n-quick">Быстрая игра</button><button class="tw-btn blue" data-a="n-new">Своя комната</button>'+
       '<input class="tw-in" id="tw-code" placeholder="Код комнаты" maxlength="8" style="width:150px;text-transform:uppercase"><button class="tw-btn" data-a="n-code">Войти</button></div>');
   }
@@ -231,7 +240,8 @@
     else if(a==='n-quick')quick(selG);
     else if(a==='n-new')create(selG);
     else if(a==='n-code')joinCode($('tw-code').value);
-    else if(a==='n-inv')invite(id,selG);
+    else if(a==='n-inv')inviteMore([id]);
+    else if(a==='n-all')inviteMore(TW.friends().map(function(f){return f.id}).filter(function(k){return lobby[k]&&!invited[k]}).slice(0,(MAX[selG]||4)-1));
     else if(a==='n-add'){var p=lobby[id];if(p){TW.addFriend(id,p.n);refresh()}}
     else if(a==='n-unf'){TW.delFriend(id);refresh()}
     else if(a==='n-acc'){var v=invites[id];delete invites[id];if(v){bcast(lobbyT,'invok',{to:v.from,fn:me().name});TW.closeModal();enterRoom(v.g,v.code,function(){openGame(v.g)})}}
