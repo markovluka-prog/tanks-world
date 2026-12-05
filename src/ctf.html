@@ -668,7 +668,6 @@ function stepPlayer(t,dt){
   t.vx=(t.x-ox)/dt;t.vy=(t.y-oy)/dt;
   t.tread+=Math.hypot(t.x-ox,t.y-oy)+(hold?0:1.2);
   t.cd-=dt;
-  if(t.inf>0&&t.cd<=0){fireT(t);t.cd=0.2}
 }
 
 /* ---------- bot AI ---------- */
@@ -895,17 +894,18 @@ function stepBot(e,dt){
   const terr=wrap(aim-e.ta),ts=2.6*dt;
   e.ta+=clamp(terr,-ts,ts);
   const aerr=Math.abs(wrap(aim-e.ta));
+  e.see=(canSee)?(e.see||0)+dt:0;if(!e.see)e.react=0.25+Math.random()*0.25;
   if(e.burstLeft>0){
     if(!canSee){e.burstLeft=0;e.fcd=0.6}
     else{
       e.burstT-=dt;
       if(e.burstT<=0){
-        if(e.ammo>=1||e.inf>0){fireT(e);e.burstLeft--;e.burstT=0.09}else e.burstLeft=0;
+        if(e.ammo>=1||e.inf>0){fireT(e);e.burstLeft--;e.burstT=0.28+Math.random()*0.17}else e.burstLeft=0;
         if(e.burstLeft<=0)e.fcd=e.pers.fcd*(0.85+Math.random()*0.3);
       }
     }
   }else if(e.fcd<=0){
-    if(canSee&&dist<(e.pers.pref>250?520:430)&&aerr<0.1&&(e.ammo>=1||e.inf>0)){e.burstLeft=5;e.burstT=0}
+    if(canSee&&e.see>e.react&&dist<(e.pers.pref>250?520:430)&&aerr<0.1&&(e.ammo>=1||e.inf>0)){e.burstLeft=2+(Math.random()<.4?1:0);e.burstT=0}
     else if(!canSee&&wp&&wp.crate&&aerr<0.12&&(e.ammo>=1||e.inf>0)){fireT(e);e.fcd=0.9}
   }
 }

@@ -884,17 +884,18 @@ function stepBot(e,dt){
   e.ta+=clamp(terr,-ts,ts);
   const aerr=Math.abs(wrap(aim-e.ta));
   const ammoOk=en||e.ammo>=1;
+  e.see=(canSee)?(e.see||0)+dt:0;if(!e.see)e.react=0.25+Math.random()*0.25;
   if(e.burstLeft>0){
     if(!canSee&&!(wp&&wp.crate)){e.burstLeft=0;e.fcd=0.6}
     else{
       e.burstT-=dt;
       if(e.burstT<=0){
-        if(ammoOk){fireT(e);e.burstLeft--;e.burstT=en?0.18:0.09}else e.burstLeft=0;
+        if(ammoOk){fireT(e);e.burstLeft--;e.burstT=0.28+Math.random()*0.17}else e.burstLeft=0;
         if(e.burstLeft<=0)e.fcd=P.fcd*(0.85+Math.random()*0.3)*(tg===HQ?2:1);
       }
     }
   }else if(e.fcd<=0){
-    if(canSee&&dist<P.range&&aerr<0.1&&ammoOk){e.burstLeft=P.burst;e.burstT=0}
+    if(canSee&&e.see>e.react&&dist<P.range&&aerr<0.1&&ammoOk){e.burstLeft=Math.min(3,P.burst);e.burstT=0}
     else if(!canSee&&wp&&wp.crate&&aerr<0.12&&ammoOk){fireT(e);e.fcd=0.9}
   }
 }
@@ -1036,7 +1037,7 @@ function update(dt){
         continue;
       }
       t.cd-=dt;t.speed=Math.max(0,t.speed-dt);t.shield=Math.max(0,t.shield-dt);
-      t.ammoT+=dt;if(t.ammoT>=(t.kind==='bot'?0.5:0.8)){t.ammoT=0;t.ammo=Math.min(5,t.ammo+1)}
+      t.ammoT+=dt;if(t.ammoT>=0.8){t.ammoT=0;t.ammo=Math.min(5,t.ammo+1)}
       t.flash=Math.max(0,t.flash-dt);t.inv=Math.max(0,t.inv-dt);t.recoil=Math.max(0,t.recoil-dt*8);
       if(t.kind==='player')stepPlayer(t,dt);else stepBot(t,dt);
       if(t.team===0)pickBonus(t);

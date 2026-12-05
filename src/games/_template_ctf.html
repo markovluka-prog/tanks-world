@@ -668,7 +668,6 @@ function stepPlayer(t,dt){
   t.vx=(t.x-ox)/dt;t.vy=(t.y-oy)/dt;
   t.tread+=Math.hypot(t.x-ox,t.y-oy)+(hold?0:1.2);
   t.cd-=dt;
-  if(t.inf>0&&t.cd<=0){fireT(t);t.cd=0.2}
 }
 
 /* ---------- bot AI ---------- */

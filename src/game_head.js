@@ -61,7 +61,7 @@ function twPanel(){
   g.restore();
 }
 /* Онлайн: танк человека из сети слушается его нажатий (их присылает меню), а не клавиатуры хоста. */
-function twHold(t){if(t&&t.net&&window.TWNH)return!!TWNH[t.net.id];return holdNow()}
+function twHold(t){if(window.TWNH&&t&&t!==player)return!!(t.net&&TWNH[t.net.id]);return holdNow()}
 /* Скин любого танка: свой из TWSKIN, у других людей в сети из t.tw. */
 function twSkinT(t,p){
   if(t===player)return twSkin(p);

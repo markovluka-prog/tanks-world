@@ -1,7 +1,8 @@
 /* Онлайн внутри игры (кладётся в конец <body>, работает, только если меню подставило TWON).
-   Хост (первый в комнате) считает игру целиком, люди занимают танки ботов, остальные танки остаются ботами.
-   Остальные игроки не считают ничего: получают снимки состояния 10 раз в секунду, плавно двигают
-   танки между снимками, рисуют игру своим draw() со своей камерой и шлют хосту только «зажато / нет». */
+   Игра крутится у каждого игрока. Каждый сам считает свой танк и свои пули и 10 раз в секунду рассылает
+   их координаты. Хост (первый в комнате) вдобавок главный по ботам и общему состоянию: здоровье, счёт,
+   бонусы, ящики, конец матча — всё это он рассылает снимками, а остальные поправляют по ним свой расчёт.
+   Люди занимают танки ботов, свободные места остаются ботами. */
 (function(){
   if(!window.TWON||!parent.TWNET)return;
   var N=parent.TWNET,G=TWON.g,VARS=window.TWV||[],CONSTS=window.TWC||[];
@@ -13,7 +14,7 @@
   var SET={};
   var set=function(n,v){try{(SET[n]||(SET[n]=new Function('v',n+'=v')))(v)}catch(e){}};
   window.TWNH={};
-  var me=N.me(),wasHost=N.host(),snapT=0,inT=0,lastH=null,sent={},fullT=0,started=false,lastState='menu',ended=false,lastIds='',cStarted=false;
+  var me=N.me(),wasHost=N.host(),snapT=0,inT=0,lastH=null,PEER={},wpSeq=0,sent={},fullT=0,started=false,lastState='menu',ended=false,lastIds='',cStarted=false;
   var STARTF=typeof startMatch==='function'?'startMatch':'start';
 
   /* ---------- кодирование состояния ---------- */
@@ -38,7 +39,7 @@
     if(v.$n!==undefined)return v.$n*Infinity;
     var o={};for(var k in v)o[k]=dec(v[k]);return o;
   }
-  var SKIP=/^(TWSKIN|TWP|player|AC|master|soundOn|mTimer|mStep|last|touchHold|touchT|keyThrow|decor|parts|lastSnd|seenPos|stats|cam|lastCount|hintT|sel[A-Z]\w*|botLv|S|VW)$/;
+  var SKIP=/^(TWSKIN|TWP|player|AC|master|soundOn|mTimer|mStep|last|touchHold|touchT|keyThrow|decor|parts|lastSnd|seenPos|stats|cam|keyThrow|bullets|balls|knives|lastCount|hintT|sel[A-Z]\w*|botLv|S|VW)$/;
   function snapshot(full){
     var T=get('tanks')||[];TK=new Map();T.forEach(function(t,i){TK.set(t,i)});
     var out={},n=0;
@@ -51,6 +52,71 @@
       sent[k]=s;out[k]=e;n++;
     });
     return n?out:null;
+  }
+
+  /* ---------- свои координаты и пули ---------- */
+  var SHOTS=['bullets','balls','knives'],MOVE=['x','y','a','ta','vx','vy','dir','tread'];
+  var OWN=MOVE.concat(['prev','cd','ammo','ammoT','recoil','lastPress','holdT','minedThis','rolling','mv','fwd']);   /* это у своего танка снимок хоста не трогает */
+  var outQ=[],uid=0,seenId={},myWp=null;
+  var r2=function(v){return Math.round(v*100)/100};
+  function resetNet(){outQ=[];seenId={};PEER={};myWp=null;cache={}}
+  /* пуля «моя»: гость отвечает за выстрелы своего танка, хост — за свои, ботов и турелей */
+  function mine(b){
+    var o=b.o;
+    if(N.host())return!(o&&o.net&&fresh(o.net.id));
+    return!!o&&o===get('player');
+  }
+  function fresh(id){var p=PEER[id];return!!p&&performance.now()-p.at<1000}
+  /* после шага игры: новые свои пули — в очередь на отправку, чужие местные выстрелы убираем (придут по сети) */
+  function sortShots(){
+    var T=get('tanks')||[];
+    SHOTS.forEach(function(n){
+      var a=get(n);if(!Array.isArray(a))return;
+      for(var i=a.length-1;i>=0;i--){
+        var b=a[i];if(b._id)continue;
+        if(!mine(b)){a.splice(i,1);continue}
+        b._id=me+':'+(++uid);
+        TK=new Map();T.forEach(function(t,k){TK.set(t,k)});
+        outQ.push({n:n,id:b._id,b:enc(b,0,true),o:T.indexOf(b.o),at:performance.now()});
+      }
+    });
+  }
+  function takeShots(){
+    var now=performance.now(),q=outQ.map(function(s){var b=Object.assign({},s.b);delete b.o;return{n:s.n,id:s.id,b:b,o:s.o,age:r2((now-s.at)/1000)}});
+    outQ=[];return q;
+  }
+  function addShots(list){
+    var T=get('tanks')||[];
+    (list||[]).forEach(function(s){
+      if(seenId[s.id]||SHOTS.indexOf(s.n)<0)return;seenId[s.id]=1;
+      var a=get(s.n);if(!Array.isArray(a))return;
+      var b=dec(s.b),age=Math.min(.25,s.age||0);
+      b.o=T[s.o]||null;b._id=s.id;
+      b.x+=b.vx*age;b.y+=b.vy*age;
+      a.push(b);
+    });
+  }
+  /* плавно ведём чужой танк туда, где он сейчас должен быть по последним присланным координатам */
+  function follow(t,dt){
+    if(t._tx===undefined)return;
+    var age=Math.min(.15,(performance.now()-t._at)/1000),k=1-Math.exp(-14*dt);
+    var x=t._tx+(t._vx||0)*age,y=t._ty+(t._vy||0)*age;
+    if(Math.hypot(x-t._x,y-t._y)>160){t._x=x;t._y=y}
+    t._x+=(x-t._x)*k;t._y+=(y-t._y)*k;t.x=t._x;t.y=t._y;
+    if(typeof t._ta==='number'){t._a+=wrapA(t._a,t._ta)*k;t.a=t._a}
+    if(typeof t._tta==='number'){t._aa+=wrapA(t._aa,t._tta)*k;t.ta=t._aa}
+  }
+  function target(t,s){
+    if(t._tx===undefined){t._x=s.x;t._y=s.y;t._a=s.a;t._aa=s.ta}
+    t._tx=s.x;t._ty=s.y;t._ta=s.a;t._tta=s.ta;t._vx=s.vx;t._vy=s.vy;t._at=performance.now();
+  }
+  function sendMine(){
+    var pl=get('player'),now=performance.now(),h=!!holdNow();
+    if(!pl||!(pl.net&&pl.net.id===me))return;
+    if(h===lastH&&now-inT<95)return;
+    lastH=h;inT=now;
+    var p={};MOVE.forEach(function(k){if(typeof pl[k]==='number')p[k]=r2(pl[k])});
+    N.send('in',{id:me,h:h,p:p,w:myWp,s:takeShots()});
   }
 
   /* ---------- хост ---------- */
@@ -70,7 +136,7 @@
         return ka-kb||T.indexOf(a)-T.indexOf(b);
       });
       var t=c[0];if(!t)return;
-      t.net={id:id};t.twn=p.name;t.tw=p.skin||null;t.prev=false;
+      t.net={id:id};t.wp=++wpSeq;t.twn=p.name;t.tw=p.skin||null;t.prev=false;
       if(TY&&p.ty)try{TY.ap(t,p.ty)}catch(e){}
     });
     var bi=0;
@@ -81,9 +147,29 @@
     VARS.forEach(function(k){if(/^sel[A-Z]/.test(k)||k==='botLv')sel[k]=get(k)});
     return{sel:sel,n:get('N'),f:STARTF};
   }
+  function hostStep(dt){
+    var T=get('tanks')||[],before=[];
+    T.forEach(function(t){
+      if(!t.net)return;
+      var p=PEER[t.net.id];
+      /* координаты берём, только если игрок уже знает о последнем нашем переносе (возрождение, взрыв) */
+      if(p&&fresh(t.net.id)&&p.w===(t.wp|0)){
+        var age=Math.min(.15,(performance.now()-p.at)/1000);
+        for(var k in p.p)t[k]=p.p[k];
+        if(p.p.vx!==undefined){t.x+=p.p.vx*age;t.y+=p.p.vy*age}
+      }
+      before.push([t,t.x,t.y,t.alive,t.out]);
+    });
+    oU(dt);
+    before.forEach(function(b){
+      var t=b[0];
+      if(Math.hypot(t.x-b[1],t.y-b[2])>40||t.alive!==b[3]||t.out!==b[4])t.wp=(t.wp|0)+1;
+    });
+    sortShots();
+  }
   function hostTick(){
     var st=get('state');
-    if(st!=='menu'&&(lastState==='menu'||!started)){started=true;ended=false;sent={};N.send('go',goMsg())}
+    if(st!=='menu'&&(lastState==='menu'||!started)){started=true;ended=false;sent={};resetNet();N.send('go',goMsg())}
     var ids=N.players().map(function(p){return p.id}).join();
     if(st!=='menu'&&ids!==lastIds){sent={};N.send('go',goMsg())}
     lastIds=ids;
@@ -94,72 +180,67 @@
     var now=performance.now();
     if(now-snapT>95){
       var full=now-fullT>2500;if(full)fullT=now;
-      snapT=now;var s=snapshot(full);if(s)N.send('snap',{v:s,f:full?1:0});
+      var s=snapshot(full),q=takeShots();snapT=now;if(s||q.length)N.send('snap',{v:s||{},f:full?1:0,s:q});
     }
   }
 
   /* ---------- остальные ---------- */
-  var gotSnap=false;
-  function applySnap(v){
-    if(v.tanks){
-      var T=get('tanks');if(!Array.isArray(T)){T=[];set('tanks',T)}
-      var raw=v.tanks;
-      for(var i=0;i<raw.length;i++)if(!T[i]||typeof T[i]!=='object')T[i]={};
-      T.length=raw.length;
-      for(i=0;i<raw.length;i++){
-        var t=T[i],ox=t.x,oy=t.y,oa=t.a,ota=t.ta,had=t._tx!==undefined;
-        for(var k in t)if(!(k in raw[i])&&k[0]!=='_')delete t[k];
-        Object.assign(t,dec(raw[i]));
-        t._tx=t.x;t._ty=t.y;t._ta=t.a;t._tta=t.ta;
-        if(had&&Math.hypot(t.x-ox,t.y-oy)<160){t.x=ox;t.y=oy;t.a=oa;t.ta=ota}
-      }
+  var gotSnap=false,cache={},simulating=false;
+  function applyTanks(raw){
+    var T=get('tanks');if(!Array.isArray(T)){T=[];set('tanks',T)}
+    for(var i=0;i<raw.length;i++)if(!T[i]||typeof T[i]!=='object')T[i]={};
+    T.length=raw.length;
+    for(i=0;i<raw.length;i++){
+      var t=T[i],r=raw[i],my=r.net&&r.net.id===me,keep={};
+      var warp=my&&(myWp!==(r.wp|0)||t.x===undefined);
+      if(my&&!warp)OWN.forEach(function(k){if(k in t)keep[k]=t[k]});
+      if(!my&&t.x!==undefined)MOVE.forEach(function(k){if(k in t)keep[k]=t[k]});
+      for(var k in t)if(!(k in r)&&k[0]!=='_')delete t[k];
+      Object.assign(t,dec(r),keep);
+      if(my){myWp=r.wp|0;delete t._tx}
+      else if(!(t._direct&&performance.now()-t._direct<400))target(t,r);
     }
-    for(var n in v){
+  }
+  /* общее состояние берём у хоста: между снимками своя игра могла разойтись с ним, поэтому
+     накладываем всё известное заново, а не только изменившееся */
+  function applySnap(v){
+    Object.assign(cache,v);
+    if(cache.tanks)applyTanks(cache.tanks);
+    for(var n in cache){
       if(n==='tanks')continue;
-      var d=dec(v[n]);
+      if(n==='time'&&Math.abs((get('time')||0)-cache[n])<.3)continue;
+      var d=dec(cache[n]);
       if(CONSTS.indexOf(n)>=0){
         var c=get(n);
         if(Array.isArray(c)&&Array.isArray(d)){c.length=0;Array.prototype.push.apply(c,d)}
         else if(c&&typeof c==='object'&&d&&typeof d==='object')Object.assign(c,d);
       }else set(n,d);
     }
-    var mine=(get('tanks')||[]).find(function(t){return t.net&&t.net.id===me});
-    if(mine)set('player',mine);
+    var mineT=(get('tanks')||[]).find(function(t){return t.net&&t.net.id===me});
+    if(mineT)set('player',mineT);
     gotSnap=true;
   }
   var wrapA=function(a,b){var d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d};
+  /* гость крутит ту же игру, что и хост; чужие танки после шага ставим по присланным координатам */
   function clientTick(dt){
-    if(get('state')==='menu'||!gotSnap)return;
-    set('time',(get('time')||0)+dt);
-    var k=1-Math.exp(-14*dt);
-    (get('tanks')||[]).forEach(function(t){
-      if(t._tx===undefined)return;
-      t.x+=(t._tx-t.x)*k;t.y+=(t._ty-t.y)*k;
-      if(typeof t.a==='number')t.a+=wrapA(t.a,t._ta)*k;
-      if(typeof t.ta==='number'&&typeof t._tta==='number')t.ta+=wrapA(t.ta,t._tta)*k;
-    });
-    VARS.concat(CONSTS).forEach(function(n){
-      if(n==='tanks'||SKIP.test(n))return;
-      var a=get(n);
-      if(Array.isArray(a))a.forEach(function(b){if(b&&typeof b==='object'&&typeof b.vx==='number'&&typeof b.vy==='number'&&typeof b.x==='number'){b.x+=b.vx*dt;b.y+=b.vy*dt}});
-    });
-    var b=get('ball');if(b&&typeof b.vx==='number'){b.x+=b.vx*dt;b.y+=b.vy*dt}
-    var pl=get('player');
-    if(pl){
-      var cam=get('cam');
-      if(cam&&typeof cam==='object'){
-        var kk=1-Math.exp(-8*dt);
-        cam.x+=(clamp(pl.x-VW/2,0,WW-VW)-cam.x)*kk;cam.y+=(clamp(pl.y-VH/2,0,WH-VH)-cam.y)*kk;
-      }else if(typeof cam==='number')set('cam',cam+(pl.y-H*.68-cam)*Math.min(1,dt*7));
-    }
-    var now=performance.now(),h=!!holdNow();
-    if(h!==lastH||now-inT>300){lastH=h;inT=now;N.send('in',{id:me,h:h})}
+    var st=get('state');
+    if(st==='menu'||!gotSnap)return;
+    var menu=document.getElementById('menu'),pl=get('player');
+    simulating=true;
+    try{oU(dt)}catch(e){console.error(e)}
+    simulating=false;
+    /* матч заканчивает только хост */
+    if(get('state')==='menu'){set('state',st);if(menu)menu.hidden=true}
+    if(pl)set('player',pl);
+    (get('tanks')||[]).forEach(function(t){if(t!==pl)follow(t,dt)});
+    sortShots();
+    sendMine();
   }
   function startLocal(m){
     for(var k in m.sel)set(k,m.sel[k]);
     if(TY){var my=N.myType();if(my)set(TY.v,my)}
     if(m.n!==undefined&&m.n!==null)set('N',m.n);
-    gotSnap=false;ended=false;
+    gotSnap=false;ended=false;resetNet();
     try{var f=get(m.f||STARTF);f(m.n)}catch(e){console.error(e)}
     var menu=document.getElementById('menu');if(menu)menu.hidden=true;
     wait(false);
@@ -236,10 +317,11 @@
 }
     }
     if(!h)return clientTick(dt);
-    oU(dt);hostTick();
+    hostStep(dt);hostTick();
   };
   if(oS){
     var wS=function(){
+      if(simulating)return;
       if(N.host()){var s=snapshot(true);if(s)N.send('snap',{v:s,f:1});N.send('end',{})}
       return oS.apply(this,arguments);
     };
@@ -247,12 +329,21 @@
   }
   N.bind({
     go:function(m){if(!N.host()&&!cStarted){cStarted=true;startLocal(m)}},
-    snap:function(m){if(!N.host()&&get('state')!=='menu')applySnap(m.v)},
+    snap:function(m){if(!N.host()&&get('state')!=='menu'){applySnap(m.v);addShots(m.s)}},
     end:function(){if(!N.host())endLocal()},
     stop:function(){if(!N.host()&&cStarted){cStarted=false;ended=true;set('state','menu');showMenu()}},
     'in':function(m){
-      if(!N.host())return;
+      if(m.id===me)return;
       TWNH[m.id]=!!m.h;
+      if(!N.host()){
+        /* другой гость: берём его танк и пули напрямую, не дожидаясь снимка хоста */
+        var o=(get('tanks')||[]).find(function(t){return t.net&&t.net.id===m.id});
+        if(o&&m.p&&m.w===(o.wp|0)){target(o,m.p);o._direct=performance.now()}
+        if(get('state')!=='menu')addShots(m.s);
+        return;
+      }
+      if(m.p)PEER[m.id]={p:m.p,w:m.w,at:performance.now()};
+      if(get('state')!=='menu')addShots(m.s);
       if(m.d){var t=(get('tanks')||[]).find(function(t){return t.net&&t.net.id===m.id});if(t){if(typeof ability==='function')ability(m.ab|0,t);else if(typeof toggleDis==='function')toggleDis(t)}}
     },
     players:function(){if(!cStarted&&get('state')==='menu')wait(true);else paint()}
@@ -262,6 +353,6 @@
     cards.forEach(function(b){b.addEventListener('click',function(){setTimeout(function(){N.setType(get(TY.v))},0)})});
     N.setType(get(TY.v));
   }
-  window.twAskDis=function(i){if(N.host())return false;N.send('in',{id:me,h:!!lastH,d:1,ab:i|0});return true};
+  window.twAskDis=function(i){if(N.host())return false;if(!simulating)N.send('in',{id:me,h:!!lastH,d:1,ab:i|0});return true};
   wait(true);
 })();

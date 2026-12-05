@@ -34,6 +34,8 @@ FIT = [
 MM = ('x0=8,y0=VH-mh-8', 'x0=TWP?VW+Math.round((TWP-mw)/2):8,y0=TWP?14:VH-mh-8')
 DODGE_MM = ('x0=VW-mw-8,y0=VH-mh-34', 'x0=TWP?VW+Math.round((TWP-mw)/2):VW-mw-8,y0=TWP?14:VH-mh-34')
 FOX_PTR = ('/rc.width*VW,', '/rc.width*(VW+TWP),')
+# то же для кнопки «бочкой» в прятках: холст шире поля на полосу мини-карты
+HIDE_PTR = ('x=(e.clientX-r.left)*VW/r.width,', 'x=(e.clientX-r.left)*(VW+TWP)/r.width,')
 
 STD = ("  const pal=Object.assign({},PAL[t.pal]);\n", "  let pal=Object.assign({},PAL[t.pal]);pal=twSkinT(t,pal);\n")
 # Для каждой игры: строка, где выбирается палитра танка, и её замена.
@@ -127,7 +129,7 @@ def patch_game(key, html):
         html = BUL.sub(lambda m: 'twBullet(b,%s,%s)' % (m.group(1), m.group(2)), html)
     # под экран и мини-карта сбоку
     if key not in ('bridge', 'practice'):
-        for a, b in FIT + ([DODGE_MM] if key == 'dodge' else [MM]) + ([FOX_PTR] if key == 'fox' else []):
+        for a, b in FIT + ([DODGE_MM] if key == 'dodge' else [MM]) + ([FOX_PTR] if key in ('fox', 'traps') else []) + ([HIDE_PTR] if key == 'hide' else []):
             assert html.count(a) == 1, (key, a)
             html = html.replace(a, b)
     # звёзд больше нет
@@ -157,7 +159,6 @@ def patch_shell(t):
         '    <span class="sp"></span>\n'
         '    <div id="tw-coins" title="Монеты"></div>\n'
         '    <button class="tw-btn" id="tw-lvl" aria-label="Уровень"></button>\n'
-        '    <button class="tw-btn pri" id="tw-online">Онлайн</button>\n'
         '    <button class="tw-btn blue" id="tw-shop">Магазин</button>\n'
         '  </div>\n')
     rep('<iframe id="fr"',

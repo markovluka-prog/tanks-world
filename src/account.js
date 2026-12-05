@@ -235,7 +235,7 @@
     canPlay:function(k){return!!S&&k!=='practice'&&lvl(S)>=(UNL[k]||1)},
     gname:function(k){return GNAME[k]||k},
     modal:function(h,w){modal(h,w)},closeModal:closeModal,toast:toast,login:function(){showWelcome()},
-    friends:function(){return FR.slice()},
+    friends:function(){return FR.slice()},account:showAccount,
     addFriend:function(id,n){if(FR.some(function(f){return f.id===id}))return;FR.push({id:id,n:String(n).slice(0,15)});saveFR();toast(esc(n)+' теперь в друзьях')},
     delFriend:function(id){FR=FR.filter(function(f){return f.id!==id});saveFR()}
   };
@@ -383,6 +383,7 @@
       '<div class="tw-row"><button class="tw-btn pri" data-a="daily"'+(daily?'':' disabled')+'><i class="coin"></i>'+(daily?'Ежедневный бонус +'+DAILY:'Бонус уже получен сегодня')+'</button>'+
       '<button class="tw-btn blue" data-a="shop">Магазин</button><button class="tw-btn" data-a="help">Как получить монеты</button></div>'+
       (S.dev?'<p><b>Аккаунт разработчика:</b> бесконечные монеты, все игры открыты, всё в магазине бесплатно.</p>':'')+
+      (window.TWNET?'<h2 style="font-size:18px">Друзья</h2><div class="tw-qs" id="tw-fr">'+TWNET.friendsHtml()+'</div>':'')+
       '<h2 style="font-size:18px">Вход</h2>'+
       '<p>Входи по имени <b>'+esc(S.name)+'</b> и паролю с любого устройства: прогресс хранится на сервере.</p>'+
       '<div class="tw-row"><button class="tw-btn" data-a="chpwform">Сменить пароль</button><button class="tw-btn" data-a="logout">Выйти</button></div>');

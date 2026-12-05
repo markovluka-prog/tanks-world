@@ -1,14 +1,14 @@
 /* Онлайн: Supabase Realtime (каналы broadcast + presence), без своих таблиц.
    tw-lobby  — кто сейчас в сети (для друзей и приглашений);
    tw-r-КОД  — комната: игроки (presence) и сообщения игры (go / snap / end / in).
-   Хост — тот, кто раньше всех зашёл в комнату. Окно «Онлайн»: быстрая игра, своя комната по коду, друзья. */
+   Хост — тот, кто раньше всех зашёл в комнату. В карточке игры: позвать друга (там же быстрая игра и комната по коду) или случайного игрока.
+   Список друзей — в окне аккаунта. */
 (function(){
   var KEY='sb_publishable_yX0EWf3P33twsEOIH3gtfQ_eLynPpj-';
   var WS='wss://cxhpcmgtvuhxhqhjryth.supabase.co/realtime/v1/websocket?apikey='+KEY+'&vsn=1.0.0';
   var MAX={ctf:6,hide:6,king:6,escort:6,points:6,bridge:4,last:8,race:4,defense:4,fox:4,murder:8,dodge:8,barrelball:6};
-  var ORDER=['ctf','hide','king','race','bridge','points','escort','barrelball','dodge','last','fox','defense','murder'];
   var ws=null,ref=0,hb=null,openQ=[],ch={},room=null,handlers={},myTy=null,allowG=null,selG=null,retry=0;
-  var lobby={},invites={};
+  var lobby={},invites={},declined={};
   function $(id){return document.getElementById(id)}
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
   function me(){return window.TW&&TW.me?TW.me():null}
@@ -75,7 +75,7 @@
     if(lobbyFor!==m.id){
       if(lobbyT)leaveCh(lobbyT);
       lobbyFor=m.id;
-      lobbyT=join('tw-lobby',m.id,lobbyMeta(),onLobbyMsg,function(){lobby=ch[lobbyT]?ch[lobbyT].pres:{};if(!$('tw-m').hidden&&$('tw-on'))showOnline()});
+      lobbyT=join('tw-lobby',m.id,lobbyMeta(),onLobbyMsg,function(){lobby=ch[lobbyT]?ch[lobbyT].pres:{};refresh()});
     }
   }
   function relobby(){if(lobbyT&&ch[lobbyT]){ch[lobbyT].meta=lobbyMeta();track(lobbyT)}}
@@ -86,7 +86,8 @@
       TW.modal('<h2>Приглашение</h2><p><b>'+esc(p.fn)+'</b> зовёт тебя играть в «'+esc(TW.gname(p.g))+'».</p>'+
         '<p>Карту, режим и ботов выбирает '+esc(p.fn)+'. Игра откроется, даже если у тебя она ещё закрыта.</p>'+
         '<div class="tw-row"><button class="tw-btn pri" data-a="n-acc" data-id="'+esc(p.from)+'">Играть</button><button class="tw-btn" data-a="n-dec" data-id="'+esc(p.from)+'">Не сейчас</button></div>');
-    }else if(ev==='invno')TW.toast(esc(p.fn)+' сейчас не может играть');
+    }else if(ev==='invno'){declined[p.from]=1;TW.toast(esc(p.fn)+' отклоняет приглашение')}
+    else if(ev==='invok')TW.toast(esc(p.fn)+' принимает приглашение');
   }
 
   /* ---------- комната ---------- */
@@ -150,40 +151,82 @@
     TW.toast('Приглашение отправлено');
   }
 
-  /* ---------- окно «Онлайн» ---------- */
-  function avail(){var m=me();return ORDER.filter(function(g){return TW.canPlay(g)})}
-  function showOnline(){
+  /* случайный игрок: любой, кто в сети и сейчас не играет; отказавшихся спрашиваем в последнюю очередь */
+  function random(g){
     var m=me();if(!m){TW.login();return}
-    var G=avail();if(!selG||G.indexOf(selG)<0)selG=G[0];
+    var free=Object.keys(lobby).filter(function(k){return k!==m.id&&!lobby[k].g});
+    if(!free.length){TW.toast('Сейчас нет свободных игроков в сети');return}
+    var fresh=free.filter(function(k){return!declined[k]});
+    if(fresh.length)free=fresh;
+    var id=free[Math.floor(Math.random()*free.length)];
+    TW.toast('Ждём ответа: '+esc(lobby[id].n));
+    invite(id,g);
+  }
+
+  /* ---------- «Позвать друга» и друзья в аккаунте ---------- */
+  function status(id){var p=lobby[id];return p?(p.g?'играет: '+esc(TW.gname(p.g)):'в сети'):'не в сети'}
+  function line(id,n,btns){
+    return'<div class="tw-q'+(lobby[id]?' ok':'')+'"><span><b>'+esc(n)+'</b> <span class="pr">'+status(id)+'</span></span><span class="rw">'+btns+'</span></div>';
+  }
+  function fname(f){return lobby[f.id]?lobby[f.id].n:f.n}
+  function inviteList(){
+    var fr=TW.friends();
+    if(!fr.length)return'<p>Друзей пока нет. Добавь их в настройках аккаунта.</p><div class="tw-row"><button class="tw-btn" data-a="n-acc-open">Настройки аккаунта</button></div>';
+    return fr.map(function(f){return line(f.id,fname(f),lobby[f.id]?'<button class="tw-btn blue" data-a="n-inv" data-id="'+esc(f.id)+'">Позвать</button>':'')}).join('');
+  }
+  function friendsHtml(){
+    var m=me();if(!m)return'';
     var fr=TW.friends(),fid={};fr.forEach(function(f){fid[f.id]=1});
-    var on=Object.keys(lobby).filter(function(k){return k!==m.id});
-    function row(id,n,isF){
-      var p=lobby[id],st=p?(p.g?'играет: '+TW.gname(p.g):'в сети'):'не в сети';
-      return'<div class="tw-q'+(p?' ok':'')+'"><span><b>'+esc(n)+'</b> <span class="pr">'+st+'</span></span><span class="rw">'+
-        (p?'<button class="tw-btn blue" data-a="n-inv" data-id="'+esc(id)+'">Позвать</button>':'')+'</span><span class="rw">'+
-        (isF?'<button class="tw-btn" data-a="n-unf" data-id="'+esc(id)+'" title="Убрать из друзей">&#10005;</button>':'<button class="tw-btn pri" data-a="n-add" data-id="'+esc(id)+'">В друзья</button>')+'</span></div>';
-    }
-    var others=on.filter(function(k){return!fid[k]});
-    TW.modal('<h2 id="tw-on">Онлайн</h2>'+
-      '<p>Игра</p><div class="tw-tabs">'+G.map(function(g){return'<button class="tw-btn'+(g===selG?' blue':'')+'" data-a="n-g" data-id="'+g+'">'+esc(TW.gname(g))+'</button>'}).join('')+'</div>'+
+    var others=Object.keys(lobby).filter(function(k){return k!==m.id&&!fid[k]});
+    return(fr.length?fr.map(function(f){return line(f.id,fname(f),'<button class="tw-btn" data-a="n-unf" data-id="'+esc(f.id)+'" title="Убрать из друзей">&#10005;</button>')}).join(''):'<p>Пока никого. Добавь из списка ниже.</p>')+
+      '<p>Сейчас в сети</p>'+
+      (others.length?others.map(function(k){return line(k,lobby[k].n,'<button class="tw-btn pri" data-a="n-add" data-id="'+esc(k)+'">В друзья</button>')}).join(''):'<p>Новых игроков нет.</p>');
+  }
+  function refresh(){
+    var a=$('tw-fr'),b=$('tw-inv');
+    if(a)a.innerHTML=friendsHtml();
+    if(b)b.innerHTML=inviteList();
+  }
+  function showInvite(g){
+    if(!me()){TW.login();return}
+    selG=g;
+    TW.modal('<h2>'+esc(TW.gname(g))+': позвать друга</h2><div class="tw-qs" id="tw-inv">'+inviteList()+'</div>'+
+      '<p>Свободные места в матче займут боты. Карту, режим и ботов выбирает хост.</p>'+
       '<div class="tw-row"><button class="tw-btn pri" data-a="n-quick">Быстрая игра</button><button class="tw-btn blue" data-a="n-new">Своя комната</button>'+
-      '<input class="tw-in" id="tw-code" placeholder="Код комнаты" maxlength="8" style="width:150px;text-transform:uppercase"><button class="tw-btn" data-a="n-code">Войти</button></div>'+
-      '<p>Свободные места в матче займут боты. Карту, режим и ботов выбирает хост, а свой тип танка (если он есть в игре) каждый выбирает сам.</p>'+
-      '<h2 style="font-size:20px">Друзья</h2><div class="tw-qs">'+(fr.length?fr.map(function(f){return row(f.id,lobby[f.id]?lobby[f.id].n:f.n,true)}).join(''):'<p>Пока никого. Добавь из списка ниже.</p>')+'</div>'+
-      '<h2 style="font-size:20px">Сейчас в сети</h2><div class="tw-qs">'+(others.length?others.map(function(k){return row(k,lobby[k].n,false)}).join(''):'<p>Кроме тебя никого.</p>')+'</div>',true);
+      '<input class="tw-in" id="tw-code" placeholder="Код комнаты" maxlength="8" style="width:150px;text-transform:uppercase"><button class="tw-btn" data-a="n-code">Войти</button></div>');
+  }
+  /* кнопки в карточках; клик по ним не должен запускать обычную игру */
+  function cardButtons(){
+    document.querySelectorAll('.game[data-g]').forEach(function(card){
+      var g=card.dataset.g;if(!MAX[g])return;
+      var row=document.createElement('div');row.className='tw-play';
+      [['Позвать друга','blue',showInvite],['Случайный игрок','pri',random]].forEach(function(x){
+        var b=document.createElement('span');
+        b.className='tw-btn '+x[1];b.textContent=x[0];b.tabIndex=0;b.setAttribute('role','button');
+        function go(e){
+          e.preventDefault();e.stopPropagation();
+          if(!me()){TW.login();return}
+          if(TW.canPlay(g))x[2](g);
+        }
+        b.addEventListener('click',go);
+        b.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' ')go(e)});
+        row.appendChild(b);
+      });
+      card.insertBefore(row,card.querySelector('.rec'));
+    });
   }
   document.addEventListener('click',function(e){
     var b=e.target.closest('[data-a^="n-"]');if(!b)return;
     var a=b.dataset.a,id=b.dataset.id;
-    if(a==='n-g'){selG=id;showOnline()}
+    if(a==='n-acc-open')TW.account();
     else if(a==='n-quick')quick(selG);
     else if(a==='n-new')create(selG);
     else if(a==='n-code')joinCode($('tw-code').value);
     else if(a==='n-inv')invite(id,selG);
-    else if(a==='n-add'){var p=lobby[id];if(p){TW.addFriend(id,p.n);showOnline()}}
-    else if(a==='n-unf'){TW.delFriend(id);showOnline()}
-    else if(a==='n-acc'){var v=invites[id];delete invites[id];if(v){TW.closeModal();enterRoom(v.g,v.code,function(){openGame(v.g)})}}
-    else if(a==='n-dec'){var w=invites[id];delete invites[id];TW.closeModal();var m=me();if(w&&m)bcast(lobbyT,'invno',{to:w.from,fn:m.name})}
+    else if(a==='n-add'){var p=lobby[id];if(p){TW.addFriend(id,p.n);refresh()}}
+    else if(a==='n-unf'){TW.delFriend(id);refresh()}
+    else if(a==='n-acc'){var v=invites[id];delete invites[id];if(v){bcast(lobbyT,'invok',{to:v.from,fn:me().name});TW.closeModal();enterRoom(v.g,v.code,function(){openGame(v.g)})}}
+    else if(a==='n-dec'){var w=invites[id];delete invites[id];TW.closeModal();var m=me();if(w&&m)bcast(lobbyT,'invno',{to:w.from,from:m.id,fn:m.name})}
   });
   document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target&&e.target.id==='tw-code')joinCode(e.target.value)});
 
@@ -201,8 +244,8 @@
     active:function(g){return!!room&&room.g===g},
     allow:function(g){return allowG===g},
     leave:function(){leaveRoom()},
-    show:showOnline
+    friendsHtml:friendsHtml
   };
-  var btn=$('tw-online');if(btn)btn.addEventListener('click',showOnline);
+  cardButtons();
   setInterval(syncLobby,2000);setTimeout(syncLobby,300);
 })();

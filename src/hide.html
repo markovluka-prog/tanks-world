@@ -804,7 +804,8 @@ function seekerBot(t,dt){
   let want=aim!==null?aim:t.a;
   const terr=wrap(want-t.ta);t.ta+=clamp(terr,-3.2*dt,3.2*dt);
   const aerr=Math.abs(wrap(want-t.ta));
-  if(aim!==null&&t.fcd<=0&&t.ammo>=1&&aerr<0.1&&(tg||poke)){
+  t.see=(tg)?(t.see||0)+dt:0;if(!t.see)t.react=0.25+Math.random()*0.25;
+  if(aim!==null&&t.fcd<=0&&t.ammo>=1&&aerr<0.1&&((tg&&t.see>t.react)||poke)){
     fireT(t);t.fcd=tg?0.5:0.9;
     if(t.pokeObj){t.pokeObj.chk=true;t.pokeObj=null}
   }
