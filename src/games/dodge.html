@@ -401,7 +401,7 @@ function throwBall(t){
   let sx=t.x+Math.cos(t.ta)*24,sy=t.y+Math.sin(t.ta)*24;
   if(bulletSolid(sx,sy)){sx=t.x;sy=t.y}
   balls.push({x:sx,y:sy,vx:Math.cos(t.ta)*sp,vy:Math.sin(t.ta)*sp,o:t,rng:pw?1250:980,bn:0,mb:pw?2:1,pw,id:ballId++});
-  t.cd=0.9;t.recoil=1;
+  t.cd=t.kind==='bot'&&!t.net?[0.9,0.55,0.35][LV()]:0.9;t.recoil=1;
   if(pw){t.power=false;t.dry=0}
   sfx('throw',t.x,t.y);
 }
@@ -533,8 +533,11 @@ function updateHazards(t){
 }
 
 /* ---------- player ---------- */
+const LV=()=>typeof botLv==='undefined'?2:botLv;
+/* боты на средней и сложной ездят и крутятся быстрее игрока */
+const botK=t=>t.kind==='bot'&&!t.net?[1,1.14,1.26][LV()]:1;
 function speedOf(t){
-  return (t.role==='runner'?158:150)*(t.spT>0?1.5:1)*mudK(t);
+  return botK(t)*(t.role==='runner'?158:150)*(t.spT>0?1.5:1)*mudK(t);
 }
 function stepPlayer(t,dt){
   const hold=(t.kind==='bot'&&!t.net?!!t.vh:holdNow()),edge=hold&&!t.prev;
@@ -547,7 +550,7 @@ function stepPlayer(t,dt){
   }
   const sp=speedOf(t),ox=t.x,oy=t.y;
   if(hold){t.x+=Math.cos(t.a)*sp*dt;t.y+=Math.sin(t.a)*sp*dt}
-  else t.a+=3.0*t.dir*dt;
+  else t.a+=3.0*botK(t)*botK(t)*t.dir*dt;
   collideTiles(t);
   t.tread+=Math.hypot(t.x-ox,t.y-oy)+(hold?0:1.2);
 }
@@ -561,10 +564,13 @@ function botButton(t,dt){
   const aim=t.iAim,D=aim!==null?aim:t.iD;
   t.pt=(t.pt===undefined?1:t.pt)+dt;
   const err=D===null?0:wrap(D-t.a);
-  if(t.vh){if(t.pt>0.07&&(D===null||aim!==null||Math.abs(err)>0.4)){t.vh=false;t.pt=0}}
-  else if(D!==null&&t.pt>0.12){
-    if(Math.abs(err)<(aim!==null?0.09:0.18)){t.vh=true;t.pt=0}
-    else if(aim===null&&t.role!=='thrower'&&Math.sign(err)!==t.dir&&Math.abs(err)<2.5){t.vh=true;t.pt=0}
+  /* крутится сразу в нужную сторону */
+  if(!t.vh&&Math.abs(err)>0.05)t.dir=Math.sign(err);
+  if(t.vh){if(t.pt>0.03&&(D===null||aim!==null||Math.abs(err)>0.3)){t.vh=false;t.pt=0}}
+  else if(D!==null&&t.pt>0.03){
+    if(Math.abs(err)<(aim!==null?0.09:0.18)){
+      if(t.role==='thrower')t.dir=-t.dir; /* нажатие само сменит направление */
+      t.vh=true;t.pt=0}
   }
   stepPlayer(t,dt);
 }
@@ -622,10 +628,10 @@ function runnerBot(t,dt){
   for(const b of balls){
     const rx=t.x-b.x,ry=t.y-b.y,sp2=b.vx*b.vx+b.vy*b.vy||1;
     const tc=(rx*b.vx+ry*b.vy)/sp2;
-    if(tc<0||tc>0.85||tc*Math.sqrt(sp2)>b.rng)continue;
-    if((b.id*7+t.id*13)%10<(b.pw?5:3))continue;
+    if(tc<0||tc>1.1||tc*Math.sqrt(sp2)>b.rng)continue;
+    if((b.id*7+t.id*13)%10<[3,1,0][LV()]+(b.pw?[2,1,1][LV()]:0))continue;
     const cx=b.x+b.vx*tc,cy=b.y+b.vy*tc,dd=Math.hypot(t.x-cx,t.y-cy);
-    if(dd<44&&tc<bt){
+    if(dd<48&&tc<bt){
       bt=tc;
       let ex=t.x-cx,ey=t.y-cy,s=1;
       const px=-b.vy,py=b.vx;
@@ -634,7 +640,7 @@ function runnerBot(t,dt){
     }
   }
   let driving=false;
-  if(dodge!==null&&Math.random()>dt*1.2){
+  if(dodge!==null&&Math.random()>dt*[1.2,.3,0][LV()]){
     driving=drive(t,dodge,dt,170*(t.spT>0?1.5:1));
   }else{
     t.campT=(t.campT||0);
@@ -655,7 +661,6 @@ function runnerBot(t,dt){
   }
   collideTiles(t);
   stuck(t,dt,driving);
-  t.ta=t.a;
 }
 function throwerBot(t,dt){
   t.unT-=dt;t.errT-=dt;
@@ -666,7 +671,8 @@ function throwerBot(t,dt){
     if(r.role!=='runner')continue;
     const d=Math.hypot(r.x-t.x,r.y-t.y);
     if(d<nd){nd=d;near=r}
-    if(canSeeRunner(t,r)&&d<bd){bd=d;tg=r}
+    const w=d+(r.sh?150:0)+(r.inv>0?600:0)+(clearLine(t.x,t.y,r.x,r.y)?0:400);
+    if(canSeeRunner(t,r)&&w<(tg?tg.w:1e9)){tg=r;tg.w=w;bd=d}
   }
   const sp=t.power?520:400,range=t.power?1100:940;
   let aim=null,ready=false,gx=null,blind=false;
@@ -680,8 +686,8 @@ function throwerBot(t,dt){
   if(bar){aim=Math.atan2(bar.y-t.y,bar.x-t.x);ready=true;gx=bar.x}
   else if(tg){
     const tt=bd/sp;
-    const px=clamp(tg.x+tg.vx*tt*0.85,TS+14,WW-TS-14),py=clamp(tg.y+tg.vy*tt*0.85,TS+14,WH-TS-14);
-    aim=Math.atan2(py-t.y,px-t.x)+t.aimErr;
+    const px=clamp(tg.x+tg.vx*tt*[.85,1,1][LV()],TS+14,WW-TS-14),py=clamp(tg.y+tg.vy*tt*[.85,1,1][LV()],TS+14,WH-TS-14);
+    aim=Math.atan2(py-t.y,px-t.x)+t.aimErr*[1,.35,.1][LV()];
     ready=bd<=range&&clearLine(t.x,t.y,px,py);
     gx=tg.x+((t.id%3)-1)*55;
   }else if(near){
@@ -700,7 +706,8 @@ function throwerBot(t,dt){
   }
   collideTiles(t);
   stuck(t,dt,driving);
-  t.see=ready?(t.see||0)+dt:0;if(!t.see)t.react=0.1+Math.random()*0.15;
+  t.ta=t.a;
+  t.see=ready?(t.see||0)+dt:0;if(!t.see)t.react=[0.1,0.03,0][LV()]+Math.random()*[0.15,0.05,0.02][LV()];
   if(aim!==null&&ready&&t.see>t.react&&t.cd<=0){t.iAim=aim;if(blind&&Math.abs(wrap(aim-t.a))<0.09)t.blindT=2.2+Math.random()*1.5}
 }
 

@@ -578,11 +578,11 @@ function tankBush(t){const tl=solidAt(t.x,t.y);return !!(tl&&tl.t==='bush')}
 function stepPlayer(t,dt){
   const hold=t.kind==='bot'&&!t.net?!!t.vh:holdNow();
   const fast=t.speed>0,rot=(fast?4.2:3.0),sp=(fast?195:150)*mudK(t)*(hat&&hat.who===t?.9:1);
-  const ox=t.x,oy=t.y;
+  const ox=t.x,oy=t.y,bk=t.kind==='bot'&&!t.net?[1,1.12,1.22][typeof botLv==='undefined'?2:botLv]:1;
   if(hold){
     if(!t.prev){if(t.ammo>=1||t.inf>0){fireT(t);t.cd=Math.max(t.cd,0.14)}t.dir=-t.dir}
-    t.x+=Math.cos(t.a)*sp*dt;t.y+=Math.sin(t.a)*sp*dt;
-  }else t.a+=rot*t.dir*dt;
+    t.x+=Math.cos(t.a)*sp*bk*dt;t.y+=Math.sin(t.a)*sp*bk*dt;
+  }else t.a+=rot*bk*bk*t.dir*dt;
   t.prev=hold;t.ta=t.a;
   collideTiles(t);
   t.vx=(t.x-ox)/dt;t.vy=(t.y-oy)/dt;
@@ -594,7 +594,7 @@ function stepPlayer(t,dt){
 function freeAng(e){const o=Math.random()*6.283;for(let i=0;i<8;i++){const a=o+i*.785;if(!ray(e.x,e.y,a,52))return a}return o}
 /* упреждение: куда довернуть, чтобы пуля встретила едущую цель; на лёгком уровне ботов его нет */
 function leadAim(e,tg,bs,lv){
-  const k=[0,.55,.9][lv],t=Math.hypot(tg.x-e.x,tg.y-e.y)/bs*k;
+  const k=[.5,.9,1][lv],t=Math.hypot(tg.x-e.x,tg.y-e.y)/bs*k;
   let x=tg.x+(tg.vx||0)*t,y=tg.y+(tg.vy||0)*t;
   if(!clearLine(e.x,e.y,x,y)){x=tg.x;y=tg.y}
   return Math.atan2(y-e.y,x-e.x);
@@ -642,10 +642,24 @@ function findBarrel(e,tg){
   }
   return null;
 }
+function fleeGoal(e){
+  if(!e.run||time>e.runT){
+    let best=null,bd=-1e9;
+    for(let i=0;i<16;i++){
+      const p=freeNear(TS*3+Math.random()*(WW-TS*6),TS*3+Math.random()*(WH-TS*6));
+      let near=1e9;for(const o of tanks)if(o!==e&&o.alive)near=Math.min(near,Math.hypot(o.x-p.x,o.y-p.y));
+      const v=Math.min(near,600)-Math.hypot(p.x-e.x,p.y-e.y)*.35;
+      if(v>bd){bd=v;best=p}
+    }
+    e.run=best;e.runT=time+1.2;
+  }
+  return{x:e.run.x,y:e.run.y,mode:'flee'};
+}
 function botGoal(e,sc,tg,dist){
+  if(hat&&hat.who===e)return fleeGoal(e);
   if(hat&&hat.who!==e){
     if(!hat.who)return{x:hat.x,y:hat.y,mode:'hat'};
-    if(e.hp>1)return{x:hat.who.x,y:hat.who.y,mode:'hunt'};
+    return{x:hat.who.x,y:hat.who.y,mode:'hat'};
   }
   const dc=Math.hypot(e.x-sc.x,e.y-sc.y);
   if(dc>sc.r-55)return{x:sc.x,y:sc.y,mode:'zone'};
@@ -677,7 +691,7 @@ function stepBot(e,dt){
   if(tg){base=Math.atan2(tg.y-e.y,tg.x-e.x);los=dist<520&&clearLine(e.x,e.y,tg.x,tg.y)}
   if(e.dodgeT<=0&&e.dodgeCD<=0){
     const ang=threat(e);
-    if(ang!==null){e.dodgeCD=1.1;if(Math.random()<0.4){e.dodgeT=0.3;e.dodgeAng=ang}}
+    if(ang!==null){e.dodgeCD=[0.9,0.6,0.4][typeof botLv==='undefined'?2:botLv];if(Math.random()<[0.4,0.7,0.9][typeof botLv==='undefined'?2:botLv]){e.dodgeT=0.3;e.dodgeAng=ang}}
   }
   e.errT-=dt;
   if(e.errT<=0){e.aimErr=(Math.random()*2-1)*0.28;e.errT=0.5+Math.random()*0.7}
@@ -689,7 +703,9 @@ function stepBot(e,dt){
   const goal=botGoal(e,sc,tg,dist);
   let D=e.a,k=1,hold=false,wp=null;
   const urgent=goal.mode==='zone'||goal.mode==='hat';
-  const fight=tg&&los&&dist<e.pers.pref+70&&(!urgent||dist<90);
+  const grab=!!(hat&&!hat.who);
+  const fight=!grab&&goal.mode!=='flee'&&tg&&los&&(!(hat&&hat.who&&hat.who!==e)||dist<200)&&dist<e.pers.pref+70&&(!urgent||dist<90);
+  if(grab)e.dodgeT=0;
   if(e.dodgeT>0){D=e.dodgeAng;k=1.25}
   else if(e.unT>0){D=e.unAng}
   else if(fight){
@@ -716,31 +732,32 @@ function stepBot(e,dt){
   }
   const canSee=!!(tg&&los);
   const lv=typeof botLv==='undefined'?2:botLv;
-  e.see=canSee?(e.see||0)+dt:0;if(!e.see)e.react=[0.4,0.22,0.12][lv]+Math.random()*0.1;
+  e.see=canSee?(e.see||0)+dt:0;if(!e.see)e.react=[0.22,0.08,0.02][lv]+Math.random()*0.05;
   /* бот только жмёт одну кнопку, танк считает тот же stepPlayer, что и у игрока */
   const armed=(e.ammo>=1||e.inf>0);
   const crate=!canSee&&wp&&wp.crate&&Math.hypot(wp.x-e.x,wp.y-e.y)<200;
-  const useBar=!!(e.barrel&&!(canSee&&dist<130));
-  const foe=useBar?false:canSee&&e.see>e.react&&dist<(e.pers.pref>250?520:430);
-  const loaded=e.inf>0||e.ammo>=(lv?3:2)||!canSee||dist<220; /* вблизи не выжидает */ /* копит патроны на очередь */
+  const useBar=!grab&&!!(e.barrel&&!(canSee&&dist<130));
+  const foe=useBar||grab?false:canSee&&e.see>e.react&&dist<(e.pers.pref>250?520:430);
+  const loaded=e.inf>0||e.ammo>=2||!canSee||dist<220; /* вблизи не выжидает */ /* копит патроны на очередь */
   const shoot=loaded&&armed&&e.dodgeT<=0&&e.fcd<=0&&(foe||(crate||useBar));
-  const want=shoot?(foe?leadAim(e,tg,440,lv)+e.aimErr*[0.5,0.22,0.09][lv]:(useBar?Math.atan2(e.barrel.y-e.y,e.barrel.x-e.x):Math.atan2(wp.y-e.y,wp.x-e.x))):D;
+  const want=shoot?(foe?leadAim(e,tg,440,lv)+e.aimErr*[0.25,0.08,0.02][lv]:(useBar?Math.atan2(e.barrel.y-e.y,e.barrel.x-e.x):Math.atan2(wp.y-e.y,wp.x-e.x))):D;
   const err=Math.abs(wrap(want-e.a));
   e.pt=(e.pt===undefined?1:e.pt)+dt; /* время с последнего нажатия или отпускания */
   if(e.burstLeft>0&&(!canSee||!armed||Math.abs(wrap(Math.atan2(tg.y-e.y,tg.x-e.x)-e.a))>1.5)){e.burstLeft=0;e.fcd=0.5}
   if(e.burstLeft>0){
     /* очередь: как игрок, быстро жмёт ещё раз, не дожидаясь точного прицела */
-    if(e.vh){if(e.pt>0.05){e.vh=false;e.pt=0}}
-    else if(e.pt>0.1){e.vh=true;e.pt=0;e.burstLeft--;if(!e.burstLeft)e.fcd=e.pers.fcd*(0.85+Math.random()*0.3)}
+    if(e.vh){if(e.pt>0.03){e.vh=false;e.pt=0}}
+    else if(e.pt>0.05){e.vh=true;e.pt=0;e.burstLeft--;if(!e.burstLeft)e.fcd=e.pers.fcd*[0.6,0.35,0.2][lv]*(0.85+Math.random()*0.3)}
   }else if(e.vh){
-    if(e.pt>0.1&&(shoot||hold||err>0.55)){e.vh=false;e.pt=0}
-  }else if(e.pt>0.18&&(shoot?err<[0.18,0.12,0.08][lv]:(!hold&&err<0.22))){
+    if(e.pt>0.03&&(shoot||hold||err>0.3)){e.vh=false;e.pt=0}
+  }else if(e.pt>0.03&&(shoot?err<[0.17,0.13,0.1][lv]:(!hold&&err<0.22))){
     e.vh=true;e.pt=0;
     if(shoot){
-      if(foe){e.burstLeft=Math.min(Math.floor(e.ammo)-1,lv?2+(Math.random()<.4?1:0):1);e.fcd=0.2}else e.fcd=0.9;
+      if(foe){e.burstLeft=Math.min(Math.floor(e.ammo)-1,lv?lv+1+(Math.random()<.5?1:0):2);e.fcd=0.2}else e.fcd=0.9;
       if(useBar){e.barrel=null;e.barT=time+.8}
     }
   }
+  if(!e.vh&&err>0.05)e.dir=Math.sign(wrap(want-e.a))||e.dir;
   stepPlayer(e,dt);
   e.driving=e.vh&&e.dodgeT<=0;
 }
