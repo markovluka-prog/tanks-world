@@ -610,7 +610,7 @@ function botGoal(e,sc,tg,dist){
     if(d<bd&&Math.hypot(b.x-sc.x,b.y-sc.y)<sc.r-50){bd=d;bb=b}
   }
   if(bb)return{x:bb.x,y:bb.y,mode:'bonus'};
-  if(tg&&dist<480*(0.4+e.pers.aggr))return{x:tg.x,y:tg.y,mode:'hunt'};
+  if(tg&&dist<480*(0.9+e.pers.aggr))return{x:tg.x,y:tg.y,mode:'hunt'};
   if(!e.roam||time>e.roamT||Math.hypot(e.x-e.roam.x,e.y-e.roam.y)<40||Math.hypot(e.roam.x-sc.x,e.roam.y-sc.y)>sc.r-60){
     const rr_=Math.max(10,sc.r*.7);
     for(let n=0;n<12;n++){
@@ -631,7 +631,7 @@ function stepBot(e,dt){
   if(tg){base=Math.atan2(tg.y-e.y,tg.x-e.x);los=dist<520&&clearLine(e.x,e.y,tg.x,tg.y)}
   if(e.dodgeT<=0&&e.dodgeCD<=0){
     const ang=threat(e);
-    if(ang!==null){e.dodgeCD=0.55;if(Math.random()<0.7){e.dodgeT=0.45;e.dodgeAng=ang}}
+    if(ang!==null){e.dodgeCD=1.1;if(Math.random()<0.4){e.dodgeT=0.3;e.dodgeAng=ang}}
   }
   e.errT-=dt;
   if(e.errT<=0){e.aimErr=(Math.random()*2-1)*0.28;e.errT=0.5+Math.random()*0.7}
@@ -649,7 +649,7 @@ function stepBot(e,dt){
   else if(fight){
     e.sideT-=dt;
     if(e.sideT<=0){e.side=Math.random()<.5?1:-1;e.sideT=1.2+Math.random()*1.8}
-    const adj=dist<e.pers.pref-30?0.7:dist>e.pers.pref+30?-0.7:0;
+    const adj=dist<e.pers.pref-80?0.7:dist>e.pers.pref-20?-0.7:0;
     D=base+e.side*(Math.PI/2+adj);
     if(ray(e.x,e.y,D,46)){e.side*=-1;e.sideT=1.5;D=base+e.side*(Math.PI/2+adj)}
     /* не выходить из безопасной зоны в бою */
@@ -670,15 +670,15 @@ function stepBot(e,dt){
   }
   const canSee=!!(tg&&los);
   const lv=typeof botLv==='undefined'?2:botLv;
-  e.see=canSee?(e.see||0)+dt:0;if(!e.see)e.react=[0.5,0.35,0.25][lv]+Math.random()*0.15;
+  e.see=canSee?(e.see||0)+dt:0;if(!e.see)e.react=[0.4,0.22,0.12][lv]+Math.random()*0.1;
   /* бот только жмёт одну кнопку, танк считает тот же stepPlayer, что и у игрока */
   const armed=(e.ammo>=1||e.inf>0);
   const crate=!canSee&&wp&&wp.crate&&Math.hypot(wp.x-e.x,wp.y-e.y)<200;
   const useBar=!!(e.barrel&&!(canSee&&dist<130));
   const foe=useBar?false:canSee&&e.see>e.react&&dist<(e.pers.pref>250?520:430);
-  const loaded=e.inf>0||e.ammo>=(lv?3:2)||!canSee; /* копит патроны на очередь */
+  const loaded=e.inf>0||e.ammo>=(lv?3:2)||!canSee||dist<220; /* вблизи не выжидает */ /* копит патроны на очередь */
   const shoot=loaded&&armed&&e.dodgeT<=0&&e.fcd<=0&&(foe||(crate||useBar));
-  const want=shoot?(foe?leadAim(e,tg,440,lv)+e.aimErr*[0.6,0.35,0.15][lv]:(useBar?Math.atan2(e.barrel.y-e.y,e.barrel.x-e.x):Math.atan2(wp.y-e.y,wp.x-e.x))):D;
+  const want=shoot?(foe?leadAim(e,tg,440,lv)+e.aimErr*[0.5,0.22,0.09][lv]:(useBar?Math.atan2(e.barrel.y-e.y,e.barrel.x-e.x):Math.atan2(wp.y-e.y,wp.x-e.x))):D;
   const err=Math.abs(wrap(want-e.a));
   e.pt=(e.pt===undefined?1:e.pt)+dt; /* время с последнего нажатия или отпускания */
   if(e.burstLeft>0&&(!canSee||!armed||Math.abs(wrap(Math.atan2(tg.y-e.y,tg.x-e.x)-e.a))>1.5)){e.burstLeft=0;e.fcd=0.5}

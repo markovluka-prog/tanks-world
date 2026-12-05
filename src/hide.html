@@ -825,7 +825,7 @@ function seekerBot(t,dt){
   }
   collideTiles(t);
   stuck(t,dt,driving);
-  t.see=tg?(t.see||0)+dt:0;if(!t.see)t.react=0.25+Math.random()*0.25;
+  t.see=tg?(t.see||0)+dt:0;if(!t.see)t.react=0.1+Math.random()*0.15;
   t.foe=!!tg;if(!tg)t.bl=0;
   if(aim!==null&&t.fcd<=0&&t.ammo>=1&&((tg&&t.see>t.react)||poke))t.iAim=aim;
 }

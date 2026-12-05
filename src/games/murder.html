@@ -890,7 +890,7 @@ function botSher(t,dt){
   const err=wrap(Math.atan2(py-t.y,px-t.x)-t.a);
   if(d>260||!clearLine(t.x,t.y,tg.x,tg.y)){goTo(t,tg.x,tg.y,dt,158);return true}
   collideTiles(t);t.ta=t.a;
-  t.see=(clearLine(t.x,t.y,px,py))?(t.see||0)+dt:0;if(!t.see)t.react=0.25+Math.random()*0.25;
+  t.see=(clearLine(t.x,t.y,px,py))?(t.see||0)+dt:0;if(!t.see)t.react=0.12+Math.random()*0.15;
   if(t.cd<=0&&t.see>t.react&&clearLine(t.x,t.y,px,py)){
     let blocked=false;
     for(const o of tanks){
@@ -981,7 +981,7 @@ function botSher(t,dt){
   const err=wrap(D-t.a);
   if(d>230&&Math.abs(err)<.5)drive(t,D,dt,150);
   collideTiles(t);t.ta=t.a;
-  t.see=(clearLine(t.x,t.y,tg.x,tg.y))?(t.see||0)+dt:0;if(!t.see)t.react=0.25+Math.random()*0.25;
+  t.see=(clearLine(t.x,t.y,tg.x,tg.y))?(t.see||0)+dt:0;if(!t.see)t.react=0.12+Math.random()*0.15;
   if(t.cd<=0&&t.see>t.react&&d<380&&clearLine(t.x,t.y,tg.x,tg.y)){
     let blocked=false;
     for(const o of tanks){

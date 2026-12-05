@@ -882,7 +882,7 @@ function houndBot(t,dt){
   collideTiles(t);
   stuck(t,dt,driving);
   t.foe=!!tg;if(!tg)t.bl=0;
-  if(aim!==null&&t.fcd<=0&&t.ammo>=1&&((tg&&t.seeT>0.8)||poke))t.iAim=aim;
+  if(aim!==null&&t.fcd<=0&&t.ammo>=1&&((tg&&t.seeT>0.4)||poke))t.iAim=aim;
 }
 
 /* ---------- update ---------- */
