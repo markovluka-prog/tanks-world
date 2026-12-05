@@ -90,9 +90,8 @@ const down=new Set(),ptrs=new Set();
 let touchHold=false;
 const BTN={x:VW-40,y:VH-46,r:26};
 function btnShown(){return !!player&&!player.out&&player.role==='hider'&&(state==='hide'||state==='seek')}
-function toggleDis(){
-  const t=player;
-  if(!btnShown())return;
+function toggleDis(t=player){
+  if(t.out||t.role!=='hider'||!(state==='hide'||state==='seek'))return;
   if(t.dis)exitDisguise(t);else if(t.disCD<=0)enterDisguise(t);
 }
 addEventListener('keydown',e=>{
@@ -676,7 +675,7 @@ function planTraps(t){
 /* ---------- player ---------- */
 function stepPlayer(t,dt){
   if(t.out)return;
-  const hold=holdNow(),edge=hold&&!t.prev;
+  const hold=(t.kind==='bot'&&!t.net?!!t.vh:holdNow()),edge=hold&&!t.prev;
   t.prev=hold;
   t.cd-=dt;t.disCD-=dt;t.stoneCD-=dt;
   t.ammoT+=dt;if(t.ammoT>=0.8){t.ammoT=0;t.ammo=Math.min(5,t.ammo+1)}
@@ -686,7 +685,7 @@ function stepPlayer(t,dt){
   if(edge){
     t.dir=-t.dir;t.hx=t.x;t.hy=t.y;t.holdT=0;t.done=false;
     if(t.role==='hider'){
-      if(time-t.lastPress<0.32){toggleDis();t.lastPress=-9}
+      if(time-t.lastPress<0.32){toggleDis(t);t.lastPress=-9}
       else t.lastPress=time;
     }else if(t.ammo>=1)fireT(t);
   }
@@ -707,15 +706,28 @@ function stepPlayer(t,dt){
 }
 
 /* ---------- bots ---------- */
-function drive(e,D,dt,sp){
-  let err=wrap(D-e.a),dir=1;
-  if(Math.abs(err)>1.9){err=wrap(D+Math.PI-e.a);dir=-1}
-  const tr=3.6*dt;e.a+=clamp(err,-tr,tr);
-  if(Math.abs(err)<0.6){
-    const s=sp*(dir<0?.7:1)*mudK(e)*dt*dir;
-    e.x+=Math.cos(e.a)*s;e.y+=Math.sin(e.a)*s;e.tread+=s;return true;
+function drive(e,D,dt,sp){e.iD=D;return !!e.vh} /* бот только сообщает, куда хочет ехать */
+/* одна кнопка, как у игрока: iD куда ехать, iAim выстрел одним нажатием, iShot выстрел двойным тапом, want2 двойной тап */
+function botButton(t,dt,step,dbl,flip){
+  t.pt=(t.pt===undefined?1:t.pt)+dt;t.since=(t.since===undefined?1:t.since)+dt;
+  const press=()=>{t.vh=true;t.pt=0;t.since=0},free=()=>{t.vh=false;t.pt=0};
+  if(!t.taps&&!t.vh&&t.since>0.36){
+    /* первый тап чуть раньше цели: после него вращение развернётся и довернёт ствол */
+    const aimed=t.iShot!==null&&Math.abs(wrap(t.iShot-t.a)+t.dir*0.25)<0.1;
+    if(t.want2||t.iStab||aimed){t.taps=2;t.want2=t.iStab=false;press();t.taps--}
+  }else if(t.taps){
+    if(t.vh){if(t.pt>0.05)free()}else if(t.pt>0.08){press();t.taps--}
   }
-  return false;
+  if(!t.taps){
+    const aim=t.iAim,D=aim!==null?aim:t.iShot!==null?null:t.iD;
+    if(t.vh){if(t.pt>0.07&&(D===null||aim!==null||Math.abs(wrap(D-t.a))>0.4))free()}
+    else if(D!==null&&t.pt>0.1&&t.since>(dbl?0.36:0.12)){
+      const err=wrap(D-t.a);
+      if(Math.abs(err)<(aim!==null?0.09:0.18))press();
+      else if(aim===null&&flip&&Math.sign(err)!==t.dir&&Math.abs(err)<2.5)press();
+    }
+  }
+  step(t,dt);
 }
 function stuck(e,dt,driving){
   e.st+=dt;
@@ -769,12 +781,12 @@ function pickSpot(t){
   return best||{...freeNear(t.x,t.y-80),bush:false};
 }
 function hiderBot(t,dt){
-  t.disCD-=dt;t.stoneCD-=dt;t.fleeT=Math.max(0,t.fleeT-dt);
+  t.fleeT=Math.max(0,t.fleeT-dt);
   let near=null,nd=1e9;
   for(const s of tanks)if(s.role==='seeker'&&s.team!==t.team){const d=Math.hypot(s.x-t.x,s.y-t.y);if(d<nd){nd=d;near=s}}
   const watched=near&&nd<340&&inCone(near,t);
   if(t.dis){
-    if(watched&&nd<110&&time>t.panicT){t.panicT=time+2.5;if(Math.random()<.4){exitDisguise(t);t.spot=null;t.fleeT=2.5}}
+    if(watched&&nd<110&&time>t.panicT){t.panicT=time+2.5;if(Math.random()<.4){t.want2=true;t.spot=null;t.fleeT=2.5}}
     return;
   }
   if(watched&&nd<150&&time>t.panicT){t.panicT=time+3;t.spot=null;t.fleeT=2.5}
@@ -789,8 +801,7 @@ function hiderBot(t,dt){
   t.unT-=dt;
   if(tp&&gd<12){placeTrap(t);t.trapPts.shift();t.trapT=0;return}
   if(!tp&&gd<10){
-    if(goal.barrel&&t.disCD<=0&&state!=='menu'){t.a=Math.random()*6.283;enterDisguise(t);return}
-    t.a+=0.25*dt;t.ta=t.a;
+    if(goal.barrel&&t.disCD<=0&&state!=='menu'){t.want2=true;return}
     return;
   }
   let D,wp=null;
@@ -828,8 +839,7 @@ function buildQueue(t){
 }
 let seenPos=[null,null];
 function seekerBot(t,dt){
-  t.fcd-=dt;t.cd-=dt;t.unT-=dt;t.recoil=Math.max(0,t.recoil-dt*8);
-  t.ammoT+=dt;if(t.ammoT>=0.8){t.ammoT=0;t.ammo=Math.min(5,t.ammo+1)}
+  t.fcd-=dt;t.unT-=dt;
   if(state!=='seek'){t.ta=t.a;return}
   t.errT-=dt;if(t.errT<=0){t.aimErr=(Math.random()*2-1)*0.12;t.errT=.6}
   let tg=null,bd=1e9,sus=null;
@@ -903,14 +913,9 @@ function seekerBot(t,dt){
   }
   collideTiles(t);
   stuck(t,dt,driving);
-  let want=aim!==null?aim:t.a;
-  const terr=wrap(want-t.ta);t.ta+=clamp(terr,-3.2*dt,3.2*dt);
-  const aerr=Math.abs(wrap(want-t.ta));
-  t.see=(tg)?(t.see||0)+dt:0;if(!t.see)t.react=0.25+Math.random()*0.25;
-  if(aim!==null&&t.fcd<=0&&t.ammo>=1&&aerr<0.1&&((tg&&t.see>t.react)||poke)){
-    fireT(t);t.fcd=tg?0.5:0.9;
-    if(t.pokeObj){t.pokeObj.chk=true;t.pokeObj=null}
-  }
+  t.see=tg?(t.see||0)+dt:0;if(!t.see)t.react=0.25+Math.random()*0.25;
+  t.foe=!!tg;
+  if(aim!==null&&t.fcd<=0&&t.ammo>=1&&((tg&&t.see>t.react)||poke))t.iAim=aim;
 }
 
 /* ---------- update ---------- */
@@ -972,8 +977,12 @@ function update(dt){
       t.spT=Math.max(0,t.spT-dt);t.ghT=Math.max(0,t.ghT-dt);t.rdT=Math.max(0,t.rdT-dt);
       if(t.out)continue;
       if(t.kind==='player')stepPlayer(t,dt);
-      else if(t.role==='hider')hiderBot(t,dt);
-      else seekerBot(t,dt);
+      else{
+        t.iD=t.iAim=t.iShot=null;const hid=t.role==='hider',n=t.ammo;
+        if(hid)hiderBot(t,dt);else seekerBot(t,dt);
+        botButton(t,dt,stepPlayer,hid,hid);
+        if(!hid&&t.ammo<n){t.fcd=t.foe?0.5:0.9;if(t.pokeObj){t.pokeObj.chk=true;t.pokeObj=null}}
+      }
     }
     for(const t of tanks){
       if(t.out||hzAt(t.x,t.y)!=='x')continue;

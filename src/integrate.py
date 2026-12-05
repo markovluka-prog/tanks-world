@@ -4,10 +4,11 @@ sys.path.insert(0,os.getcwd())
 from botpatch import patch
 import math
 META={
+ 'tankrun':('Танкобег','tanktankrun','#5aa0e0','#2b6aa6','Танк едет сам, а тап переворачивает гравитацию. 25 уровней: шипы, ямы, пилы и лазеры.'),
  'practice':('Тренировочная площадка','tankpractice','#6fa8c9','#3d7393','Потренируйся без соперников: стрельба по мишеням, езда по кольцам и уклонение от пушек. Три уровня сложности.'),
  'king':('Царь горы','tankking','#f3c33a','#a8761a','3 на 3: удерживай горку в центре карты. Очки идут команде, у которой в зоне больше танков, до 100 очков, без таймера.'),
  'escort':('Эскорт','tankescort','#8d7bd1','#5a49a0','Два раунда со сменой ролей: охрана ведёт бронегрузовик к цели, нападающие хотят его взорвать. Опасные обочины и чекпоинты.'),
- 'barrelball':('Бочка-мяч','tankbarrelball','#e08a3c','#a8571c','Футбол 3 на 3: толкай большую бочку корпусом и выстрелами в чужие ворота, до 5 голов. Выстрелы только оглушают, никто не погибает.'),
+ 'barrelball':('Бочка-мяч','tankbarrelball','#e08a3c','#a8571c','Футбол 3 на 3: толкай большую бочку корпусом в чужие ворота, до 5 голов. Без стрельбы.'),
  'points':('Контрольные точки','tankpoints','#3fb0a8','#237a74','3 на 3: захватывай радиомачты. Каждая точка даёт очки, три из пяти включают доминирование. До 120 очков.'),
  'defense':('Оборона базы','tankdefense','#c75b5b','#8a2f2f','Кооператив: вместе с ботами защищай штаб от 8 волн врагов, ставь мины и взрывай бочки на толпе.'),
  'race':('Гонка','tankrace','#5aa0e0','#2b6aa6','Гонка на 3 круга по трассе против трёх ботов: бонусы, мины-ловушки, грязь и рискованные шорткаты. Без стрельбы.'),
@@ -21,6 +22,7 @@ META={
 def tank(x,y,a,c,d):
     return '<g transform="translate(%d %d) rotate(%d)"><rect x="-20" y="-18" width="40" height="9" rx="4" fill="#3d4650"/><rect x="-20" y="9" width="40" height="9" rx="4" fill="#3d4650"/><rect x="-17" y="-11" width="34" height="22" rx="6" fill="%s" stroke="%s" stroke-width="2.5"/><rect x="2" y="-3.5" width="26" height="7" rx="2.5" fill="%s" stroke="%s" stroke-width="2.5"/></g>'%(x,y,a,c,d,c,d)
 GL={
+ 'tankrun':'<path d="M0 12H320M0 118H320" stroke="#3f7d34" stroke-width="22"/><path d="M120 107l10-22 10 22zm20 0l10-22 10 22zM210 23l10 22 10-22z" fill="#c9d1d9" stroke="#59636e" stroke-width="3"/><g transform="translate(70 40) scale(1 -1)"><rect x="-22" y="4" width="44" height="12" rx="6" fill="#3d4650"/><rect x="-17" y="-8" width="34" height="13" rx="4" fill="#4f9fe0"/><rect x="0" y="-16" width="28" height="6" rx="3" fill="#2b6aa6"/><rect x="-11" y="-19" width="19" height="13" rx="6" fill="#9bd0f7"/></g><circle cx="270" cy="75" r="18" fill="#e9645a" stroke="#a8372f" stroke-width="5" stroke-dasharray="7 5"/>',
  'practice':'<g fill="#fff" stroke="#a8372f" stroke-width="4"><circle cx="160" cy="65" r="34"/><circle cx="160" cy="65" r="19" fill="#e9645a"/><circle cx="160" cy="65" r="6"/></g>',
  'king':'<circle cx="160" cy="65" r="40" fill="#ffe28a" opacity=".6" stroke="#a8761a" stroke-width="3" stroke-dasharray="6 5"/><path d="M146 72l4-18 10 10 10-10 4 18z" fill="#f3c33a" stroke="#a8761a" stroke-width="2.5" stroke-linejoin="round"/>',
  'escort':'<path d="M0 100H320" stroke="#b9a97a" stroke-width="26"/><path d="M0 100H320" stroke="#fff" stroke-width="2" stroke-dasharray="12 10"/><rect x="130" y="82" width="64" height="34" rx="6" fill="#8d9aa6" stroke="#59636e" stroke-width="3"/><rect x="188" y="88" width="22" height="22" rx="5" fill="#aab4bf" stroke="#59636e" stroke-width="3"/>',
@@ -50,7 +52,7 @@ for g in READY:
     s=open('games/%s.html'%g,encoding='utf8').read()
     m=re.search(r"<script>\n(.*?)</script>",s,re.S)
     pass
-    if g not in ('practice','bridge'):
+    if g not in ('practice','bridge','tankrun'):
         s,lg=patch(g,s);print(g,lg)
     d[g]=s;ok.append(g)
 L[i]='<script id="data">window.GAMES='+json.dumps(d,ensure_ascii=False).replace("</","<\\/")+';</script>'

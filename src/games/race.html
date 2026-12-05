@@ -518,7 +518,7 @@ function hazards(t,dt){
   if(h!=='k')t.spiked=false;
 }
 function stepPlayer(t,dt,go){
-  const hold=holdNow();
+  const hold=(t.kind==='bot'&&!t.net?!!t.vh:holdNow());
   const rot=t.boostT>0?4.0:3.0,sp=165*(t.boostT>0?1.45:1)*mudK(t);
   const ox=t.x,oy=t.y;
   if(hold){
@@ -565,15 +565,15 @@ function stepBot(e,dt,go){
     D=Math.atan2(wp.y-e.y,wp.x-e.x);
   }
   if(e.mistT>0)D+=e.mistDir*.8;
-  const err=wrap(D-e.a),tr=3.8*dt,ox=e.x,oy=e.y;
-  e.a+=clamp(err,-tr,tr);
-  e.ta=e.a;
-  if(go&&e.stopT<=0){
-    const sp=150*e.pace*e.rb*(e.boostT>0?1.45:1)*mudK(e)*(e.done?.8:1)*clamp(1.15-Math.abs(err)/1.2,.25,1);
-    e.x+=Math.cos(e.a)*sp*dt;e.y+=Math.sin(e.a)*sp*dt;
+  /* бот только жмёт одну кнопку, танк считает тот же stepPlayer, что и у игрока */
+  const err=wrap(D-e.a);
+  e.pt=(e.pt===undefined?1:e.pt)+dt;
+  if(e.vh){if(e.pt>0.07&&Math.abs(err)>0.3){e.vh=false;e.pt=0}}
+  else if(e.pt>0.1){
+    if(Math.abs(err)<0.14){e.vh=true;e.pt=0}
+    else if(Math.sign(err)!==e.dir&&Math.abs(err)<2.5){e.vh=true;e.pt=0} /* тап: сменить сторону вращения */
   }
-  collideTiles(e);
-  e.tread+=Math.hypot(e.x-ox,e.y-oy);
+  stepPlayer(e,dt,go);
   e.st+=dt;
   if(e.st>.9){
     if(go&&e.stopT<=0&&e.fieldT<=0&&Math.hypot(e.x-e.sx,e.y-e.sy)<10)e.fieldT=1.6;

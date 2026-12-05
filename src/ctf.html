@@ -671,21 +671,32 @@ function stepPlayer(t,dt){
 }
 
 /* ---------- bot AI ---------- */
+/* выход из застревания: в свободную сторону, а не наугад */
+function freeAng(e){const o=Math.random()*6.283;for(let i=0;i<8;i++){const a=o+i*.785;if(!ray(e.x,e.y,a,52))return a}return o}
+/* упреждение: куда довернуть, чтобы пуля встретила едущую цель; на лёгком уровне ботов его нет */
+function leadAim(e,tg,bs,lv){
+  const k=[0,.55,.9][lv],t=Math.hypot(tg.x-e.x,tg.y-e.y)/bs*k;
+  let x=tg.x+(tg.vx||0)*t,y=tg.y+(tg.vy||0)*t;
+  if(!clearLine(e.x,e.y,x,y)){x=tg.x;y=tg.y}
+  return Math.atan2(y-e.y,x-e.x);
+}
 function threat(e){
+  let best=null,bt=1e9; /* уклоняемся от пули, что долетит первой */
   for(const b of bullets){
     if(b.team===e.team)continue;
     const rx=e.x-b.x,ry=e.y-b.y,sp=Math.hypot(b.vx,b.vy),ux=b.vx/sp,uy=b.vy/sp;
     const along=rx*ux+ry*uy;
     if(along<0||along>190)continue;
     const perp=rx*uy-ry*ux;
-    if(Math.abs(perp)<26){
+    if(Math.abs(perp)<26&&along/sp<bt){
+      bt=along/sp;
       const ba=Math.atan2(b.vy,b.vx);
       let ang=ba+(perp>=0?-Math.PI/2:Math.PI/2);
       if(ray(e.x,e.y,ang,48))ang+=Math.PI;
-      return ang;
+      best=ang;
     }
   }
-  return null;
+  return best;
 }
 function drive(e,D,dt,k){
   let err=wrap(D-e.a),dir=1;
@@ -881,22 +892,28 @@ function stepBot(e,dt){
   /* бот только жмёт одну кнопку, танк считает тот же stepPlayer, что и у игрока */
   const armed=e.ammo>=1||e.inf>0;
   const crate=!canSee&&wp&&wp.crate&&Math.hypot(wp.x-e.x,wp.y-e.y)<200;
-  const shoot=armed&&e.dodgeT<=0&&e.fcd<=0&&((canSee&&e.see>e.react&&dist<(e.pers.pref>250?520:430))||crate);
-  const want=shoot?(canSee?base+e.aimErr*[0.6,0.35,0.15][lv]:Math.atan2(wp.y-e.y,wp.x-e.x)):D;
+  const loaded=e.inf>0||e.ammo>=(lv?3:2)||!canSee; /* копит патроны на очередь */
+  const shoot=loaded&&armed&&e.dodgeT<=0&&e.fcd<=0&&((canSee&&e.see>e.react&&dist<(e.pers.pref>250?520:430))||crate);
+  const want=shoot?(canSee?leadAim(e,tg,440,lv)+e.aimErr*[0.6,0.35,0.15][lv]:Math.atan2(wp.y-e.y,wp.x-e.x)):D;
   const err=Math.abs(wrap(want-e.a));
   e.pt=(e.pt===undefined?1:e.pt)+dt; /* время с последнего нажатия или отпускания */
-  if(e.vh){
+  if(e.burstLeft>0&&(!canSee||!armed||Math.abs(wrap(Math.atan2(tg.y-e.y,tg.x-e.x)-e.a))>1.5)){e.burstLeft=0;e.fcd=0.5}
+  if(e.burstLeft>0){
+    /* очередь: как игрок, быстро жмёт ещё раз, не дожидаясь точного прицела */
+    if(e.vh){if(e.pt>0.05){e.vh=false;e.pt=0}}
+    else if(e.pt>0.1){e.vh=true;e.pt=0;e.burstLeft--;if(!e.burstLeft)e.fcd=e.pers.fcd*(0.85+Math.random()*0.3)}
+  }else if(e.vh){
     /* отпустить: после выстрела, либо если пора встать или повернуть */
     if(e.pt>0.1&&(shoot||hold||err>0.55)){e.vh=false;e.pt=0}
   }else if(e.pt>0.18&&(shoot?err<[0.18,0.12,0.08][lv]:(!hold&&err<0.22))){
     e.vh=true;e.pt=0;
-    if(shoot)e.fcd=crate?0.7:0.1+Math.random()*0.2;
+    if(shoot){if(crate)e.fcd=0.7;else{e.burstLeft=Math.min(Math.floor(e.ammo)-1,lv?2+(Math.random()<.4?1:0):1);e.fcd=0.2}}
   }
   stepPlayer(e,dt);
   e.driving=e.vh&&e.dodgeT<=0;
   e.st+=dt;
   if(e.st>0.8){
-    if(e.driving&&Math.hypot(e.x-e.sx,e.y-e.sy)<8&&e.unT<=0){e.unT=0.5;e.unAng=Math.random()*6.28}
+    if(e.driving&&Math.hypot(e.x-e.sx,e.y-e.sy)<8&&e.unT<=0){e.unT=0.5;e.unAng=freeAng(e)}
     e.sx=e.x;e.sy=e.y;e.st=0;
   }
 }

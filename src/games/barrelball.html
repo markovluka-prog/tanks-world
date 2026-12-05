@@ -43,7 +43,7 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
     <canvas id="c"></canvas>
     <div id="menu"><div class="card">
       <div class="title" id="ttl">Бочка-мяч</div>
-      <div id="sub">Футбол 3 на 3: толкай корпусом и выстрелами огромную бочку в чужие ворота. Играем до 5 голов, без таймера. Никто не погибает: выстрелы, огонь и шипы только оглушают на секунду.</div>
+      <div id="sub">Футбол 3 на 3: толкай корпусом огромную бочку в чужие ворота. Играем до 5 голов, без таймера. Никто не погибает: огонь и шипы только оглушают на секунду.</div>
       <div class="lbl">Карта</div>
       <div class="row" id="mapRow">
         <button class="chip on" data-map="stadium">Стадион<small>открытое поле</small></button>
@@ -54,7 +54,7 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
       <button class="btn" id="playBtn">Играть</button>
       <button class="chip" id="sndBtn">Звук: вкл</button>
       <button class="chip" id="homeBtn" onclick="parent.postMessage('home','*')">← Главное меню</button>
-      <div class="kh">Держишь Пробел или экран: едешь прямо и стреляешь.<br>Отпустил: танк крутится, после тапа в другую сторону.<br>Толкай бочку корпусом, выстрел тоже её подталкивает. Попадание, огонь и шипы оглушают на время, но не убивают. Щит защищает от оглушения.</div>
+      <div class="kh">Держишь Пробел или экран: едешь прямо.<br>Отпустил: танк крутится, после тапа в другую сторону.<br>Толкай бочку корпусом, выстрел тоже её подталкивает. Попадание, огонь и шипы оглушают на время, но не убивают. Щит защищает от оглушения.</div>
     </div></div>
   </div>
 </div>
@@ -380,7 +380,7 @@ function makeGrid(){
   for(const r of[1,2])for(let c=1;c<COLS-1;c++)for(const rr of[r,ROWS-1-r]){
     if(c<GC0||c>GC1)grid[rr][c]={t:'wall'};else hz[rr][c]='g';
   }
-  const mkT={'#':()=>({t:'steel'}),c:()=>({t:'crate',hp:2}),b:()=>({t:'bush'})};
+  const mkT={'#':()=>({t:'steel'}),c:()=>null,b:()=>({t:'bush'})};
   for(let r=3;r<ROWS/2;r++)for(let c=1;c<COLS-1;c++){
     const ch=def.rows[r-3][c];
     for(const[rr,cc]of[[r,c],[ROWS-1-r,COLS-1-c]]){
@@ -480,10 +480,11 @@ function confetti(x,y){
 
 /* ---------- combat ---------- */
 function fireT(t){
+  return; /* в бочке-мяче не стреляют */
   const bot=t.kind==='bot';
-  const ang=t.ta+(bot?(Math.random()-.5)*t.pers.spread:0);
+  const ang=t.ta;
   t.revealT=time+1.2;
-  const sp=bot?340:440;
+  const sp=440;
   const cx=Math.cos(ang),cy=Math.sin(ang);
   bullets.push({x:t.x+cx*28,y:t.y+cy*28,vx:cx*sp,vy:cy*sp,team:t.team,o:t,life:2.2,pw:t.pow>0});
   if(t===player)stats.shots++;
@@ -632,7 +633,7 @@ function kickoff(){
 
 /* ---------- player ---------- */
 function stepPlayer(t,dt){
-  const hold=holdNow();
+  const hold=t.kind==='bot'&&!t.net?!!t.vh:holdNow();
   const fast=t.speed>0,rot=(fast?4.2:3.0)*t.cls.rot,sp=(fast?195:150)*t.cls.spd*mudK(t);
   if(hold){
     if(!t.prev){if(t.ammo>=1){fireT(t);t.cd=Math.max(t.cd,0.14)}t.dir=-t.dir}
@@ -644,21 +645,25 @@ function stepPlayer(t,dt){
 }
 
 /* ---------- bot AI ---------- */
+/* выход из застревания: в свободную сторону, а не наугад */
+function freeAng(e){const o=Math.random()*6.283;for(let i=0;i<8;i++){const a=o+i*.785;if(!ray(e.x,e.y,a,52))return a}return o}
 function threat(e){
+  let best=null,bt=1e9; /* уклоняемся от пули, что долетит первой */
   for(const b of bullets){
     if(b.team===e.team)continue;
     const rx=e.x-b.x,ry=e.y-b.y,sp=Math.hypot(b.vx,b.vy),ux=b.vx/sp,uy=b.vy/sp;
     const along=rx*ux+ry*uy;
     if(along<0||along>190)continue;
     const perp=rx*uy-ry*ux;
-    if(Math.abs(perp)<26){
+    if(Math.abs(perp)<26&&along/sp<bt){
+      bt=along/sp;
       const ba=Math.atan2(b.vy,b.vx);
       let ang=ba+(perp>=0?-Math.PI/2:Math.PI/2);
       if(ray(e.x,e.y,ang,48))ang+=Math.PI;
-      return ang;
+      best=ang;
     }
   }
-  return null;
+  return best;
 }
 function drive(e,D,dt,k){
   let err=wrap(D-e.a),dir=1;
@@ -801,40 +806,38 @@ function stepBot(e,dt){
     if(e.mode==='chase'&&gd<75&&e.ballAim)D=Math.atan2(goal.y-e.y,goal.x-e.x);
     if(wp.crate&&Math.hypot(wp.x-e.x,wp.y-e.y)<62)hold=true;
   }
-  let driving=false;
-  if(!hold)driving=drive(e,D,dt,k);
-  e.driving=driving&&e.dodgeT<=0;
-  collideTiles(e);
   e.st+=dt;
   if(e.st>0.8){
-    if(e.driving&&Math.hypot(e.x-e.sx,e.y-e.sy)<8&&e.unT<=0&&!e.ballAim){e.unT=0.5;e.unAng=Math.random()*6.28}
+    if(e.driving&&Math.hypot(e.x-e.sx,e.y-e.sy)<8&&e.unT<=0&&!e.ballAim){e.unT=0.5;e.unAng=freeAng(e)}
     e.sx=e.x;e.sy=e.y;e.st=0;
   }
-  const canSee=tg&&los&&!(e.ballAim&&dist>140);
-  let aim;
-  if(canSee)aim=base+e.aimErr;
-  else if(e.ballAim)aim=Math.atan2(ball.y-e.y,ball.x-e.x);
-  else if(wp&&wp.crate)aim=Math.atan2(wp.y-e.y,wp.x-e.x);
-  else if(hold)aim=e.ta+0.6;
-  else aim=D;
-  const terr=wrap(aim-e.ta),ts=2.8*dt;
-  e.ta+=clamp(terr,-ts,ts);
-  const aerr=Math.abs(wrap(aim-e.ta));
-  e.see=(canSee)?(e.see||0)+dt:0;if(!e.see)e.react=0.25+Math.random()*0.25;
+  const canSee=!!(tg&&los&&!(e.ballAim&&dist>140));
+  const lv=typeof botLv==='undefined'||e.team===0?2:botLv;
+  e.see=canSee?(e.see||0)+dt:0;if(!e.see)e.react=[0.5,0.35,0.25][lv]+Math.random()*0.15;
+  /* бот только жмёт одну кнопку, танк считает тот же stepPlayer, что и у игрока */
+  const armed=false; /* в бочке-мяче не стреляют */
+  const crate=!canSee&&wp&&wp.crate&&Math.hypot(wp.x-e.x,wp.y-e.y)<200;
+  const kickBall=!canSee&&!!e.ballAim&&e.ammo>=2;
+  const foe=canSee&&e.see>e.react&&true;
+  const shoot=armed&&e.dodgeT<=0&&e.fcd<=0&&(foe||(crate||kickBall));
+  const want=shoot?(foe?base+e.aimErr*[0.6,0.35,0.15][lv]:(kickBall?Math.atan2(ball.y-e.y,ball.x-e.x):Math.atan2(wp.y-e.y,wp.x-e.x))):D;
+  const err=Math.abs(wrap(want-e.a));
+  e.pt=(e.pt===undefined?1:e.pt)+dt; /* время с последнего нажатия или отпускания */
+  if(e.burstLeft>0&&(!canSee||!armed||e.dodgeT>0||err>1.2))e.burstLeft=0;
   if(e.burstLeft>0){
-    if(!canSee){e.burstLeft=0;e.fcd=0.6}
-    else{
-      e.burstT-=dt;
-      if(e.burstT<=0){
-        if(e.ammo>=1){if(!e.shot){e.kick=0;e.kdir=Math.random()<.5?-1:1}else{e.kick+=e.kdir*(0.18+Math.random()*0.2);e.kdir=-e.kdir}const k=e.kick;e.ta+=k;fireT(e);e.ta-=k;e.shot=(e.shot||0)+1;e.burstLeft--;e.burstT=0.28+Math.random()*0.17}else e.burstLeft=0;
-        if(e.burstLeft<=0)e.fcd=e.pers.fcd*(0.85+Math.random()*0.3);
-      }
+    /* очередь: как игрок, быстро жмёт ещё раз, не дожидаясь точного прицела */
+    if(e.vh){if(e.pt>0.08){e.vh=false;e.pt=0}}
+    else if(e.pt>0.18){e.vh=true;e.pt=0;e.burstLeft--;if(!e.burstLeft)e.fcd=e.pers.fcd*(0.85+Math.random()*0.3)}
+  }else if(e.vh){
+    if(e.pt>0.1&&(shoot||hold||err>0.55)){e.vh=false;e.pt=0}
+  }else if(e.pt>0.18&&(shoot?err<[0.18,0.12,0.08][lv]:(!hold&&err<0.22))){
+    e.vh=true;e.pt=0;
+    if(shoot){
+      if(foe){e.burstLeft=1+(Math.random()<.5?1:0);e.fcd=0.2}else e.fcd=0.9;
     }
-  }else if(e.fcd<=0){
-    if(canSee&&e.see>e.react&&aerr<0.1&&e.ammo>=1){e.burstLeft=2;e.burstT=0;e.shot=0}
-    else if(!canSee&&e.ballAim&&aerr<0.1&&e.ammo>=2){fireT(e);e.fcd=0.9}
-    else if(!canSee&&wp&&wp.crate&&aerr<0.12&&e.ammo>=1){fireT(e);e.fcd=0.9}
   }
+  stepPlayer(e,dt);
+  e.driving=e.vh&&e.dodgeT<=0;
 }
 
 /* ---------- results ---------- */
@@ -1190,7 +1193,7 @@ function drawTank(t,A=1){
   g.restore();
   g.globalAlpha=A;
   if(t.kind==='bot'){
-    for(let k=0;k<5;k++)circ(t.x-10+k*5,t.y-33,2,k<t.ammo?'#ffe066':'#8a8a8a','#2b3a2f',1);
+    for(let k=0;k<0;k++)circ(t.x-10+k*5,t.y-33,2,k<t.ammo?'#ffe066':'#8a8a8a','#2b3a2f',1);
   }
   if(t.stun>0){
     for(let k=0;k<3;k++){
@@ -1366,7 +1369,7 @@ function draw(){
   if(state==='ready')bigText('Вбрасывание!',VH/2);
   if(state==='over')bigText(winMsg,VH/2-90,28);
   if((state==='ready'||state==='play')&&playT<6&&player){
-    bigText('Держишь: едешь прямо и стреляешь',VH/2+52,16);
+    bigText('Держишь: едешь прямо',VH/2+52,16);
     bigText('Толкай бочку в красные ворота (сверху). Оглушение не опасно',VH/2+76,14);
   }
   g.restore();

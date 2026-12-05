@@ -663,7 +663,7 @@ function updateKnives(dt){
 
 /* ---------- player ---------- */
 function stepPlayer(t,dt){
-  const hold=holdNow(),edge=hold&&!t.prev;
+  const hold=(t.kind==='bot'&&!t.net?!!t.vh:holdNow()),edge=hold&&!t.prev;
   t.prev=hold;t.ta=t.a;
   let thr=keyThrow;keyThrow=false;
   if(edge){
@@ -687,23 +687,36 @@ function stepPlayer(t,dt){
 }
 
 /* ---------- bots ---------- */
-function drive(e,D,dt,sp){
-  let err=wrap(D-e.a),dir=1;
-  if(Math.abs(err)>1.9){err=wrap(D+Math.PI-e.a);dir=-1}
-  const tr=3.6*dt;e.a+=clamp(err,-tr,tr);
-  if(Math.abs(err)<0.6){
-    const s=sp*(dir<0?.7:1)*mudK(e)*dt*dir;
-    const nx=e.x+Math.cos(e.a)*s,ny=e.y+Math.sin(e.a)*s,hn=hzAt(nx,ny);
-    if((hn==='f'||hn==='s')&&hzAt(e.x,e.y)!==hn)return false;
-    e.x=nx;e.y=ny;e.tread+=s;e.mv=true;return true;
+/* выход из застревания: в свободную сторону, а не наугад */
+function freeAng(e){const o=Math.random()*6.283;for(let i=0;i<8;i++){const a=o+i*.785;if(clearLine(e.x,e.y,e.x+Math.cos(a)*52,e.y+Math.sin(a)*52))return a}return o}
+function drive(e,D,dt,sp){const hn=hzAt(e.x+Math.cos(D)*24,e.y+Math.sin(D)*24);if((hn==='f'||hn==='s')&&hzAt(e.x,e.y)!==hn)return false;e.iD=D;return !!e.vh} /* бот только сообщает, куда хочет ехать */
+/* одна кнопка, как у игрока: iD куда ехать, iAim выстрел одним нажатием, iShot выстрел двойным тапом, want2 двойной тап */
+function botButton(t,dt,step,dbl,flip){
+  t.pt=(t.pt===undefined?1:t.pt)+dt;t.since=(t.since===undefined?1:t.since)+dt;
+  const press=()=>{t.vh=true;t.pt=0;t.since=0},free=()=>{t.vh=false;t.pt=0};
+  if(!t.taps&&!t.vh&&t.since>0.36){
+    /* первый тап чуть раньше цели: после него вращение развернётся и довернёт ствол */
+    const aimed=t.iShot!==null&&Math.abs(wrap(t.iShot-t.a)+t.dir*0.25)<0.1;
+    if(t.want2||t.iStab||aimed){t.taps=2;t.want2=t.iStab=false;press();t.taps--}
+  }else if(t.taps){
+    if(t.vh){if(t.pt>0.05)free()}else if(t.pt>0.08){press();t.taps--}
   }
-  return false;
+  if(!t.taps){
+    const aim=t.iAim,D=aim!==null?aim:t.iShot!==null?null:t.iD;
+    if(t.vh){if(t.pt>0.07&&(D===null||aim!==null||Math.abs(wrap(D-t.a))>0.4))free()}
+    else if(D!==null&&t.pt>0.1&&t.since>(dbl?0.36:0.12)){
+      const err=wrap(D-t.a);
+      if(Math.abs(err)<(aim!==null?0.09:0.18))press();
+      else if(aim===null&&flip&&Math.sign(err)!==t.dir&&Math.abs(err)<2.5)press();
+    }
+  }
+  step(t,dt);
 }
 function stuck(e,dt,driving){
   e.st+=dt;
   if(e.st>0.8){
     if(driving&&Math.hypot(e.x-e.sx,e.y-e.sy)<8&&e.unT<=0){
-      e.unT=.5;e.unAng=Math.random()*6.28;
+      e.unT=.5;e.unAng=freeAng(e);
       e.stuckN++;
       if(e.stuckN>=3){e.stuckN=0;e.wp=null;e.coinG=null;e.fleeG=null;e.retT=0;e.waitT=0}
     }else if(Math.hypot(e.x-e.sx,e.y-e.sy)>=8)e.stuckN=0;
@@ -722,7 +735,7 @@ function goTo(t,gx,gy,dt,sp){
   t.ta=t.a;
   return d;
 }
-function idle(t,dt){t.a+=0.5*dt*t.dir;t.ta=t.a;collideTiles(t)}
+function idle(t,dt){collideTiles(t)}
 function pickWander(t){
   const d=getField(t.x,t.y);
   let best=null,bs=-1e9;
@@ -866,7 +879,7 @@ function botSher(t,dt){
     if(d>170)goTo(t,tg.x,tg.y,dt,155);
     else{
       const e=wrap(Math.atan2(tg.y-t.y,tg.x-t.x)-t.a);
-      t.a+=clamp(e,-3*dt,3*dt);collideTiles(t);t.ta=t.a;
+      collideTiles(t);
     }
     return true;
   }
@@ -876,17 +889,16 @@ function botSher(t,dt){
   if(!clearLine(t.x,t.y,px,py)){px=tg.x;py=tg.y}
   const err=wrap(Math.atan2(py-t.y,px-t.x)-t.a);
   if(d>260||!clearLine(t.x,t.y,tg.x,tg.y)){goTo(t,tg.x,tg.y,dt,158);return true}
-  t.a+=clamp(err,-3.8*dt,3.8*dt);
   collideTiles(t);t.ta=t.a;
   t.see=(clearLine(t.x,t.y,px,py))?(t.see||0)+dt:0;if(!t.see)t.react=0.25+Math.random()*0.25;
-  if(t.cd<=0&&t.see>t.react&&Math.abs(err)<.07&&clearLine(t.x,t.y,px,py)){
+  if(t.cd<=0&&t.see>t.react&&clearLine(t.x,t.y,px,py)){
     let blocked=false;
     for(const o of tanks){
       if(o===t||o===tg||!o.alive)continue;
       const ox=o.x-t.x,oy=o.y-t.y,pr=ox*Math.cos(t.a)+oy*Math.sin(t.a);
       if(pr>0&&pr<d&&Math.abs(-ox*Math.sin(t.a)+oy*Math.cos(t.a))<26){blocked=true;break}
     }
-    if(!blocked)fireGun(t);
+    if(!blocked)t.iShot=Math.atan2(py-t.y,px-t.x);
   }
   return true;
 }
@@ -965,20 +977,19 @@ function botSher(t,dt){
     return true;
   }
   t.huntT=0;
-  const dx=tg.x-t.x,dy=tg.y-t.y,d=Math.hypot(dx,dy),D=Math.atan2(dy,dx);
+  const dx=tg.x-t.x,dy=tg.y-t.y,d=Math.hypot(dx,dy),lp=leadPt(t,tg,460),D=Math.atan2(lp.y-t.y,lp.x-t.x);
   const err=wrap(D-t.a);
   if(d>230&&Math.abs(err)<.5)drive(t,D,dt,150);
-  else t.a+=clamp(err,-3.8*dt,3.8*dt);
   collideTiles(t);t.ta=t.a;
   t.see=(clearLine(t.x,t.y,tg.x,tg.y))?(t.see||0)+dt:0;if(!t.see)t.react=0.25+Math.random()*0.25;
-  if(t.cd<=0&&t.see>t.react&&Math.abs(err)<.06&&d<380&&clearLine(t.x,t.y,tg.x,tg.y)){
+  if(t.cd<=0&&t.see>t.react&&d<380&&clearLine(t.x,t.y,tg.x,tg.y)){
     let blocked=false;
     for(const o of tanks){
       if(o===t||o===tg||!o.alive)continue;
       const ox=o.x-t.x,oy=o.y-t.y,pr=ox*Math.cos(t.a)+oy*Math.sin(t.a);
       if(pr>0&&pr<d&&Math.abs(-ox*Math.sin(t.a)+oy*Math.cos(t.a))<26){blocked=true;break}
     }
-    if(!blocked)fireGun(t);
+    if(!blocked)t.iShot=D;
   }
   return true;
 }
@@ -991,6 +1002,12 @@ function knownPos(t,c){
   if(sees(t,c,430))return{x:c.x,y:c.y,seen:true};
   const ls=t.lastSeen[c.id];
   return ls&&time-ls.t<8?{x:ls.x,y:ls.y,seen:false}:null;
+}
+/* точка встречи с едущей целью */
+function leadPt(t,tg,bs){
+  const k=[0,.55,.9][botLv],v=tg.mv?155*mudK(tg):0,f=Math.hypot(tg.x-t.x,tg.y-t.y)/bs*k;
+  const x=tg.x+Math.cos(tg.a)*v*f,y=tg.y+Math.sin(tg.a)*v*f;
+  return clearLine(t.x,t.y,x,y)?{x,y}:{x:tg.x,y:tg.y};
 }
 function botMur(t,dt){
   t.retT-=dt;t.lurkT-=dt;
@@ -1030,8 +1047,8 @@ function botMur(t,dt){
   const seen=countSeers(t,tg)>0;
   if(seen&&!aggr&&d>85){wander(t,dt,150);return}
   const D=Math.atan2(tg.y-t.y,tg.x-t.x);
-  if(t.throwCD<=0&&d>70&&d<205&&clearLine(t.x,t.y,tg.x,tg.y)&&Math.abs(wrap(D-t.a))<.07&&(!seen||aggr)&&!tg.shield){
-    throwKnife(t);
+  if(t.throwCD<=0&&d>70&&d<205&&clearLine(t.x,t.y,tg.x,tg.y)&&(!seen||aggr)&&!tg.shield){
+    const lp=leadPt(t,tg,420);t.iShot=Math.atan2(lp.y-t.y,lp.x-t.x);
   }
   goTo(t,tg.x,tg.y,dt,162);
 }
@@ -1043,7 +1060,7 @@ function stabChecks(){
     for(const v of tanks){
       if(v===t||!v.alive)continue;
       if(Math.hypot(v.x-t.x,v.y-t.y)<28){
-        if(v.id===t.target||t.unseen){stab(t,v);break}
+        if(v.id===t.target||t.unseen){t.iStab=true;break}
       }
     }
   }
@@ -1093,7 +1110,7 @@ function update(dt){
       if(!t.alive)continue;
       t.stabCD-=dt;t.throwCD-=dt;t.cd-=dt;t.stabFlash=Math.max(0,t.stabFlash-dt);
       t.recoil=Math.max(0,t.recoil-dt*8);
-      if(t.kind==='player')stepPlayer(t,dt);else stepBot(t,dt);
+      if(t.kind==='player')stepPlayer(t,dt);else{t.iD=t.iAim=t.iShot=null;stepBot(t,dt);botButton(t,dt,stepPlayer,true,true)}
     }
     pushApart();
     for(const t of tanks){

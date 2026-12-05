@@ -96,7 +96,7 @@ NET = {
     'murder': [("let thr=keyThrow;keyThrow=false;", "let thr=t===player&&keyThrow;if(t===player)keyThrow=false;")],
 }
 NET_DISPATCH = re.compile(r"if\(t\.kind==='player'\)(?=(step\w+\(t|t\.prev=))")
-NET_HOLD = re.compile(r"(const hold=|t\.prev=)holdNow\(\)")
+NET_HOLD = re.compile(r"(const hold=\(?t\.kind==='bot'&&!t\.net\?!!t\.vh:|const hold=|t\.prev=)holdNow\(\)")
 
 
 def patch_net(key, html):
@@ -117,6 +117,8 @@ def patch_net(key, html):
 def patch_game(key, html):
     if 'function twSkin(' in html:
         return html
+    if key == 'tankrun':  # своя физика и свой итог матча: нужен только скин
+        return html.replace('</head>', HEAD + '</head>')
     for a, b in GAME.get(key, []) + (RACE if key == 'race' else []):
         assert html.count(a) == 1, (key, a)
         html = html.replace(a, b)

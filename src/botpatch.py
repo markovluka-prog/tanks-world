@@ -21,7 +21,7 @@ def patch(name,s):
     s=s.replace("<script>\n","<script>\n"+HEAD+boost,1)
     # одна кнопка: либо крутится, либо едет прямо
     a=s.find("\nfunction drive(")
-    if a>=0:
+    if a>=0 and "function botButton(" not in s:  # в таких играх бот уже жмёт одну кнопку
         b=s.index("\n}\n",a)
         body=s[a:b]
         body,n1=re.subn(r"\n  if\(Math\.abs\(err\)>1\.9\)\{[^\n]*dir=-1\}","",body)
@@ -31,7 +31,7 @@ def patch(name,s):
         body,n4=re.subn(r"const s=([^;]*?)\*dt",r"const s=\1*BK(e).spd*dt",body)
         assert n1==n2==n3==n4==1,(name,n1,n2,n3,n4)
         s=s[:a]+body+s[b:];log.append('drive')
-    if name=='race':
+    if name=='race' and "/* бот только жмёт одну кнопку" not in s:
         old="""  e.a+=clamp(err,-tr,tr);
   e.ta=e.a;
   if(go&&e.stopT<=0){"""

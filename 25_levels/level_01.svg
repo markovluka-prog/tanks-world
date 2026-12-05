@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="9600" height="432" viewBox="0 0 9600 432">
+<defs>
+  <pattern id="dirt" width="48" height="48" patternUnits="userSpaceOnUse"><rect width="48" height="48" fill="#b9774a"/><circle cx="12" cy="28" r="4" fill="#9c5f38"/><circle cx="34" cy="38" r="3" fill="#9c5f38"/><circle cx="30" cy="16" r="2" fill="#d6956a"/></pattern>
+  <pattern id="hills" width="960" height="432" patternUnits="userSpaceOnUse"><path d="M0 384Q180 200 390 384ZM300 384Q520 260 720 384ZM620 384Q790 220 960 384Z" fill="#a8dfa0"/><path d="M500 130q10-34 44-22q28-30 52 4q34-2 28 28H506q-20-2-6-10z" fill="#fff"/></pattern>
+  <path id="sp" d="M0 0L12-32L24 0ZM24 0L36-32L48 0Z" fill="#dbe3ec" stroke="#2e3a46" stroke-width="3" stroke-linejoin="round"/>
+  <g id="spd" transform="scale(1 -1)"><use href="#sp"/></g>
+  <path id="boost" d="M4-26h20v-10l20 18-20 18v-10H4z" fill="#ffd23f" stroke="#2e3a46" stroke-width="3" stroke-linejoin="round"/>
+  <g id="saw"><path d="M0-44L10-26L31-31L26-10L44 0L26 10L31 31L10 26L0 44L-10 26L-31 31L-26 10L-44 0L-26-10L-31-31L-10-26Z" fill="#dbe3ec" stroke="#2e3a46" stroke-width="3"/><circle r="10" fill="#e5534b" stroke="#2e3a46" stroke-width="3"/></g>
+  <path id="bush" d="M-40 0a20 20 0 0 1 12-34a28 28 0 0 1 52-4a20 20 0 0 1 16 38z" fill="#3fa65a" stroke="#2e3a46" stroke-width="3"/>
+</defs>
+<rect width="9600" height="432" fill="#cfeffc"/><rect width="9600" height="432" fill="url(#hills)"/>
+<g fill="url(#dirt)" stroke="#2e3a46" stroke-width="3">
+  <path d="M0 384h576v48H0zM864 384h1536v48H864zM2640 384h1776v48H2640zM4656 384h2304v48H4656zM7248 384h1632v48H7248zM9072 384h528v48h-528z"/>
+  <path d="M0 0h1152v48H0zM1392 0h2448v48H1392zM4128 0h1584v48H4128zM5952 0h1584v48H5952zM7776 0h1824v48H7776z"/>
+</g>
+<g fill="#5ec46a" stroke="#2e3a46" stroke-width="3">
+  <path d="M0 378h576v16H0zM864 378h1536v16H864zM2640 378h1776v16H2640zM4656 378h2304v16H4656zM7248 378h1632v16H7248zM9072 378h528v16h-528z"/>
+  <path d="M0 40h1152v14H0zM1392 40h2448v14H1392zM4128 40h1584v14H4128zM5952 40h1584v14H5952zM7776 40h1824v14H7776z"/>
+</g>
+<g><use href="#bush" x="420" y="378"/><use href="#bush" x="1100" y="378"/><use href="#bush" x="2250" y="378"/><use href="#bush" x="3800" y="378"/><use href="#bush" x="5900" y="378"/><use href="#bush" x="7800" y="378"/><use href="#bush" x="9360" y="378"/></g>
+<g><use href="#boost" x="144" y="378"/><use href="#boost" x="192" y="378"/><use href="#boost" x="960" y="378"/><use href="#boost" x="2760" y="378"/><use href="#boost" x="4800" y="378"/><use href="#boost" x="4848" y="378"/><use href="#boost" x="6096" y="378"/><use href="#boost" x="7344" y="378"/><use href="#boost" x="9216" y="378"/><use href="#boost" x="9264" y="378"/></g>
+<!-- шипы на полу -->
+<g><use href="#sp" x="1584" y="378"/><use href="#sp" x="1632" y="378"/>
+<use href="#sp" x="3408" y="378"/><use href="#sp" x="3456" y="378"/><use href="#sp" x="3504" y="378"/>
+<use href="#sp" x="5280" y="378"/><use href="#sp" x="5328" y="378"/><use href="#sp" x="5376" y="378"/>
+<use href="#sp" x="6240" y="378"/><use href="#sp" x="6288" y="378"/>
+<use href="#sp" x="8064" y="378"/><use href="#sp" x="8112" y="378"/><use href="#sp" x="8160" y="378"/></g>
+<!-- шипы на потолке -->
+<g><use href="#spd" x="1968" y="54"/><use href="#spd" x="2016" y="54"/>
+<use href="#spd" x="2976" y="54"/><use href="#spd" x="3024" y="54"/><use href="#spd" x="3072" y="54"/>
+<use href="#spd" x="4944" y="54"/><use href="#spd" x="4992" y="54"/>
+<use href="#spd" x="6576" y="54"/><use href="#spd" x="6624" y="54"/><use href="#spd" x="6672" y="54"/>
+<use href="#spd" x="8496" y="54"/><use href="#spd" x="8544" y="54"/></g>
+<g><use href="#saw" x="504" y="216"/><use href="#saw" x="1776" y="216"/><use href="#saw" x="3216" y="216"/><use href="#saw" x="5160" y="216"/><use href="#saw" x="8352" y="216"/></g>
+<path d="M60 378v-60l42 12-36 12" fill="#4aa8ff" stroke="#2e3a46" stroke-width="4"/>
+<rect x="9504" y="54" width="48" height="324" fill="#fff"/><path d="M9504 54h24v54h-24zM9528 108h24v54h-24zM9504 162h24v54h-24zM9528 216h24v54h-24zM9504 270h24v54h-24zM9528 324h24v54h-24z" fill="#2e3a46"/>
+</svg>

@@ -614,7 +614,7 @@ const audible=(h,n)=>Math.hypot(n.sx-h.x,n.sy-h.y)<n.r;
 
 /* ---------- player ---------- */
 function stepFox(t,dt){
-  const hold=holdNow(),edge=hold&&!t.prev;
+  const hold=(t.kind==='bot'&&!t.net?!!t.vh:holdNow()),edge=hold&&!t.prev;
   t.prev=hold;
   t.ta=t.a;
   if(edge){
@@ -630,7 +630,7 @@ function stepFox(t,dt){
   foxAfter(t,dt,ox,oy);
 }
 function stepHound(t,dt){
-  const hold=holdNow(),edge=hold&&!t.prev;
+  const hold=(t.kind==='bot'&&!t.net?!!t.vh:holdNow()),edge=hold&&!t.prev;
   t.prev=hold;
   t.ammoT+=dt;if(t.ammoT>=0.8){t.ammoT=0;t.ammo=Math.min(5,t.ammo+1)}
   t.recoil=Math.max(0,t.recoil-dt*8);
@@ -644,21 +644,47 @@ function stepHound(t,dt){
   t.tread+=Math.hypot(t.x-ox,t.y-oy)+(hold?0:1.2);
 }
 
-function drive(e,D,dt,sp){
-  let err=wrap(D-e.a),dir=1;
-  if(Math.abs(err)>1.9){err=wrap(D+Math.PI-e.a);dir=-1}
-  const tr=3.6*dt;e.a+=clamp(err,-tr,tr);
-  if(Math.abs(err)<0.6){
-    const s=sp*(dir<0?.7:1)*mudK(e)*dt*dir;
-    e.x+=Math.cos(e.a)*s;e.y+=Math.sin(e.a)*s;e.tread+=s;return true;
+function drive(e,D,dt,sp){e.iD=D;return !!e.vh} /* бот только сообщает, куда хочет ехать */
+/* одна кнопка, как у игрока: iD куда ехать, iAim выстрел одним нажатием, iShot выстрел двойным тапом, want2 двойной тап */
+function botButton(t,dt,step,dbl,flip){
+  t.pt=(t.pt===undefined?1:t.pt)+dt;t.since=(t.since===undefined?1:t.since)+dt;
+  const press=()=>{t.vh=true;t.pt=0;t.since=0},free=()=>{t.vh=false;t.pt=0};
+  if(!t.taps&&!t.vh&&t.since>0.36){
+    /* первый тап чуть раньше цели: после него вращение развернётся и довернёт ствол */
+    const aimed=t.iShot!==null&&Math.abs(wrap(t.iShot-t.a)+t.dir*0.25)<0.1;
+    if(t.want2||t.iStab||aimed){t.taps=2;t.want2=t.iStab=false;press();t.taps--}
+  }else if(t.taps){
+    if(t.vh){if(t.pt>0.05)free()}else if(t.pt>0.08){press();t.taps--}
   }
-  return false;
+  if(!t.taps){
+    const aim=t.iAim,D=aim!==null?aim:t.iShot!==null?null:t.iD;
+    if(t.vh){if(t.pt>0.07&&(D===null||aim!==null||Math.abs(wrap(D-t.a))>0.4))free()}
+    else if(D!==null&&t.pt>0.1&&t.since>(dbl?0.36:0.12)){
+      const err=wrap(D-t.a);
+      if(Math.abs(err)<(aim!==null?0.09:0.18))press();
+      else if(aim===null&&flip&&Math.sign(err)!==t.dir&&Math.abs(err)<2.5)press();
+    }
+  }
+  step(t,dt);
+}
+/* выход из застревания: в свободную сторону, а не наугад */
+function freeAng(e){const o=Math.random()*6.283;for(let i=0;i<8;i++){const a=o+i*.785;if(!ray(e.x,e.y,a,52))return a}return o}
+/* упреждение по увиденному движению цели */
+function leadSeen(t,tg,dt,bs){
+  const lv=t.team===0?2:botLv,k=[0,.55,.9][lv];
+  if(t.trk!==tg||time-t.trkT>.2){t.trk=tg;t.tvx=t.tvy=0}
+  else if(dt>0){const m=Math.min(1,dt*8);t.tvx+=((tg.x-t.tx)/dt-t.tvx)*m;t.tvy+=((tg.y-t.ty)/dt-t.tvy)*m}
+  t.tx=tg.x;t.ty=tg.y;t.trkT=time;
+  const f=Math.hypot(tg.x-t.x,tg.y-t.y)/bs*k;
+  let x=tg.x+t.tvx*f,y=tg.y+t.tvy*f;
+  if(!clearLine(t.x,t.y,x,y)){x=tg.x;y=tg.y}
+  return Math.atan2(y-t.y,x-t.x);
 }
 function stuck(e,dt,driving){
   e.st+=dt;
   if(e.st>0.8){
     if(driving&&Math.hypot(e.x-e.sx,e.y-e.sy)<8&&e.unT<=0){
-      e.unT=.5;e.unAng=Math.random()*6.28;
+      e.unT=.5;e.unAng=freeAng(e);
       e.stuckN=(e.stuckN||0)+1;
       if(e.stuckN>=3){e.stuckN=0;e.spot=null;e.scanT=0;if(e.queue)e.qi++}
     }else if(Math.hypot(e.x-e.sx,e.y-e.sy)>=8)e.stuckN=0;
@@ -698,7 +724,7 @@ function foxBot(t,dt){
   const watched=state==='hunt'&&near&&nd<340&&!(t.bush&&nd>=68)&&inCone(near,t);
   if(watched&&nd<(t.dis?105:190)&&time>t.panicT){
     t.panicT=time+2.6;
-    if(t.dis)exitDisguise(t);
+    if(t.dis)t.want2=true;
     if(t.decos>0&&t.decoCD<=0&&Math.random()<.75)decoy(t);
     if(t.dashCD<=0&&nd<160)dash(t);
     t.fleeT=2.4;t.spot=null;
@@ -706,16 +732,16 @@ function foxBot(t,dt){
   }
   else if(state==='hunt'&&!watched&&near&&nd<135&&(t.bush||t.dis)&&time>t.panicT){
     t.panicT=time+2.2;
-    if(t.dis)exitDisguise(t);
+    if(t.dis)t.want2=true;
     if(t.decos>0&&t.decoCD<=0)decoy(t);
     t.fleeT=2;t.spot=null;
   }
   if(t.hideT>t.runAt&&state==='hunt'&&!watched&&(!near||nd>300)){
-    t.runAt=t.hideT+14+Math.random()*14;t.spot=null;if(t.dis)exitDisguise(t);
+    t.runAt=t.hideT+14+Math.random()*14;t.spot=null;if(t.dis)t.want2=true;
   }
   const ox=t.x,oy=t.y;
   t.rolling=false;
-  if(t.dis){t.ta=t.a;foxAfter(t,dt,ox,oy);return}
+  if(t.dis){t.ta=t.a;return}
   let goal;
   if(t.plan==='run'){
     goal=den;
@@ -727,8 +753,7 @@ function foxBot(t,dt){
   const gd=Math.hypot(goal.x-t.x,goal.y-t.y);
   let drv=false;
   if(gd<(t.plan==='run'?14:11)){
-    if(t.plan!=='run'&&goal.barrel&&t.disCD<=0){t.a=Math.random()*6.283;enterDisguise(t)}
-    else t.a+=0.25*dt;
+    if(t.plan!=='run'&&goal.barrel&&t.disCD<=0)t.want2=true;
     if(t.plan==='run'&&nd<115&&near&&state==='hunt'){t.plan='hide';t.runAt=t.hideT+15+Math.random()*15;t.spot=null;t.fleeT=2}
   }else{
     let D;
@@ -743,7 +768,6 @@ function foxBot(t,dt){
   collideTiles(t);
   stuck(t,dt,drv);
   t.ta=t.a;
-  foxAfter(t,dt,ox,oy);
 }
 function buildQueue(t){
   const w=WW/3,x0=((t.slot+(t.queue?1:0)+round)%3)*w;
@@ -768,8 +792,7 @@ function buildQueue(t){
 }
 let seenPos=null;
 function houndBot(t,dt){
-  t.fcd-=dt;t.cd-=dt;t.unT-=dt;t.recoil=Math.max(0,t.recoil-dt*8);
-  t.ammoT+=dt;if(t.ammoT>=0.8){t.ammoT=0;t.ammo=Math.min(5,t.ammo+1)}
+  t.fcd-=dt;t.unT-=dt;
   if(state!=='hunt'||t.stun>0){t.ta=t.a;return}
   t.errT-=dt;if(t.errT<=0){t.aimErr=(Math.random()*2-1)*0.14;t.errT=.6}
   const f=fox;
@@ -793,7 +816,7 @@ function houndBot(t,dt){
     }
   }
   if(tg){
-    aim=Math.atan2(tg.y-t.y,tg.x-t.x)+t.aimErr;
+    aim=leadSeen(t,tg,dt,340)+t.aimErr;
     if(bd>170)goal={x:tg.x,y:tg.y};else hold=true;
   }else if(sus&&t.susp>1){
     aim=Math.atan2(sus.y-t.y,sus.x-t.x)+t.aimErr;hold=true;poke=true;
@@ -858,13 +881,8 @@ function houndBot(t,dt){
   }
   collideTiles(t);
   stuck(t,dt,driving);
-  const want=aim!==null?aim:t.a;
-  const terr=wrap(want-t.ta);t.ta+=clamp(terr,-3.2*dt,3.2*dt);
-  const aerr=Math.abs(wrap(want-t.ta));
-  if(aim!==null&&t.fcd<=0&&t.ammo>=1&&aerr<0.1&&((tg&&t.seeT>0.8)||poke)){
-    fireT(t);t.fcd=tg?0.5:0.9;
-    if(t.pokeObj){t.pokeObj.chk=true;t.pokeObj=null}
-  }
+  t.foe=!!tg;
+  if(aim!==null&&t.fcd<=0&&t.ammo>=1&&((tg&&t.seeT>0.8)||poke))t.iAim=aim;
 }
 
 /* ---------- update ---------- */
@@ -923,8 +941,8 @@ function update(dt){
       t.spT=Math.max(0,t.spT-dt);t.ghT=Math.max(0,t.ghT-dt);t.inv=Math.max(0,t.inv-dt);t.stun=Math.max(0,t.stun-dt);
       t.disCD-=dt;t.dashCD-=dt;t.decoCD-=dt;t.dashT=Math.max(0,t.dashT-dt);
       if(t.out)continue;
-      if(t.role==='fox'){if(t.kind==='player')stepFox(t,dt);else foxBot(t,dt)}
-      else{if(t.kind==='player')stepHound(t,dt);else houndBot(t,dt)}
+      if(t.role==='fox'){if(t.kind==='player')stepFox(t,dt);else{t.iD=t.iAim=t.iShot=null;foxBot(t,dt);botButton(t,dt,stepFox,true,true)}}
+      else{if(t.kind==='player')stepHound(t,dt);else{t.iD=t.iAim=t.iShot=null;const n=t.ammo;houndBot(t,dt);botButton(t,dt,stepHound,false,false);if(t.ammo<n){if(t.foe){t.bl=t.bl>0?t.bl-1:2;t.fcd=t.bl&&t.ammo>=1?0.1:0.9}else{t.bl=0;t.fcd=0.9}if(t.pokeObj){t.pokeObj.chk=true;t.pokeObj=null}}}}
     }
     for(const t of tanks){
       if(t.out||t.inv>0||hzAt(t.x,t.y)!=='x')continue;
