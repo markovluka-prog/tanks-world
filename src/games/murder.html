@@ -710,8 +710,8 @@ function botButton(t,dt,step,dbl,flip){
   if(!t.taps){
     const aim=t.iAim,D=aim!==null?aim:t.iShot!==null?null:t.iD;
     if(!t.vh&&D!==null&&Math.abs(wrap(D-t.a))>0.05)t.dir=Math.sign(wrap(D-t.a)); /* крутится сразу в нужную сторону */
-    if(t.vh){if(t.pt>0.03&&(D===null||aim!==null||Math.abs(wrap(D-t.a))>0.4))free()}
-    else if(D!==null&&t.pt>0.03&&t.since>(dbl?0.36:0.04)){
+    if(t.vh){if(t.pt>[0.1,0.06,0.03][botLv]&&(D===null||aim!==null||Math.abs(wrap(D-t.a))>0.4))free()}
+    else if(D!==null&&t.pt>[0.1,0.06,0.03][botLv]&&t.since>(dbl?0.36:0.04)){
       const err=wrap(D-t.a);
       if(Math.abs(err)<(aim!==null?0.09:0.18))press();
       else if(aim===null&&flip&&Math.sign(err)!==t.dir&&Math.abs(err)<2.5)press();
@@ -897,7 +897,7 @@ function botSher(t,dt){
   const err=wrap(Math.atan2(py-t.y,px-t.x)-t.a);
   if(d>260||!clearLine(t.x,t.y,tg.x,tg.y)){goTo(t,tg.x,tg.y,dt,158);return true}
   collideTiles(t);t.ta=t.a;
-  t.see=(clearLine(t.x,t.y,px,py))?(t.see||0)+dt:0;if(!t.see)t.react=0.03+Math.random()*0.05;
+  t.see=(clearLine(t.x,t.y,px,py))?(t.see||0)+dt:0;if(!t.see)t.react=[0.6,0.25,0.03][botLv]+Math.random()*[0.3,0.12,0.04][botLv];
   if(t.cd<=0&&t.see>t.react&&clearLine(t.x,t.y,px,py)){
     let blocked=false;
     for(const o of tanks){
@@ -988,7 +988,7 @@ function botSher(t,dt){
   const err=wrap(D-t.a);
   if(d>230&&Math.abs(err)<.5)drive(t,D,dt,150);
   collideTiles(t);t.ta=t.a;
-  t.see=(clearLine(t.x,t.y,tg.x,tg.y))?(t.see||0)+dt:0;if(!t.see)t.react=0.03+Math.random()*0.05;
+  t.see=(clearLine(t.x,t.y,tg.x,tg.y))?(t.see||0)+dt:0;if(!t.see)t.react=[0.6,0.25,0.03][botLv]+Math.random()*[0.3,0.12,0.04][botLv];
   if(t.cd<=0&&t.see>t.react&&d<380&&clearLine(t.x,t.y,tg.x,tg.y)){
     let blocked=false;
     for(const o of tanks){

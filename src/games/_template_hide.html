@@ -1125,7 +1125,7 @@ function drawHUD(){
   g.font='800 12px '+FONT;g.fillText(small,VW/2,42);
 }
 function drawAmmo(){
-  if(!player||player.out||state==='menu')return;
+  if(!player||state==='menu')return;
   const y=VH-14;
   if(player.role==='seeker'){
     const n=5,w=14,x0=VW/2-n*w/2;

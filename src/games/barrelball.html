@@ -634,7 +634,7 @@ function kickoff(){
 /* ---------- player ---------- */
 function stepPlayer(t,dt){
   const hold=t.kind==='bot'&&!t.net?!!t.vh:holdNow();
-  const fast=t.speed>0,rot=(fast?4.2:3.0)*t.cls.rot,sp=(fast?195:150)*t.cls.spd*mudK(t);
+  const fast=t.speed>0,rot=(fast?4.2:3.0)*t.cls.rot,sp=(fast?195:150)*t.cls.spd*mudK(t)*(t.kind==='bot'&&!t.net&&t.team!==0&&typeof botLv!=='undefined'?[.78,.92,1][botLv]:1);
   if(hold){
     if(!t.prev){if(t.ammo>=1){fireT(t);t.cd=Math.max(t.cd,0.14)}t.dir=-t.dir}
     t.x+=Math.cos(t.a)*sp*dt;t.y+=Math.sin(t.a)*sp*dt;
@@ -813,24 +813,24 @@ function stepBot(e,dt){
   }
   const canSee=!!(tg&&los&&!(e.ballAim&&dist>140));
   const lv=typeof botLv==='undefined'||e.team===0?2:botLv;
-  e.see=canSee?(e.see||0)+dt:0;if(!e.see)e.react=[0.25,0.1,0.03][lv]+Math.random()*0.05;
+  e.see=canSee?(e.see||0)+dt:0;if(!e.see)e.react=[0.8,0.35,0.03][lv]+Math.random()*[0.3,0.15,0.05][lv];
   /* бот только жмёт одну кнопку, танк считает тот же stepPlayer, что и у игрока */
   const armed=false; /* в бочке-мяче не стреляют */
   const crate=!canSee&&wp&&wp.crate&&Math.hypot(wp.x-e.x,wp.y-e.y)<200;
   const kickBall=!canSee&&!!e.ballAim&&e.ammo>=2;
   const foe=canSee&&e.see>e.react&&true;
   const shoot=armed&&e.dodgeT<=0&&e.fcd<=0&&(foe||(crate||kickBall));
-  const want=shoot?(foe?base+e.aimErr*[0.35,0.15,0.04][lv]:(kickBall?Math.atan2(ball.y-e.y,ball.x-e.x):Math.atan2(wp.y-e.y,wp.x-e.x))):D;
+  const want=shoot?(foe?base+e.aimErr*[1.5,0.6,0.04][lv]:(kickBall?Math.atan2(ball.y-e.y,ball.x-e.x):Math.atan2(wp.y-e.y,wp.x-e.x))):D;
   const err=Math.abs(wrap(want-e.a));
   e.pt=(e.pt===undefined?1:e.pt)+dt; /* время с последнего нажатия или отпускания */
   if(e.burstLeft>0&&(!canSee||!armed||e.dodgeT>0||err>1.2))e.burstLeft=0;
   if(e.burstLeft>0){
     /* очередь: как игрок, быстро жмёт ещё раз, не дожидаясь точного прицела */
     if(e.vh){if(e.pt>0.03){e.vh=false;e.pt=0}}
-    else if(e.pt>0.05){e.vh=true;e.pt=0;e.burstLeft--;if(!e.burstLeft)e.fcd=e.pers.fcd*[0.6,0.35,0.2][lv]*(0.85+Math.random()*0.3)}
+    else if(e.pt>[0.16,0.08,0.05][lv]){e.vh=true;e.pt=0;e.burstLeft--;if(!e.burstLeft)e.fcd=e.pers.fcd*[1.7,0.8,0.2][lv]*(0.85+Math.random()*0.3)}
   }else if(e.vh){
     if(e.pt>0.03&&(shoot||hold||err>0.3)){e.vh=false;e.pt=0}
-  }else if(e.pt>0.03&&(shoot?err<[0.17,0.13,0.1][lv]:(!hold&&err<0.22))){
+  }else if(e.pt>[0.2,0.09,0.03][lv]&&(shoot?err<[0.3,0.18,0.1][lv]:(!hold&&err<0.22))){
     e.vh=true;e.pt=0;
     if(shoot){
       if(foe){e.burstLeft=1+(Math.random()<.5?1:0);e.fcd=0.2}else e.fcd=0.9;
@@ -1246,7 +1246,7 @@ function drawHUD(){
   g.font='800 12px '+FONT;g.fillText('голов',VW/2,45);
 }
 function drawAmmo(){
-  if(!player||!player.alive||state==='menu')return;
+  if(!player||state==='menu')return;
   const n=5,w=14,x0=VW/2-n*w/2,y=VH-14;
   rr(x0-6,y-9,n*w+12,18,8,'rgba(246,233,194,.9)','#b79b5c',2);
   for(let k=0;k<n;k++){

@@ -43,7 +43,7 @@ GAME = {
     'ctf': [STD], 'king': [STD], 'escort': [STD], 'points': [STD], 'race': [STD],
     'defense': [STD], 'barrelball': [STD],
     'last': [("  const pal=Object.assign({},t.pal);\n", "  let pal=Object.assign({},t.pal);pal=twSkinT(t,pal);\n")],
-    **{k: [("  const pal=Object.assign({},t.pal);\n", "  let pal=Object.assign({},t.pal);pal=twSkinT(t,pal);\n")] for k in ('hats', 'crusher', 'arms')},
+    **{k: [("  const pal=Object.assign({},t.pal);\n", "  let pal=Object.assign({},t.pal);pal=twSkinT(t,pal);\n")] for k in ('hats', 'crusher', 'arms', 'tankfight')},
     'hide': [("  const pal=PAL[t.team?'red':(t===player?'me':'ally')];\n",
               "  let pal=PAL[t.team?'red':(t===player?'me':'ally')];pal=twSkinT(t,pal);\n"),
              # надпись «бочка» стояла на краю плашки и вылезала на поле: плашка шире, текст внутри
@@ -118,7 +118,7 @@ def patch_net(key, html):
 def patch_game(key, html):
     if 'function twSkin(' in html:
         return html
-    if key == 'tankrun':  # своя физика и свой итог матча: нужен только скин
+    if key in ('tankrun', 'tankanaut'):  # своя физика и свой итог матча: нужен только скин
         return html.replace('</head>', HEAD + '</head>')
     for a, b in GAME.get(key, []) + (RACE if key == 'race' else []):
         assert html.count(a) == 1, (key, a)

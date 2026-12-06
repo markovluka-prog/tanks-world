@@ -38,9 +38,9 @@
   var BS=[{n:'Обычная',price:0},{n:'Шар',price:150},{n:'Звезда',price:300},{n:'Ракета',price:400},{n:'Стрела',price:250},{n:'Кубик',price:200}];
   var BT=[{n:'Без следа',price:0},{n:'Дымок',price:150},{n:'Огонь',price:350},{n:'Радуга',price:600},{n:'Искры',price:250},{n:'Плазма',price:450}];
   /* игры: порядок = биты в qg; уровень, с которого игра открыта */
-  var GORD=['ctf','hide','practice','tankrun','king','escort','points','bridge','last','race','defense','fox','murder','dodge','barrelball','hats','crusher','arms'];
-  var UNL={ctf:1,hide:1,practice:1,tankrun:1,king:2,race:3,bridge:4,points:5,escort:6,barrelball:7,dodge:8,last:9,fox:10,defense:11,murder:12,hats:3,crusher:6,arms:9};
-  var GNAME={tankrun:'Танкобег',ctf:'Захват флага',hide:'Прятки',practice:'Тренировочная площадка',king:'Царь горы',race:'Гонка',bridge:'Стеклянный мост',points:'Контрольные точки',escort:'Эскорт',barrelball:'Бочка-мяч',dodge:'Вышибалы',last:'Последний танк',fox:'Охота на лис',defense:'Оборона базы',murder:'Murder Mystery',hats:'Hat Holder',crusher:'Tank Crusher',arms:'Arms Race'};
+  var GORD=['ctf','hide','practice','tankrun','king','escort','points','bridge','last','race','defense','fox','murder','dodge','barrelball','hats','crusher','arms','tankfight','tankanaut'];
+  var UNL={ctf:1,hide:1,practice:1,tankrun:1,king:2,race:3,bridge:4,points:5,escort:6,barrelball:7,dodge:8,last:9,fox:10,defense:11,murder:12,hats:3,crusher:6,arms:9,tankfight:4,tankanaut:3};
+  var GNAME={tankrun:'Танкобег',ctf:'Захват флага',hide:'Прятки',practice:'Тренировочная площадка',king:'Царь горы',race:'Гонка',bridge:'Стеклянный мост',points:'Контрольные точки',escort:'Эскорт',barrelball:'Бочка-мяч',dodge:'Вышибалы',last:'Последний танк',fox:'Охота на лис',defense:'Оборона базы',murder:'Murder Mystery',hats:'Hat Holder',crusher:'Tank Crusher',arms:'Arms Race',tankfight:'TankFight',tankanaut:'TankaNaut'};
   var QT={
     m:{n:[2,3,4],r:[30,40,50],t:function(n){return'Сыграй '+n+' '+pl(n,'матч','матча','матчей')}},
     w:{n:[1,2,3],r:[40,60,80],t:function(n){return'Победи '+n+' '+pl(n,'раз','раза','раз')}},
