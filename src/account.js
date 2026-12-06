@@ -15,7 +15,12 @@
   function lay(F,ver){var pb=F.reduce(function(s,f){return s+f[1]},0)+CKB;return{F:F,ver:ver,pb:pb,dig:String((B(1)<<B(pb+IDB))-B(1)).length}}
   /* v4: плюс флаг аккаунта разработчика */
   var F4=F3.concat([['dev',1]]);
-  var V1=lay(F1,1),V2=lay(F2,2),V3=lay(F3,3),V4=lay(F4,4);
+  /* v5: плюс взрывы (купленные и выбранный) */
+  var F5=F4.concat([['oe',8],['bx',3]]);
+  /* v6: больше места под покупки: до 24 скинов и по 16 пуль, следов и взрывов */
+  var W6={owned:24,skin:5,ob:16,bs:4,ot:16,bt:4,oe:16,bx:4};
+  var F6=F5.map(function(f){return[f[0],W6[f[0]]||f[1]]});
+  var V1=lay(F1,1),V2=lay(F2,2),V3=lay(F3,3),V4=lay(F4,4),V5=lay(F5,5),V6=lay(F6,6);
   var DEV_NAME='Лука'; /* флаг разработчика ставится на сервере (app_metadata.dev) */
   var ALL_SHOP=['criogen','аннисс']; /* этим аккаунтам открыто всё в магазине (имена уникальны, сравниваем без регистра) */
 
@@ -32,11 +37,22 @@
     {n:'Ночной',price:400,p:{b:'#4a5060',d:'#1c2029',l:'#8a93a8',tr:'#22252c'}},
     {n:'Шоколад',price:400,p:{b:'#9a6a44',d:'#5a3a20',l:'#d6ad86',tr:'#3a2c22'}},
     {n:'Золотой',price:750,p:{b:'#f5c542',d:'#9c6b0c',l:'#fff6c8',tr:'#5a4a20'}},
-    {n:'Радуга',price:1000,rb:1,p:{b:'#f0665a',d:'#a8372f',l:'#ffc2b8',tr:'#3d4650'}}
+    {n:'Радуга',price:1000,rb:1,p:{b:'#f0665a',d:'#a8372f',l:'#ffc2b8',tr:'#3d4650'}},
+    {n:'Лазурный',price:250,p:{b:'#35b6e6',d:'#1a7aa8',l:'#a8e6fa',tr:'#2f4650'}},
+    {n:'Вишнёвый',price:250,p:{b:'#c4274a',d:'#7e1230',l:'#f08aa2',tr:'#47282f'}},
+    {n:'Лайм',price:300,p:{b:'#a6dd2f',d:'#6a9418',l:'#dcf79a',tr:'#3d4a22'}},
+    {n:'Пустыня',price:300,p:{b:'#d9b779',d:'#9a7a3c',l:'#f2e0b4',tr:'#4a4030'}},
+    {n:'Графит',price:350,p:{b:'#6b717b',d:'#363b43',l:'#b9bec6',tr:'#25282d'}},
+    {n:'Персик',price:350,p:{b:'#ffa383',d:'#c96a4a',l:'#ffd5c4',tr:'#4d3a33'}},
+    {n:'Индиго',price:400,p:{b:'#4a4fc4',d:'#262a82',l:'#a5a9f0',tr:'#2e2f4f'}},
+    {n:'Лава',price:500,p:{b:'#3a2a2a',d:'#1a1010',l:'#ff7a2e',tr:'#2a1a1a'}},
+    {n:'Розовое золото',price:650,p:{b:'#e8a598',d:'#a8665a',l:'#fde0d8',tr:'#52403c'}},
+    {n:'Космос',price:900,p:{b:'#2b1f5c',d:'#120c33',l:'#9a7cff',tr:'#1c1a2e'}}
   ];
   /* формы пуль и следы: номера совпадают с game_head.js */
-  var BS=[{n:'Обычная',price:0},{n:'Шар',price:150},{n:'Звезда',price:300},{n:'Ракета',price:400},{n:'Стрела',price:250},{n:'Кубик',price:200}];
-  var BT=[{n:'Без следа',price:0},{n:'Дымок',price:150},{n:'Огонь',price:350},{n:'Радуга',price:600},{n:'Искры',price:250},{n:'Плазма',price:450}];
+  var BS=[{n:'Обычная',price:0},{n:'Шар',price:150},{n:'Звезда',price:300},{n:'Ракета',price:400},{n:'Стрела',price:250},{n:'Кубик',price:200},{n:'Капля',price:200},{n:'Сердце',price:300},{n:'Молния',price:350},{n:'Ромб',price:250},{n:'Крест',price:250},{n:'Кольцо',price:300},{n:'Месяц',price:350},{n:'Треугольник',price:200},{n:'Шестерня',price:450},{n:'Искра',price:400}];
+  var BX=[{n:'Обычный',price:0},{n:'Конфетти',price:200},{n:'Лёд',price:300},{n:'Кольцо',price:350},{n:'Токсик',price:400},{n:'Звездопад',price:500},{n:'Салют',price:400},{n:'Огненный шар',price:450},{n:'Дым',price:250},{n:'Лепестки',price:350},{n:'Сердечки',price:450},{n:'Электро',price:500},{n:'Слизь',price:300},{n:'Золотой дождь',price:550},{n:'Призраки',price:450},{n:'Чёрная дыра',price:700}];
+  var BT=[{n:'Без следа',price:0},{n:'Дымок',price:150},{n:'Огонь',price:350},{n:'Радуга',price:600},{n:'Искры',price:250},{n:'Плазма',price:450},{n:'Снег',price:250},{n:'Сердечки',price:400},{n:'Лёд',price:350},{n:'Токсин',price:300},{n:'Золото',price:500},{n:'Тень',price:300},{n:'Пунктир',price:200},{n:'Зигзаг',price:450},{n:'Звёзды',price:500},{n:'Лава',price:550}];
   /* игры: порядок = биты в qg; уровень, с которого игра открыта */
   var GORD=['ctf','hide','practice','tankrun','king','escort','points','bridge','last','race','defense','fox','murder','dodge','barrelball','hats','crusher','arms','tankfight','tankanaut'];
   var UNL={ctf:1,hide:1,practice:1,tankrun:1,king:2,race:3,bridge:4,points:5,escort:6,barrelball:7,dodge:8,last:9,fox:10,defense:11,murder:12,hats:3,crusher:6,arms:9,tankfight:4,tankanaut:3};
@@ -76,7 +92,7 @@
   }
   function check(id,p){return B(cyrb128('tw-chk|'+id+'|'+p.toString(36))[0]&0xffff)}
   function encode(s){
-    var L=V4,F=L.F,PB=L.pb,p=B(0);s.ver=4;
+    var L=V6,F=L.F,PB=L.pb,p=B(0);s.ver=6;
     F.forEach(function(f){p=(p<<B(f[1]))|B(Math.max(0,Math.min(s[f[0]]|0,Math.pow(2,f[1])-1)))});
     var body=((p<<B(CKB))|check(s.id,p))^keystream(s.id,PB);
     return((B(s.id)<<B(PB))|body).toString().padStart(L.dig,'0');
@@ -92,15 +108,16 @@
   }
   function decode(str){
     var d=String(str).replace(/\D/g,'');
-    if(!d||d.length>V3.dig)return null;
-    var n=B(d),s=decodeAs(n,V4)||decodeAs(n,V3)||(d.length<=V2.dig&&decodeAs(n,V2))||(d.length<=V1.dig&&decodeAs(n,V1));
+    if(!d||d.length>V6.dig)return null;
+    var n=B(d),s=decodeAs(n,V6)||decodeAs(n,V5)||decodeAs(n,V4)||decodeAs(n,V3)||(d.length<=V2.dig&&decodeAs(n,V2))||(d.length<=V1.dig&&decodeAs(n,V1));
     if(!s)return null;
     if(s.ver===1){var g=genName(s.id);s.adj=g[0];s.noun=g[1];s.nn=g[2]}
     if(s.ver<3){s.ob=1;s.bs=0;s.ot=1;s.bt=0;s.qday=0;s.qm=s.qw=s.qk=s.qg=s.qd=0;delete s.stars}
     if(s.ver<4)s.dev=0;
+    if(s.ver<5){s.oe=1;s.bx=0}
     if(s.nn>89)s.nn=0;
-    s.owned|=1;s.ob|=1;s.ot|=1;
-    if(s.skin>=SK.length)s.skin=0;if(s.bs>=BS.length)s.bs=0;if(s.bt>=BT.length)s.bt=0;
+    s.owned|=1;s.ob|=1;s.ot|=1;s.oe|=1;
+    if(s.skin>=SK.length)s.skin=0;if(s.bs>=BS.length)s.bs=0;if(s.bt>=BT.length)s.bt=0;if(s.bx>=BX.length)s.bx=0;
     return s;
   }
   function genName(id){var r=rng('tw-name|'+id);return[r()%ADJ.length,r()%NOUN.length,r()%90]}
@@ -171,7 +188,7 @@
     s.name=String(md.name||'Игрок');s.uid=u.id;
     FR=Array.isArray(md.fr)?md.fr.filter(function(f){return f&&typeof f.id==='string'}).slice(0,100):[];
     s.dev=u.app_metadata&&u.app_metadata.dev?1:0;
-    if(s.dev||ALL_SHOP.indexOf(s.name.trim().toLowerCase())>=0){s.owned=(1<<SK.length)-1;s.ob=(1<<BS.length)-1;s.ot=(1<<BT.length)-1}
+    if(s.dev||ALL_SHOP.indexOf(s.name.trim().toLowerCase())>=0){s.owned=(1<<SK.length)-1;s.ob=(1<<BS.length)-1;s.ot=(1<<BT.length)-1;s.oe=(1<<BX.length)-1}
     return s;
   }
   function signedIn(d,rem){setSession(d,rem);S=fromUser(d.user);code=encode(S);bar();mustPick=false;closeModal()}
@@ -192,7 +209,7 @@
   addEventListener('pagehide',function(){push(true)});
   function newState(dev){
     var r=new Uint32Array(1);crypto.getRandomValues(r);var nid=r[0]&0xffffff,g=genName(nid);
-    return{id:nid,ver:4,dev:0,coins:WELCOME,games:0,wins:0,day:0,owned:1,skin:0,ob:1,bs:0,ot:1,bt:0,
+    return{id:nid,ver:6,dev:0,coins:WELCOME,games:0,wins:0,day:0,owned:1,skin:0,ob:1,bs:0,ot:1,bt:0,oe:1,bx:0,
       adj:g[0],noun:g[1],nn:g[2],qday:0,qm:0,qw:0,qk:0,qg:0,qd:0};
   }
   function checkName(n){
@@ -222,7 +239,7 @@
       curGame=k||null;
       if(window.TWNET)TWNET.opened(curGame);
       if(!S)return html;
-      var s=SK[S.skin],c={bs:S.bs,bt:S.bt};
+      var s=SK[S.skin],c={bs:S.bs,bt:S.bt,bx:S.bx|0};
       if(S.skin){c.p=s.p;c.rb=!!s.rb}
       var on=window.TWNET&&TWNET.active(k)?'var TWON='+JSON.stringify({g:k})+';':'';
       return html.replace('<head>','<head><script>var TWSKIN='+JSON.stringify(c)+';'+on+'<\/script>');
@@ -283,6 +300,7 @@
       '<circle cx="-2" cy="0" r="10" fill="'+p.b+'" stroke="'+p.d+'" stroke-width="2.5"/><circle cx="-2" cy="0" r="5" fill="'+p.l+'" stroke="'+p.d+'" stroke-width="1.5"/></svg>';
   }
   function star(r1,r2){var o=[];for(var i=0;i<10;i++){var r=i%2?r2:r1,a=i*Math.PI/5;o.push((Math.cos(a)*r).toFixed(1)+','+(Math.sin(a)*r).toFixed(1))}return o.join(' ')}
+  var SHP={'6': '10,0 -0.5,3.0 -3.2,4.5 -6.3,4.0 -8.3,1.6 -8.3,-1.6 -6.3,-4.0 -3.2,-4.5 -0.5,-3.0', '7': '-1.7,-0.0 -2.6,-0.3 -3.9,-1.9 -3.5,-4.3 -1.4,-5.4 1.1,-4.3 3.3,-1.9 5.0,-0.3 5.8,-0.0 5.0,0.3 3.3,1.9 1.1,4.3 -1.4,5.4 -3.5,4.3 -3.9,1.9 -2.6,0.3', '8': '-9,3 -1,-1 -4,-1 9,-5 1,1 4,1', '9': '-9,0 0,-4.5 9,0 0,4.5', '10': '-2,-7 2,-7 2,-2 7,-2 7,2 2,2 2,7 -2,7 -2,2 -7,2 -7,-2 -2,-2', '12': '-3.4,4.9 -2.1,5.6 -0.5,6.0 1.0,5.9 2.5,5.4 3.9,4.6 4.9,3.4 5.6,2.1 6.0,0.5 5.9,-1.0 5.4,-2.5 4.6,-3.9 3.4,-4.9 2.1,-5.6 0.5,-6.0 -1.0,-5.9 -2.5,-5.4 -3.5,-4.9 -1.7,-4.9 -0.1,-4.3 1.2,-3.2 2.1,-1.7 2.4,0.0 2.1,1.7 1.2,3.2 -0.1,4.3 -1.7,4.9', '13': '10,0 -7,-6 -7,6', '14': '5.3,-1.5 7.4,-1.2 7.4,1.2 5.3,1.5 4.8,2.7 6.1,4.4 4.4,6.1 2.7,4.8 1.5,5.3 1.2,7.4 -1.2,7.4 -1.5,5.3 -2.7,4.8 -4.4,6.1 -6.1,4.4 -4.8,2.7 -5.3,1.5 -7.4,1.2 -7.4,-1.2 -5.3,-1.5 -4.8,-2.7 -6.1,-4.4 -4.4,-6.1 -2.7,-4.8 -1.5,-5.3 -1.2,-7.4 1.2,-7.4 1.5,-5.3 2.7,-4.8 4.4,-6.1 6.1,-4.4 4.8,-2.7', '15': '0,-8 2,-2 8,0 2,2 0,8 -2,2 -8,0 -2,-2'};
   /* пуля с хвостом для витрины; рисунки повторяют game_head.js */
   function shotSvg(bs,bt){
     var sk=SK[S?S.skin:0],l=sk.p.l,d=sk.p.d,t='',i,sh;
@@ -291,13 +309,34 @@
     if(bt===3)for(i=0;i<7;i++)t+='<rect x="'+(-11-(i+1)*4.4)+'" y="-2.5" width="4.9" height="5" fill="hsl('+i*50+',85%,60%)"/>';
     if(bt===4)for(i=0;i<8;i++)t+='<circle cx="'+(-8-((i*37)%30))+'" cy="'+(((i*53)%9)-4.5)+'" r="1.6" fill="#ffe066"/>';
     if(bt===5)t='<path d="M-40 0H-4" stroke="rgba(94,200,255,.4)" stroke-width="7" stroke-linecap="round"/><path d="M-40 0H-4" stroke="#d8f6ff" stroke-width="2" stroke-linecap="round"/>';
+    if(bt===6)for(i=0;i<8;i++)t+='<circle cx="'+(-8-((i*29)%32))+'" cy="'+(((i*47)%11)-5.5)+'" r="1.9" fill="#f4fbff" stroke="#9fd3ee" stroke-width="1"/>';
+    if(bt===7)for(i=1;i<=3;i++)t+='<text x="'+(-8-i*10)+'" y="'+(3+(i%2?-2:2))+'" font-size="10" fill="#ff7aa8" opacity="'+(1-i*.2).toFixed(2)+'">&#9829;</text>';
+    if(bt===8)for(i=1;i<=4;i++)t+='<polygon points="'+(-6-i*8-3.5)+',0 '+(-6-i*8)+',-3.5 '+(-6-i*8+3.5)+',0 '+(-6-i*8)+',3.5" fill="#bdeeff" stroke="#4aa8d8" stroke-width="1" opacity="'+(1-i*.15).toFixed(2)+'"/>';
+    if(bt===9)for(i=1;i<=5;i++)t+='<circle cx="'+(-6-i*6)+'" cy="'+((i%2?-1.5:1.5))+'" r="'+(3.8-i*.5)+'" fill="#7bd85a" opacity="'+(.7-i*.1).toFixed(2)+'"/>';
+    if(bt===10)for(i=0;i<9;i++)t+='<circle cx="'+(-8-((i*31)%34))+'" cy="'+(((i*53)%9)-4.5)+'" r="'+(1.3+i%3*.5)+'" fill="'+(i%2?'#fff3a0':'#ffd23f')+'"/>';
+    if(bt===11)for(i=1;i<=6;i++)t+='<circle cx="'+(-4-i*6)+'" r="'+(5.5-i*.6)+'" fill="#2b2f3a" opacity="'+(.5-i*.07).toFixed(2)+'"/>';
+    if(bt===12)t='<path d="M-40 0H-6" stroke="#2b3a2f" stroke-width="4.6" stroke-linecap="round" stroke-dasharray="5 6"/><path d="M-40 0H-6" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 6"/>';
+    if(bt===13)t='<polyline points="-42,0 -36,-4 -30,4 -24,-4 -18,4 -12,-3 -6,0" fill="none" stroke="#ffd23f" stroke-width="2.4" stroke-linejoin="round"/>';
+    if(bt===14)for(i=1;i<=3;i++)t+='<polygon points="'+(-4-i*12)+',-5 '+(-3-i*12)+',-1 '+(1-i*12)+',0 '+(-3-i*12)+',1 '+(-4-i*12)+',5 '+(-5-i*12)+',1 '+(-9-i*12)+',0 '+(-5-i*12)+',-1" fill="#ffd23f" stroke="#a8761a" stroke-width="1" opacity="'+(1-i*.2).toFixed(2)+'"/>';
+    if(bt===15)for(i=1;i<=6;i++)t+='<circle cx="'+(-5-i*5.5)+'" cy="'+((i%2?-1.4:1.4))+'" r="'+Math.max(1,4.6-i*.55)+'" fill="'+(i%3===0?'#3a1a10':i%2?'#ff5a1f':'#ffb02e')+'" opacity="'+(1-i/7).toFixed(2)+'"/>';
     var a=' fill="'+l+'" stroke="'+d+'" stroke-width="2" stroke-linejoin="round"';
     sh=bs===1?'<circle r="5"'+a+'/>':bs===2?'<polygon points="'+star(7.5,3)+'"'+a+'/>':
       bs===3?'<path d="M-7 -3H3L9 0L3 3H-7L-10 6L-9 0L-10 -6Z"'+a+'/>':
       bs===4?'<path d="M-9 -1.5H2V-4.5L9 0L2 4.5V1.5H-9Z"'+a+'/>':
       bs===5?'<rect x="-4.5" y="-4.5" width="9" height="9" transform="rotate(20)"'+a+'/>':
+      bs===11?'<circle r="5.2" fill="none" stroke="'+d+'" stroke-width="4.6"/><circle r="5.2" fill="none" stroke="'+l+'" stroke-width="2.2"/>':
+      SHP[bs]?'<polygon points="'+SHP[bs]+'"'+a+'/>':
       '<rect x="-6" y="-3.5" width="12" height="7" rx="3.5"'+a+'/>';
     return '<svg viewBox="-46 -13 62 26" aria-hidden="true"'+(sk.rb?' class="rb"':'')+'>'+t+sh+'</svg>';
+  }
+  /* значок взрыва в магазине: цвета те же, что в twBoom (game_head.js) */
+  var BXV=[['#ffb02e','#ff7a2e','#fff3c4','#ffd23f'],['#ff5d5d','#ffd23f','#5ec8ff','#7be07b','#c58bff','#ff8fd0'],['#e8fbff','#9fe3ff','#5ec8ff','#ffffff'],['#fff3c4','#ffd23f','#ffb02e'],['#9be34a','#5fbf5a','#2f7d32','#d6ff7a'],['#fff7b0','#ffd23f','#ffffff','#ffe066'],['#ffd23f','#ff5d5d','#5ec8ff','#ffffff'],['#fff3a0','#ffb02e','#ff5a1f','#c0301a'],['#8a8d93','#b8bbc1','#ffb02e'],['#ffc2d9','#ff8fb8','#ffffff'],['#ff8fb8','#ff5d7d','#ffd0e0'],['#e8fbff','#7be3ff','#ffffff'],['#7be07b','#b06bff','#c4f56a'],['#ffd23f','#fff3a0','#ffb02e'],['#ffffff','#bcd2ff','#e6dcff'],['#9a7cff','#3a1f78','#1a1030']];
+  function boomSvg(i){
+    var c=BXV[i]||BXV[0],t='',k,n=i===3?12:14,r=i===3?15:6+(i===5?4:0);
+    for(k=0;k<n;k++){var a=k*Math.PI*2/n+(i===3?0:k%3*.15),d=i===3?r:6+(k%3)*5.5;
+      t+='<circle cx="'+(Math.cos(a)*d).toFixed(1)+'" cy="'+(Math.sin(a)*d).toFixed(1)+'" r="'+(i===5?(k%2?1.6:2.8):(i===3?2.4:2+(k%3)*.7))+'" fill="'+c[k%c.length]+'"/>'}
+    if(i!==3)t='<circle r="5" fill="'+c[0]+'" opacity=".85"/>'+t;
+    return '<svg viewBox="-24 -16 48 32" aria-hidden="true">'+t+'</svg>';
   }
   function bar(){
     $('tw-acc').innerHTML=tankSvg(SK[S?S.skin:0])+'<span class="nm">'+(S?esc(nameOf(S)):'Войти')+'</span>';
@@ -373,7 +412,7 @@
   }
   function showAccount(){
     if(!S){showWelcome();return}
-    var daily=S.day!==today(),lv=level(S),x=xp(S),a=need(lv),b=need(lv+1),nown=bits(S.owned)+bits(S.ob)+bits(S.ot)-3;
+    var daily=S.day!==today(),lv=level(S),x=xp(S),a=need(lv),b=need(lv+1),nown=bits(S.owned)+bits(S.ob)+bits(S.ot)+bits(S.oe)-4;
     var next=GORD.filter(function(g){return UNL[g]===lv+1}).map(function(g){return GNAME[g]});
     modal('<h2>Аккаунт</h2>'+
       '<div class="tw-hero">'+tankSvg(SK[S.skin])+'<div><div class="n" id="tw-name">'+esc(nameOf(S))+'</div></div></div>'+
@@ -397,9 +436,9 @@
   }
   function showShop(){
     if(!S){showWelcome();return}
-    var tabs=['Скины','Пули','Следы'],list=[SK,BS,BT][shopTab],m=[S.owned,S.ob,S.ot][shopTab],eqi=[S.skin,S.bs,S.bt][shopTab];
+    var tabs=['Скины','Пули','Следы','Взрывы'],list=[SK,BS,BT,BX][shopTab],m=[S.owned,S.ob,S.ot,S.oe][shopTab],eqi=[S.skin,S.bs,S.bt,S.bx][shopTab];
     var h=list.map(function(s,i){
-      var eq=eqi===i,b,pic=shopTab===0?tankSvg(s):shopTab===1?shotSvg(i,0):shotSvg(S.bs,i);
+      var eq=eqi===i,b,pic=shopTab===0?tankSvg(s):shopTab===1?shotSvg(i,0):shopTab===2?shotSvg(S.bs,i):boomSvg(i);
       if(eq)b='<button class="tw-btn" disabled>Выбрано</button>';
       else if(owns(m,i))b='<button class="tw-btn blue" data-a="equip" data-id="'+i+'">Выбрать</button>';
       else b='<button class="tw-btn pri" data-a="buy" data-id="'+i+'"'+(S.coins<s.price&&!S.dev?' disabled':'')+'><i class="coin"></i>'+s.price+'</button>';
@@ -407,7 +446,7 @@
     }).join('');
     modal('<h2>Магазин</h2><div class="tw-row"><div class="tw-tabs">'+tabs.map(function(t,i){return'<button class="tw-btn'+(i===shopTab?' blue':'')+'" data-a="tab" data-id="'+i+'">'+t+'</button>'}).join('')+'</div>'+
       '<span style="flex:1"></span><span style="display:inline-flex;gap:6px;align-items:center;font-size:18px"><i class="coin"></i>'+S.coins+'</span></div>'+
-      '<p>'+['Скин меняет цвет твоего танка во всех играх.','Форма твоих снарядов во всех играх со стрельбой.','След, который тянется за твоими снарядами.'][shopTab]+
+      '<p>'+['Скин меняет цвет твоего танка во всех играх.','Форма твоих снарядов во всех играх со стрельбой.','След, который тянется за твоими снарядами.','Так взрывается твой танк, когда его уничтожают.'][shopTab]+
       ' <a href="#" data-a="help">Как получить монеты?</a></p><div class="tw-shop">'+h+'</div>',true);
   }
 
@@ -458,7 +497,7 @@
       case'tab':shopTab=+id;showShop();break;
       case'daily':if(S.day!==today()){S.day=today();S.coins+=DAILY;commit();toast('<i class="coin"></i>+'+DAILY);showAccount()}break;
       case'buy':case'equip':{
-        var i=+id,F=['owned','ob','ot'][shopTab],E=['skin','bs','bt'][shopTab],L=[SK,BS,BT][shopTab];
+        var i=+id,F=['owned','ob','ot','oe'][shopTab],E=['skin','bs','bt','bx'][shopTab],L=[SK,BS,BT,BX][shopTab];
         if(!L[i])break;
         if(a==='buy'){if(owns(S[F],i)||(S.coins<L[i].price&&!S.dev))break;if(!S.dev)S.coins-=L[i].price;S[F]|=1<<i}
         if(owns(S[F],i)){S[E]=i;commit();showShop()}

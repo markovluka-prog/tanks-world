@@ -19,7 +19,93 @@ function twTrail(t,L){
   else if(t===4){g.fillStyle='#ffe066';for(i=0;i<7;i++){k=Math.random();g.globalAlpha=1-k;g.beginPath();g.arc(-k*L,(Math.random()-.5)*9,1.6,0,7);g.fill()}}
   else if(t===5){g.lineCap='round';g.strokeStyle='rgba(94,200,255,.35)';g.lineWidth=7;g.beginPath();g.moveTo(-L,0);g.lineTo(0,0);g.stroke();
     g.strokeStyle='#d8f6ff';g.lineWidth=2;g.beginPath();g.moveTo(-L,0);g.lineTo(0,0);g.stroke()}
+  else if(t===6){g.fillStyle='#f4fbff';g.strokeStyle='#9fd3ee';g.lineWidth=1;for(i=0;i<8;i++){k=Math.random();g.globalAlpha=1-k;g.beginPath();g.arc(-k*L,(Math.random()-.5)*11,1.9,0,7);g.fill();g.stroke()}}
+  else if(t===7){g.fillStyle='#ff7aa8';g.font='10px Arial';for(i=1;i<=3;i++){g.globalAlpha=1-i*.2;g.fillText('\u2665',-i*L/3-4,3+(i%2?-2:2))}}
+  else if(t===8){g.fillStyle='#bdeeff';g.strokeStyle='#4aa8d8';g.lineWidth=1;for(i=1;i<=4;i++){g.globalAlpha=1-i*.15;twPoly([-3.5,0,0,-3.5,3.5,0,0,3.5],0);g.save();g.translate(-i*L/4,0);twPoly([-3.5,0,0,-3.5,3.5,0,0,3.5],0);g.fill();g.stroke();g.restore()}}
+  else if(t===9){g.fillStyle='#7bd85a';for(i=1;i<=5;i++){g.globalAlpha=.7-i*.1;g.beginPath();g.arc(-i*L/5,(i%2?-1.5:1.5),Math.max(1,3.8-i*.5),0,7);g.fill()}}
+  else if(t===10){for(i=0;i<9;i++){k=Math.random();g.globalAlpha=1-k;g.fillStyle=i%2?'#fff3a0':'#ffd23f';g.beginPath();g.arc(-k*L,(Math.random()-.5)*9,1.3+i%3*.5,0,7);g.fill()}}
+  else if(t===11){g.fillStyle='#2b2f3a';for(i=1;i<=6;i++){g.globalAlpha=.5-i*.07;g.beginPath();g.arc(-i*L/6,0,5.5-i*.6,0,7);g.fill()}}
+  else if(t===12){g.lineCap='round';g.setLineDash([5,6]);g.strokeStyle='#2b3a2f';g.lineWidth=4.6;g.beginPath();g.moveTo(-L,0);g.lineTo(-4,0);g.stroke();g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(-L,0);g.lineTo(-4,0);g.stroke()}
+  else if(t===13){g.strokeStyle='#ffd23f';g.lineWidth=2.4;g.lineJoin='round';g.beginPath();g.moveTo(0,0);for(i=1;i<=6;i++)g.lineTo(-i*L/6,i%2?-4:4);g.stroke()}
+  else if(t===14){g.fillStyle='#ffd23f';g.strokeStyle='#a8761a';g.lineWidth=1;for(i=1;i<=3;i++){g.globalAlpha=1-i*.2;g.save();g.translate(-i*L/3,0);twPoly([0,-5,1,-1,5,0,1,1,0,5,-1,1,-5,0,-1,-1],performance.now()/200);g.fill();g.stroke();g.restore()}}
+  else if(t===15){for(i=1;i<=6;i++){g.globalAlpha=1-i/7;g.fillStyle=i%3===0?'#3a1a10':i%2?'#ff5a1f':'#ffb02e';g.beginPath();g.arc(-i*L/6,(i%2?-1.4:1.4),Math.max(1,4.6-i*.55),0,7);g.fill()}}
   g.restore();
+}
+/* Взрыв своего танка по скину из магазина (TWSKIN.bx). Вызывается из explode/boom игры:
+   срабатывает только когда взрыв прямо на танке игрока (или force); true = игра свой взрыв не рисует. */
+var TWBX=[null,
+  ['#ff5d5d','#ffd23f','#5ec8ff','#7be07b','#c58bff','#ff8fd0'],
+  ['#e8fbff','#9fe3ff','#5ec8ff','#ffffff'],
+  ['#fff3c4','#ffd23f','#ffb02e'],
+  ['#9be34a','#5fbf5a','#2f7d32','#d6ff7a'],
+  ['#fff7b0','#ffd23f','#ffffff','#ffe066'],
+  ['#ffd23f', '#ff5d5d', '#5ec8ff', '#ffffff'],
+  ['#fff3a0', '#ffb02e', '#ff5a1f', '#c0301a'],
+  ['#8a8d93', '#b8bbc1', '#ffb02e'],
+  ['#ffc2d9', '#ff8fb8', '#ffffff'],
+  ['#ff8fb8', '#ff5d7d', '#ffd0e0'],
+  ['#e8fbff', '#7be3ff', '#ffffff'],
+  ['#7be07b', '#b06bff', '#c4f56a'],
+  ['#ffd23f', '#fff3a0', '#ffb02e'],
+  ['#ffffff', '#bcd2ff', '#e6dcff'],
+  ['#9a7cff', '#3a1f78', '#1a1030']];
+function twBoom(x,y,force,vk){
+  var C=TWSKIN||{},k=C.bx|0,c=TWBX[k],i;
+  if(!c||typeof parts==='undefined')return false;
+  if(!force){
+    if(typeof player==='undefined'||!player||Math.abs(player.x-x)>3||Math.abs(player.y-y)>3)return false;
+  }
+  vk=vk||1;
+  function P(a,v,r,l,col,gr){v*=vk*1.7;r*=1.35;l*=1.3;parts.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:r,life:l,max:l,col:col,grow:(gr||0)*1.2})}
+  function R(){return Math.random()}
+  /* небольшая вспышка и немного дыма; взрыв широкий, но не плотный */
+  P(0,0,34,.3,'#fff7c2',3);
+  for(i=0;i<20;i++)P(i/20*Math.PI*2,300,2.5,.35,'rgba(255,255,255,.85)');
+  for(i=0;i<4;i++)P(R()*7,20+R()*50,9+R()*5,.9,'#7a7a7a',1);
+  if(k===1){for(i=0;i<44;i++)P(R()*7,90+R()*330,2.5+R()*3.5,.6+R()*.6,c[i%c.length])}
+  else if(k===2){
+    for(i=0;i<32;i++)P(R()*7,70+R()*300,2.5+R()*4,.55+R()*.6,c[i%c.length]);
+    for(i=0;i<5;i++)P(R()*7,20+R()*80,10+R()*5,.9,'rgba(200,240,255,.7)',.9)}
+  else if(k===3){
+    for(i=0;i<30;i++)P(i/30*Math.PI*2,340,4.5,.6,c[i%c.length]);
+    for(i=0;i<16;i++)P(i/16*Math.PI*2+.1,200,3.5,.55,'#fff3c4')}
+  else if(k===4){
+    for(i=0;i<8;i++)P(R()*7,25+R()*100,10+R()*7,1.1,c[i%2?1:2],1);
+    for(i=0;i<22;i++)P(R()*7,80+R()*230,2.5+R()*3.5,.75,c[i%c.length])}
+  else if(k===5){
+    for(i=0;i<30;i++)P(i*2.399,50+i*11,3+(i%3),.95,c[i%c.length])}
+  else if(k===6){
+    for(i=0;i<28;i++)P(i/28*Math.PI*2,320,3.5,.75,c[i%c.length]);
+    for(i=0;i<18;i++)P(i/18*Math.PI*2+.15,190,3,.7,c[(i+1)%c.length]);
+    for(i=0;i<10;i++)P(R()*7,40+R()*70,2.5,.5,'#ffffff')}
+  else if(k===7){
+    for(i=0;i<6;i++)P(R()*7,15+R()*50,16+R()*8,.7,c[i%c.length],1.4);
+    for(i=0;i<22;i++)P(R()*7,70+R()*240,3+R()*4,.6,c[i%c.length])}
+  else if(k===8){
+    for(i=0;i<12;i++)P(R()*7,20+R()*90,12+R()*8,1.3,c[i%2],1.3);
+    for(i=0;i<8;i++)P(R()*7,70+R()*150,2.5,.6,c[2])}
+  else if(k===9){
+    for(i=0;i<32;i++)P(R()*7,60+R()*250,3+R()*3,1.1+R()*.4,c[i%c.length])}
+  else if(k===10){
+    for(i=0;i<36;i++){var t=i/36*Math.PI*2,hx=16*Math.pow(Math.sin(t),3),hy=-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t));
+      P(Math.atan2(hy,hx),Math.hypot(hx,hy)*13,4.5,.8,c[i%c.length])}}
+  else if(k===11){
+    for(i=0;i<8;i++)for(var j=0;j<6;j++)P(i/8*Math.PI*2+(j%2?.1:-.1),70+j*55,2.5+(j%2),.4,c[(i+j)%c.length])}
+  else if(k===12){
+    for(i=0;i<8;i++)P(R()*7,20+R()*80,11+R()*7,1.1,c[i%c.length],1.2);
+    for(i=0;i<22;i++)P(R()*7,70+R()*230,3+R()*3.5,.8,c[i%c.length])}
+  else if(k===13){
+    for(i=0;i<6;i++)P(R()*7,20+R()*60,13+R()*6,.7,'rgba(255,230,120,.7)',1.3);
+    for(i=0;i<40;i++)P(R()*7,90+R()*300,2+R()*2.5,.8+R()*.5,c[i%c.length])}
+  else if(k===14){
+    for(i=0;i<9;i++)P(R()*7,25+R()*100,13+R()*8,1.3,'rgba(255,255,255,.6)',1.3);
+    for(i=0;i<14;i++)P(R()*7,60+R()*180,3+R()*3,1,c[i%c.length])}
+  else if(k===15){
+    P(0,0,18,.9,'#1a1030',1.8);
+    for(i=0;i<30;i++){var q=i/30*Math.PI*2;parts.push({x:x+Math.cos(q)*80,y:y+Math.sin(q)*80,vx:-Math.cos(q)*110*vk,vy:-Math.sin(q)*110*vk,r:3+R()*3,life:.7,max:.7,col:c[i%c.length],grow:0})}
+    for(i=0;i<12;i++)P(i/12*Math.PI*2,220,3,.55,c[0])}
+  if(typeof shake!=='undefined')shake=Math.max(shake,12);
+  return true;
 }
 function twPoly(pts,a){
   var c=Math.cos(a),s=Math.sin(a);
@@ -40,6 +126,16 @@ function twBullet(b,l,d){
   else if(s===3){twPoly([-7,-3,3,-3,9,0,3,3,-7,3,-10,6,-9,0,-10,-6],0)}
   else if(s===4){twPoly([-9,-1.5,2,-1.5,2,-4.5,9,0,2,4.5,2,1.5,-9,1.5],0)}
   else if(s===5){twPoly([-4.5,-4.5,4.5,-4.5,4.5,4.5,-4.5,4.5],spin)}
+  else if(s===6)twPoly([10,0,-0.5,3.0,-3.2,4.5,-6.3,4.0,-8.3,1.6,-8.3,-1.6,-6.3,-4.0,-3.2,-4.5,-0.5,-3.0],0);
+  else if(s===7)twPoly([-1.7,-0.0,-2.6,-0.3,-3.9,-1.9,-3.5,-4.3,-1.4,-5.4,1.1,-4.3,3.3,-1.9,5.0,-0.3,5.8,-0.0,5.0,0.3,3.3,1.9,1.1,4.3,-1.4,5.4,-3.5,4.3,-3.9,1.9,-2.6,0.3],0);
+  else if(s===8)twPoly([-9,3,-1,-1,-4,-1,9,-5,1,1,4,1],0);
+  else if(s===9)twPoly([-9,0,0,-4.5,9,0,0,4.5],0);
+  else if(s===10)twPoly([-2,-7,2,-7,2,-2,7,-2,7,2,2,2,2,7,-2,7,-2,2,-7,2,-7,-2,-2,-2],spin);
+  else if(s===11){g.lineWidth=4.6;g.strokeStyle=d;g.beginPath();g.arc(0,0,5.2,0,7);g.stroke();g.lineWidth=2.2;g.strokeStyle=l;g.beginPath();g.arc(0,0,5.2,0,7);g.stroke();return}
+  else if(s===12)twPoly([-3.4,4.9,-2.1,5.6,-0.5,6.0,1.0,5.9,2.5,5.4,3.9,4.6,4.9,3.4,5.6,2.1,6.0,0.5,5.9,-1.0,5.4,-2.5,4.6,-3.9,3.4,-4.9,2.1,-5.6,0.5,-6.0,-1.0,-5.9,-2.5,-5.4,-3.5,-4.9,-1.7,-4.9,-0.1,-4.3,1.2,-3.2,2.1,-1.7,2.4,0.0,2.1,1.7,1.2,3.2,-0.1,4.3,-1.7,4.9],0);
+  else if(s===13)twPoly([10,0,-7,-6,-7,6],0);
+  else if(s===14)twPoly([5.3,-1.5,7.4,-1.2,7.4,1.2,5.3,1.5,4.8,2.7,6.1,4.4,4.4,6.1,2.7,4.8,1.5,5.3,1.2,7.4,-1.2,7.4,-1.5,5.3,-2.7,4.8,-4.4,6.1,-6.1,4.4,-4.8,2.7,-5.3,1.5,-7.4,1.2,-7.4,-1.2,-5.3,-1.5,-4.8,-2.7,-6.1,-4.4,-4.4,-6.1,-2.7,-4.8,-1.5,-5.3,-1.2,-7.4,1.2,-7.4,1.5,-5.3,2.7,-4.8,4.4,-6.1,6.1,-4.4,4.8,-2.7],spin);
+  else if(s===15)twPoly([0,-8,2,-2,8,0,2,2,0,8,-2,2,-8,0,-2,-2],spin);
   g.fillStyle=l;g.strokeStyle=d;g.lineWidth=2;g.lineJoin='round';g.fill();g.stroke();
 }
 /* Под экран: ширина поля подбирается под пропорции окна (не шире карты и 1280),

@@ -115,11 +115,25 @@ def patch_net(key, html):
     return html.replace('</body>', tail + '</body>')
 
 
+# Взрыв своего танка по скину из магазина: twBoom (game_head.js) подменяет рисование взрыва.
+BOOM = [('function explode(x,y,big){', 'function explode(x,y,big){if(big&&twBoom(x,y))return;'),
+        ('function explode(x,y,pal,mine){', 'function explode(x,y,pal,mine){if(mine&&twBoom(x,y,1,.45))return;'),
+        ('function boom(x,y,pal){', 'function boom(x,y,pal){if(twBoom(x,y))return;'),
+        ("sfx('stop',t.x,t.y);explode(t.x,t.y,false);", "sfx('stop',t.x,t.y);if(!(t===player&&why==='blast'&&twBoom(t.x,t.y)))explode(t.x,t.y,false);")]
+
+
+def patch_boom(html):
+    for a, b in BOOM:
+        if html.count(a) == 1:
+            html = html.replace(a, b)
+    return html
+
+
 def patch_game(key, html):
     if 'function twSkin(' in html:
         return html
     if key in ('tankrun', 'tankanaut'):  # своя физика и свой итог матча: нужен только скин
-        return html.replace('</head>', HEAD + '</head>')
+        return patch_boom(html).replace('</head>', HEAD + '</head>')
     for a, b in GAME.get(key, []) + (RACE if key == 'race' else []):
         assert html.count(a) == 1, (key, a)
         html = html.replace(a, b)
@@ -143,7 +157,7 @@ def patch_game(key, html):
     assert html.count('</head>') == 1, key
     if key != 'practice':
         html = patch_net(key, html)
-    return html.replace('</head>', HEAD + '</head>')
+    return patch_boom(html).replace('</head>', HEAD + '</head>')
 
 
 def patch_shell(t):

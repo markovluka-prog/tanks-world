@@ -28,7 +28,7 @@ canvas{border-radius:14px;box-shadow:0 5px 0 #3f7d34;display:block}
   <canvas id="c" width="960" height="1388"></canvas>
   <div id="menu"><div class="card">
     <div class="title" id="ttl">TankaNaut</div>
-    <div class="kh" id="sub">Выезжай за свою землю, обводи участки и возвращайся: всё внутри петли станет твоим. Пересёк чужой след: соперник уничтожен. Заденешь свой след или потеряешь всю землю: проигрыш раунда, земля пропадёт.</div>
+    <div class="kh" id="sub">Выезжай за свою землю, обводи участки и возвращайся: всё внутри петли станет твоим. Башни стоят на месте: пока клетка башни твоя, работает эффект (расширение, заморозка соперников, локатор, скорость). Обведи башню, чтобы забрать её. Пересёк чужой след: соперник уничтожен. Заденешь свой след или потеряешь всю землю: проигрыш раунда, земля пропадёт.</div>
     <div class="lbl">Время матча</div>
     <div class="row"><button class="chip" data-t="90">1,5 мин</button><button class="chip on" data-t="150">2,5 мин</button><button class="chip" data-t="240">4 мин</button></div>
     <div class="lbl">Боты</div>
@@ -62,7 +62,7 @@ const wrap=a=>((a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
 const rnd=(a,b)=>a+Math.random()*(b-a);
 function beep(f0,f1,d,type,v){if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);gn.gain.setValueAtTime(v,t);gn.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(gn);gn.connect(AC.destination);o.start(t);o.stop(t+d)}
 function soundOn(){try{return localStorage.getItem('tanksnd')!=='0'}catch(e){return true}}
-function sfx(n){if(!soundOn())return;if(n==='cap')beep(500,1000,.2,'triangle',.08);else if(n==='die')beep(300,60,.35,'sawtooth',.08);else if(n==='kill')beep(700,1400,.15,'square',.05);else if(n==='win')beep(523,1047,.4,'triangle',.1);else if(n==='lose')beep(300,120,.5,'sine',.12)}
+function sfx(n){if(!soundOn())return;if(n==='cap')beep(500,1000,.2,'triangle',.08);else if(n==='die')beep(300,60,.35,'sawtooth',.08);else if(n==='boom')beep(160,30,.5,'sawtooth',.14);else if(n==='kill')beep(700,1400,.15,'square',.05);else if(n==='tower')beep(400,1200,.25,'square',.06);else if(n==='win')beep(523,1047,.4,'triangle',.1);else if(n==='lose')beep(300,120,.5,'sine',.12)}
 function say(t){msg=t;msgT=1.8}
 
 /* ---------- гексагональная сетка (odd-r, остроконечные) ---------- */
@@ -83,7 +83,43 @@ function cellAt(x,y){
   if(col<0||col>=COLS||rz<0||rz>=ROWS)return -1;
   return rz*COLS+col;
 }
-function setOwn(i,id){const o=owner[i];if(o)cnt[o]--;owner[i]=id;if(id)cnt[id]++}
+function setOwn(i,id){const o=owner[i];if(o)cnt[o]--;owner[i]=id;if(id){cnt[id]++;if(towerAt&&towerAt[i]&&owner[i]!==o)onTower(tanks[id-1],i)}}
+/* ---------- башни: стоят на месте, эффект у того, кто владеет их клеткой ---------- */
+const TT=[{k:'freeze',n:'Заморозка',c:'#8fdcff',d:'#2b7aa6',ic:'❄',at:[.5,.5]},{k:'radar',n:'Локатор',c:'#ffd23f',d:'#a8761a',ic:'◎',at:[.5,.12]},{k:'speed',n:'Скорость',c:'#ff9a3c',d:'#a85112',ic:'⚡',at:[.5,.88]},{k:'expand',n:'Расширение',c:'#5fcf6a',d:'#2f7d3a',ic:'⬢',at:[.12,.5]},{k:'expand',n:'Расширение',c:'#5fcf6a',d:'#2f7d3a',ic:'⬢',at:[.88,.5]}];
+let towers=[],towerAt=null;
+function claimAround(t,c0,rad){
+  let ring=[c0],seen=new Set(ring);
+  for(let d=0;d<rad;d++){const nx=[];for(const i of ring)for(let k=0;k<6;k++){const j=NB[i*6+k];if(j>=0&&!seen.has(j)){seen.add(j);nx.push(j)}}ring=ring.concat(nx)}
+  for(const i of seen){
+    if(owner[i]===t.id)continue;
+    const v=trailOf[i];
+    if(v===t.id)continue;
+    if(v){const o=tanks[v-1];die(o,t)}
+    setOwn(i,t.id);
+  }
+}
+function onTower(t,ci){
+  const w=towers[towerAt[ci]-1];
+  if(!t||!w)return;
+  const ty=TT[w.type];
+  boom(cellX(ci),cellY(ci),{b:ty.c,l:ty.d});
+  if(t===player){say('Башня захвачена: '+ty.n);sfx('tower')}
+  else if(w.o===player.id)say(t.name+' отобрал башню: '+ty.n);
+  w.o=t.id;w.t=0;
+}
+function towerTick(dt){
+  for(const t of tanks){t.fx.speed=0;t.fx.radar=0}
+  for(const w of towers){
+    const o=owner[w.ci];w.o=o;
+    if(!o)continue;
+    const t=tanks[o-1],k=TT[w.type].k;
+    if(t.dead)continue;
+    if(k==='speed')t.fx.speed=1;
+    else if(k==='radar')t.fx.radar=1;
+    else if(k==='expand'){w.t+=dt;if(w.t>=6){w.t=0;claimAround(t,w.ci,2);if(t===player)sfx('cap')}}
+    else if(k==='freeze'){w.t+=dt;if(w.t>=9){w.t=0;for(const v of tanks)if(v!==t&&!v.dead){v.fx.freeze=2.5;if(v===player)say('Тебя заморозили!')}}}
+  }
+}
 
 /* ---------- игроки ---------- */
 const PALS=[['#4f9fe0','#2b6aa6','#9bd0f7','Ты'],['#e9645a','#a8372f','#f8a79d','Миша'],['#f3c33a','#a8761a','#ffe9a8','Катя'],['#9b6fd6','#6240a0','#cdb4f2','Дима']];
@@ -91,13 +127,13 @@ function mkTank(i){
   const p=PALS[i];
   let pal={b:p[0],d:p[1],l:p[2],tr:'#3d4650'};
   if(i===0)pal=twSkin(pal);
-  return{id:i+1,i,pal,name:p[3],x:0,y:0,a:0,dir:1,prev:false,tread:0,trail:[],cell:0,dead:false,respT:0,kills:0,mode:'idle',want:0,outLen:0,outD:0,aiT:0,home:null,hunt:null,hunter:[.3,.7,1][botLv],inv:0}
+  return{id:i+1,i,pal,name:p[3],x:0,y:0,a:0,dir:1,prev:false,tread:0,trail:[],cell:0,dead:false,respT:0,kills:0,mode:'idle',want:0,outLen:0,outD:0,aiT:0,home:null,hunt:null,hunter:[.6,.9,1][botLv],inv:0,fx:{speed:0,freeze:0,radar:0}}
 }
 function spawnAt(t,ci){
   const cells=[ci];for(let k=0;k<6;k++)if(NB[ci*6+k]>=0)cells.push(NB[ci*6+k]);
   for(const i of cells){if(trailOf[i]){const v=tanks[trailOf[i]-1];if(v&&v!==t)die(v,null)}setOwn(i,t.id)}
   t.x=cellX(ci);t.y=cellY(ci);t.cell=ci;t.trail=[];t.dead=false;t.mode='idle';t.inv=1.2;
-  t.a=Math.atan2(BH/2-t.y,BW/2-t.x);t.hunt=null;t.home=null;
+  t.a=Math.atan2(BH/2-t.y,BW/2-t.x);t.hunt=null;t.home=null;t.fx={speed:0,freeze:0,radar:0};
 }
 function freeSpot(){
   for(let n=0;n<60;n++){
@@ -108,15 +144,24 @@ function freeSpot(){
   }
   return(4+Math.floor(Math.random()*(ROWS-8)))*COLS+4+Math.floor(Math.random()*(COLS-8));
 }
-function die(t,by){
+function die(t,by,force){
   if(t.dead)return;
   t.dead=true;t.respT=t===player?2.4:3;
   for(const i of t.trail)if(trailOf[i]===t.id)trailOf[i]=0;
   t.trail=[];
   for(let i=0;i<N;i++)if(owner[i]===t.id)setOwn(i,0);
-  boom(t.x,t.y,t.pal);sfx(t===player?'die':'kill');
+  explode(t.x,t.y,t.pal,t===player);sfx('boom');sfx(t===player?'die':'kill');
   if(by&&by!==t){by.kills++;if(by===player)say('Уничтожен: '+t.name)}
   if(t===player)say(by&&by!==t?by.name+' обрезал твой след!':'Ты потерял землю');
+}
+let rings=[],shake=0;
+function explode(x,y,pal,mine){
+  const fire=['#fff3a0','#ffb02e','#ff6a2e',pal.b,pal.l];
+  for(let i=0;i<48;i++){const a=Math.random()*7,v=50+Math.random()*230;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:2+Math.random()*4.5,life:.45+Math.random()*.6,col:fire[i%fire.length]})}
+  for(let i=0;i<12;i++){const a=Math.random()*7,v=15+Math.random()*50;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:6+Math.random()*5,gr:14,life:.9+Math.random()*.6,col:'rgba(70,76,82,.65)'})}
+  rings.push({x,y,life:.55,max:.55});
+  const d=Math.hypot(x-player.x,y-player.y);
+  if(mine)shake=.5;else if(d<260)shake=Math.max(shake,.3*(1-d/260)+.1);
 }
 function boom(x,y,pal){for(let i=0;i<22;i++){const a=Math.random()*7,v=40+Math.random()*140;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:2+Math.random()*4,life:.7,col:i%2?pal.b:pal.l})}}
 function capture(t){
@@ -142,7 +187,7 @@ function enterCell(t,ci){
   if(owner[ci]===t.id){if(t.trail.length)capture(t);return}
   const tv=trailOf[ci];
   if(tv===t.id){if(t.trail.lastIndexOf(ci)<t.trail.length-3)die(t,null);return}
-  if(tv&&t.inv<=0){const v=tanks[tv-1];if(v&&!v.dead)die(v,t)}
+  if(tv&&t.inv<=0){const v=tanks[tv-1];if(v&&!v.dead){die(v,t);if(!v.dead)return}}
   else if(tv)return;
   trailOf[ci]=t.id;t.trail.push(ci);
 }
@@ -155,17 +200,18 @@ function botAim(t,dt){
   const L=botLv;
   t.aiT-=dt;
   if(t.aiT<=0){
-    t.aiT=.25;
+    t.aiT=.12;
     let bd=1e9,bx=0,by=0,sx=0,sy=0,n=0;
     for(let i=0;i<N;i++)if(owner[i]===t.id){
       const x=cellX(i),y=cellY(i),d=(x-t.x)*(x-t.x)+(y-t.y)*(y-t.y);
       if(d<bd){bd=d;bx=x;by=y}sx+=x;sy+=y;n++;
     }
     t.home=n?{x:bx,y:by,cx:sx/n,cy:sy/n}:null;
-    t.hunt=null;
-    if(Math.random()<t.hunter&&t.mode==='out'&&t.trail.length<20){
-      let hd=(130+L*60)**2;
-      for(const v of tanks)if(v!==t&&!v.dead)for(const i of v.trail){const x=cellX(i),y=cellY(i),d=(x-t.x)**2+(y-t.y)**2;if(d<hd){hd=d;t.hunt={x,y}}}
+    t.hunt=null;t.tw=null;
+    if(t.mode==='out'&&t.trail.length<22){let td=(150+L*50)**2;for(const w of towers)if(owner[w.ci]!==t.id){const x=cellX(w.ci),y=cellY(w.ci),d=(x-t.x)**2+(y-t.y)**2;if(d<td){td=d;t.tw={x,y}}}}
+    if(Math.random()<t.hunter&&t.trail.length<28){
+      let hd=(210+L*90)**2;
+      for(const v of tanks)if(v!==t&&!v.dead)for(const i of v.trail){const x=cellX(i),y=cellY(i),d=((x-t.x)**2+(y-t.y)**2)*(v===player?.4:1);if(d<hd){hd=d;t.hunt={x,y}}}
     }
   }
   if(!t.home)return t.a;
@@ -176,11 +222,11 @@ function botAim(t,dt){
   }
   if(t.mode==='out'&&(t.outD>t.outLen||t.trail.length>34))t.mode='back';
   let des;
-  if(t.mode==='back')des=Math.atan2(t.home.y-t.y,t.home.x-t.x);
+  if(t.mode==='back')des=t.hunt&&t.trail.length<28?Math.atan2(t.hunt.y-t.y,t.hunt.x-t.x):Math.atan2(t.home.y-t.y,t.home.x-t.x);
   else{
     t.want+=rnd(-1,1)*dt*1.4;
-    des=t.hunt&&t.trail.length>0?Math.atan2(t.hunt.y-t.y,t.hunt.x-t.x):t.want;
-    if(t.hunt&&t.trail.length===0)des=Math.atan2(t.hunt.y-t.y,t.hunt.x-t.x);
+    des=t.hunt?Math.atan2(t.hunt.y-t.y,t.hunt.x-t.x):t.tw?Math.atan2(t.tw.y-t.y,t.tw.x-t.x):t.want;
+    if(t.hunt)t.outD=Math.min(t.outD,t.outLen-1);
   }
   for(const off of[0,.5,-.5,1,-1,1.6,-1.6,2.3,-2.3]){
     const a=des+off;
@@ -191,32 +237,35 @@ function botAim(t,dt){
 function stepTank(t,dt){
   if(t.dead){t.respT-=dt;if(t.respT<=0&&state==='play')spawnAt(t,freeSpot());return}
   t.inv=Math.max(0,t.inv-dt);
-  const ox=t.x,oy=t.y;
+  t.fx.freeze=Math.max(0,t.fx.freeze-dt);
+  if(t.fx.freeze>0){if(cnt[t.id]===0)die(t,null,true);return}
+  const ox=t.x,oy=t.y,sm=t.fx.speed>0?1.35:1;
   if(t===player){
     const hold=holdNow(),edge=hold&&!t.prev,s=steerNow();t.prev=hold;
     if(edge)t.dir=-t.dir;
-    if(s){t.a+=s*3.4*dt;t.x+=Math.cos(t.a)*104*dt;t.y+=Math.sin(t.a)*104*dt}
-    else if(hold){t.x+=Math.cos(t.a)*104*dt;t.y+=Math.sin(t.a)*104*dt}
+    if(s){t.a+=s*3.4*dt;t.x+=Math.cos(t.a)*104*sm*dt;t.y+=Math.sin(t.a)*104*sm*dt}
+    else if(hold){t.x+=Math.cos(t.a)*104*sm*dt;t.y+=Math.sin(t.a)*104*sm*dt}
     else t.a+=4*t.dir*dt;
   }else{
     const des=botAim(t,dt),err=wrap(des-t.a),tr=(3.4+botLv*.7)*dt;
     t.a+=clamp(err,-tr,tr);
-    const sp=92+botLv*10;
+    const sp=(92+botLv*10)*sm;
     t.x+=Math.cos(t.a)*sp*dt;t.y+=Math.sin(t.a)*sp*dt;t.outD+=sp*dt;
   }
   t.x=clamp(t.x,HS,BW-HS);t.y=clamp(t.y,HS,BH-HS);
   t.tread+=Math.hypot(t.x-ox,t.y-oy);
   const ci=cellAt(t.x,t.y);
   if(ci>=0&&ci!==t.cell){t.cell=ci;enterCell(t,ci)}
-  if(!t.dead&&cnt[t.id]===0)die(t,null);
+  if(!t.dead&&cnt[t.id]===0)die(t,null,true);
 }
 function ranking(){return tanks.slice().sort((a,b)=>cnt[b.id]-cnt[a.id])}
 function start(){
   try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();else AC.resume()}catch(e){AC=null}
   owner=new Uint8Array(N);trailOf=new Uint8Array(N);cnt=new Int32Array(5);
-  tanks=[0,1,2,3].map(mkTank);player=tanks[0];parts=[];
+  tanks=[0,1,2,3].map(mkTank);player=tanks[0];parts=[];rings=[];shake=0;towerAt=new Int16Array(N);towers=[];
   const spots=[[.28,.26],[.72,.3],[.3,.74],[.7,.72]].sort(()=>Math.random()-.5);
   tanks.forEach((t,i)=>spawnAt(t,cellAt(BW*spots[i][0],BH*spots[i][1])));
+  TT.forEach((ty,i)=>{const ci=cellAt(BW*ty.at[0],BH*ty.at[1]);towers.push({ci,type:i,o:0,t:0});towerAt[ci]=i+1});
   camX=player.x-W/2;camY=player.y-H/2;
   left=matchT;msgT=0;stateT=0;state='ready';menu.hidden=true;
 }
@@ -233,12 +282,15 @@ function results(){
 }
 function update(dt){
   time+=dt;msgT-=dt;
-  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)parts.splice(i,1)}
+  shake=Math.max(0,shake-dt);
+  for(let i=rings.length-1;i>=0;i--){rings[i].life-=dt;if(rings[i].life<=0)rings.splice(i,1)}
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];if(p.gr)p.r+=p.gr*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)parts.splice(i,1)}
   if(state==='menu')return;
   stateT+=dt;
   if(state==='ready'){if(stateT>1.8){state='play';stateT=0}}
   else if(state==='play'){
     left-=dt;
+    towerTick(dt);
     for(const t of tanks)stepTank(t,dt);
     if(left<=0){left=0;state='over';stateT=0;sfx(ranking()[0]===player?'win':'lose')}
   }else if(state==='over'&&stateT>2.5){results();return}
@@ -250,6 +302,15 @@ function rr(x,y,w,h,r,fill,stroke,lw=2){g.beginPath();if(g.roundRect)g.roundRect
 function circ(x,y,r,fill,stroke,lw=2){g.beginPath();g.arc(x,y,r,0,7);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
 function bigText(s,y,size=34,fill='#ffd23f'){g.font='800 '+size+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=size/4.2;g.strokeStyle='#2b3a2f';g.strokeText(s,W/2,y);g.fillStyle=fill;g.fillText(s,W/2,y)}
 function hex(x,y,r){g.beginPath();for(let k=0;k<6;k++){const a=Math.PI/6+k*Math.PI/3;k?g.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r):g.moveTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}g.closePath()}
+function drawTower(w){
+  const ty=TT[w.type],x=cellX(w.ci),y=cellY(w.ci);
+  if(w.o){hex(x,y,HS+2);g.strokeStyle=tanks[w.o-1].pal.b;g.lineWidth=3.5;g.stroke()}
+  g.fillStyle='rgba(0,0,0,.2)';g.beginPath();g.ellipse(x+2,y+9,11,5,0,0,7);g.fill();
+  rr(x-7,y-4,14,13,2,ty.d,'#2b3a2f',1.5);
+  for(const dx of[-7,-2.5,2]){g.fillStyle=ty.d;g.fillRect(x+dx,y-9,5,6);g.strokeStyle='#2b3a2f';g.lineWidth=1;g.strokeRect(x+dx,y-9,5,6)}
+  circ(x,y-5,9,ty.c,'#2b3a2f',2);
+  g.font='800 12px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#2b3a2f';g.fillText(ty.ic,x,y-4.5);
+}
 function drawTank(t){
   if(t.dead)return;
   const p=t.pal;
@@ -258,6 +319,7 @@ function drawTank(t){
   for(const sy of[-18,9]){rr(-20,sy,40,9,4,p.tr,'#22282e');g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=1.6;g.beginPath();const off=t.tread%8;for(let n=0;n<6;n++){const x=-20+((n*8+off)%40);g.moveTo(x,sy+1.5);g.lineTo(x,sy+7.5)}g.stroke()}
   rr(-17,-11,34,22,6,p.b,p.d,2.5);rr(2,-3.5,25,7,2.5,p.b,p.d,2.5);circ(-2,0,10,p.b,p.d,2.5);circ(-2,0,5,p.l,p.d,1.5);
   g.restore();g.restore();g.globalAlpha=1;
+  if(t.fx.freeze>0)circ(t.x,t.y,16,'rgba(150,220,255,.6)','#e6f8ff',2);
   g.font='800 11px '+FONT;g.textAlign='center';g.textBaseline='middle';g.lineWidth=3;g.strokeStyle='#2b3a2f';g.strokeText(t.name,t.x,t.y-20);g.fillStyle=t===player?'#ffd23f':'#fff';g.fillText(t.name,t.x,t.y-20);
 }
 function draw(){
@@ -272,18 +334,34 @@ function draw(){
   g.save();g.beginPath();g.rect(0,HUD,W,H);g.clip();g.translate(0,HUD);
   g.fillStyle='#6f9a52';g.fillRect(0,0,W,H);
   if(owner){
-    g.translate(-Math.round(camX),-Math.round(camY));
+    g.translate(-Math.round(camX)+(shake?(Math.random()-.5)*shake*22:0),-Math.round(camY)+(shake?(Math.random()-.5)*shake*22:0));
     const r0=Math.max(0,Math.floor((camY-HS)/(HS*1.5))),r1=Math.min(ROWS-1,Math.ceil((camY+H)/(HS*1.5))),c0=Math.max(0,Math.floor(camX/(HS*S3))-1),c1=Math.min(COLS-1,Math.ceil((camX+W)/(HS*S3)));
     for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
       const i=r*COLS+c,o=owner[i],tv=trailOf[i],x=cellX(i),y=cellY(i);
       hex(x,y,HS-.8);
-      if(tv){const p=tanks[tv-1].pal;g.fillStyle=p.b;g.fill();g.strokeStyle=p.d;g.lineWidth=1.5;g.stroke()}
+      if(tv){const p=tanks[tv-1].pal;g.globalAlpha=.4;g.fillStyle=p.b;g.fill();g.globalAlpha=1}
       else if(o){const p=tanks[o-1].pal;g.fillStyle=p.l;g.fill();g.strokeStyle=p.b;g.lineWidth=1.2;g.stroke()}
       else{g.fillStyle=(c+r)%2?'#cfe3a4':'#c6dc9a';g.fill()}
     }
     g.strokeStyle='#2b3a2f';g.lineWidth=5;g.strokeRect(0,0,BW,BH);
+    for(const t of tanks){
+      if(t.dead||!t.trail.length)continue;
+      g.lineJoin='round';g.lineCap='round';g.beginPath();
+      t.trail.forEach((i,n)=>n?g.lineTo(cellX(i),cellY(i)):g.moveTo(cellX(i),cellY(i)));
+      g.lineTo(t.x,t.y);
+      g.strokeStyle=t.pal.d;g.lineWidth=8;g.stroke();g.strokeStyle=t.pal.b;g.lineWidth=4.5;g.stroke();
+    }
+    for(const w of towers)drawTower(w);
     tanks.forEach(drawTank);
-    for(const p of parts){g.globalAlpha=Math.min(1,p.life*2);circ(p.x,p.y,p.r,p.col)}
+    for(const p of parts){
+      if(p.grow){const k=p.life/p.max;g.globalAlpha=k*.6;circ(p.x,p.y,p.r*(1+(1-k)*1.6),p.col)}
+      else{g.globalAlpha=Math.min(1,p.life*2);circ(p.x,p.y,p.r,p.col)}
+    }
+    for(const q of rings){
+      const k=1-q.life/q.max;
+      if(k<.25){g.globalAlpha=1-k*4;circ(q.x,q.y,16+k*60,'#fff7c2')}
+      g.globalAlpha=1-k;g.strokeStyle='#ff9a3c';g.lineWidth=7*(1-k)+1;g.beginPath();g.arc(q.x,q.y,10+k*80,0,7);g.stroke();
+    }
     g.globalAlpha=1;
     g.setTransform(2,0,0,2,0,2*HUD);
     /* таблица лидеров */
@@ -295,6 +373,21 @@ function draw(){
       rr(W-108,y-5,Math.min(100,w),11,4,t.pal.b);
       g.globalAlpha=1;g.fillStyle=t===player?'#fff':'#2b3a2f';g.fillText(t.name+' '+(cnt[t.id]/N*100).toFixed(0)+'%',W-104,y+1);
     });
+    /* локатор: стрелки к соперникам и кольца вокруг них */
+    if(player.fx.radar>0&&!player.dead){
+      const cx=Math.round(camX),cy=Math.round(camY);
+      for(const t of tanks)if(t!==player&&!t.dead){
+        const sx=t.x-cx,sy=t.y-cy;
+        if(sx>0&&sx<W&&sy>0&&sy<H){g.strokeStyle=t.pal.b;g.lineWidth=2.5;g.setLineDash([5,4]);g.beginPath();g.arc(sx,sy,24,0,7);g.stroke();g.setLineDash([])}
+        else{
+          const dx=sx-W/2,dy=sy-H/2,k=Math.min((W/2-20)/Math.abs(dx||1e-9),(H/2-20)/Math.abs(dy||1e-9)),px=W/2+dx*k,py=H/2+dy*k,a=Math.atan2(dy,dx);
+          g.save();g.translate(px,py);g.rotate(a);g.beginPath();g.moveTo(11,0);g.lineTo(-7,-8);g.lineTo(-7,8);g.closePath();g.fillStyle=t.pal.b;g.fill();g.strokeStyle='#2b3a2f';g.lineWidth=2;g.stroke();g.restore();
+        }
+      }
+    }
+    /* башни игрока */
+    {let ey=14;g.textAlign='left';g.textBaseline='middle';g.font='800 11px '+FONT;
+     for(const w of towers)if(w.o===player.id){const ty=TT[w.type];rr(6,ey-8,92,16,6,ty.c,ty.d,2);g.fillStyle='#2b3a2f';g.fillText(ty.ic+' '+ty.n,12,ey+1);ey+=19}}
     if(player.dead&&state==='play')bigText('Возрождение…',H*.4,26,'#fff7dc');
     if(state==='ready'){bigText('TankaNaut',H*.3,38);bigText('Обводи землю и возвращайся домой',H*.3+36,16,'#fff7dc')}
     if(state==='over')bigText(ranking()[0]===player?'Первый!':'Время вышло',H*.35,38);
