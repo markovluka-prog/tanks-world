@@ -470,7 +470,7 @@ function enterDisguise(t){
   }
   if(t.exposed>0&&t===player)banner('Заметили превращение!',1-t.team);
   t.dis=true;t.disT=60;puff(t.x,t.y,'#d6c28c');sfx('poof',t.x,t.y);if(t===player)stats.disguises++}
-function exitDisguise(t){t.dis=false;t.rolling=false;t.disCD=t.kind==='player'?0:2.5;puff(t.x,t.y,'#d6c28c');sfx('poof',t.x,t.y)}
+function exitDisguise(t){t.dis=false;t.rolling=false;t.disCD=t.kind==='player'||t.net?0:2.5;puff(t.x,t.y,'#d6c28c');sfx('poof',t.x,t.y)}
 function throwStone(t){
   const a=t.a;let d=240;
   for(let k=30;k<=240;k+=10){if(bulletSolid(t.x+Math.cos(a)*k,t.y+Math.sin(a)*k)){d=k-14;break}}

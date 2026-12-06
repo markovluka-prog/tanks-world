@@ -194,6 +194,7 @@
       var t=T[i],r=raw[i],my=r.net&&r.net.id===me,keep={};
       var warp=my&&(myWp!==(r.wp|0)||t.x===undefined);
       if(my&&!warp)OWN.forEach(function(k){if(k in t)keep[k]=t[k]});
+      if(my&&t._dk&&performance.now()<t._dk)keep.dis=t.dis;   /* своё превращение хост подтвердит чуть позже */
       if(!my&&t.x!==undefined)MOVE.forEach(function(k){if(k in t)keep[k]=t[k]});
       for(var k in t)if(!(k in r)&&k[0]!=='_')delete t[k];
       Object.assign(t,dec(r),keep);
@@ -400,7 +401,7 @@
       }
       if(m.p)PEER[m.id]={p:m.p,w:m.w,at:performance.now()};
       if(get('state')!=='menu')addShots(m.s);
-      if(m.d){var t=(get('tanks')||[]).find(function(t){return t.net&&t.net.id===m.id});if(t){if(typeof ability==='function')ability(m.ab|0,t);else if(typeof toggleDis==='function')toggleDis(t)}}
+      if(m.d){var t=(get('tanks')||[]).find(function(t){return t.net&&t.net.id===m.id});if(t){if((m.ab|0)===0&&m.want!==undefined&&!!t.dis===!!m.want)return;if(typeof ability==='function')ability(m.ab|0,t);else if(typeof toggleDis==='function')toggleDis(t)}}
     },
     players:function(){if(!cStarted&&get('state')==='menu')wait(true);else paint()}
   });
@@ -409,6 +410,16 @@
     cards.forEach(function(b){b.addEventListener('click',function(){setTimeout(function(){N.setType(get(TY.v))},0)})});
     N.setType(get(TY.v));
   }
-  window.twAskDis=function(i){if(N.host())return false;if(!simulating)N.send('in',{id:me,h:!!lastH,d:1,ab:i|0});return true};
+  /* кнопка «бочкой» у гостя: сразу показываем результат у себя и шлём хосту, каким должно стать состояние
+   (а не «переключи»), поэтому быстрые повторные тапы и задержка сети ничего не путают */
+  window.twAskDis=function(i){
+    if(N.host())return false;
+    if(!simulating){
+      var pl=get('player'),m={id:me,h:!!lastH,d:1,ab:i|0};
+      if((i|0)===0&&pl&&(G==='hide'||G==='fox')){var want=!pl.dis;m.want=want?1:0;pl.dis=want;pl._dk=performance.now()+800}
+      N.send('in',m);
+    }
+    return true;
+  };
   wait(true);
 })();
