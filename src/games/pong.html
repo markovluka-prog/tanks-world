@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Танчики: пинг-понг</title>
+<style>
+:root{--ink:#2b3a2f;--blue:#4f9fe0;--blue-d:#2b6aa6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#a9d27f;font-family:"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif;font-weight:800;color:var(--ink);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage{position:relative;height:100dvh;display:flex;align-items:center;justify-content:center;padding:6px}
+canvas{border-radius:14px;box-shadow:0 5px 0 #3f7d34;display:block}
+#menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#menu[hidden]{display:none}
+.card{background:#f6e9c2;border:4px solid #b79b5c;border-radius:18px;box-shadow:0 6px 0 #8a7340;padding:18px 20px;width:min(330px,90%);max-height:96%;overflow:auto;display:flex;flex-direction:column;gap:11px;text-align:center}
+.title{font-size:36px;line-height:1.05;color:#ffd23f;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;letter-spacing:1px}
+.btn{font:inherit;font-size:19px;color:#fff;border:0;border-radius:12px;padding:12px 10px;cursor:pointer;text-shadow:0 2px 0 rgba(0,0,0,.25);background:var(--blue);border-bottom:5px solid var(--blue-d)}
+.btn:active{transform:translateY(3px);border-bottom-width:2px}
+.chip{font:inherit;font-size:13px;line-height:1.15;border:3px solid #b79b5c;background:#fff7dc;color:#2b3a2f;border-radius:10px;padding:7px 4px;cursor:pointer}
+.kh{font-size:12px;line-height:1.5;opacity:.8}
+.row{display:flex;gap:6px}
+.row .chip{flex:1}
+.btn:disabled{opacity:.5}
+.lbl{font-size:12px;opacity:.7;text-align:left;margin-bottom:-6px}
+.chip.on{background:#ffd23f;border-color:#a8761a}
+#res{font-size:22px;color:#2b3a2f}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" width="960" height="1388"></canvas>
+  <div id="menu"><div class="card">
+    <div class="title">Пинг-понг</div>
+    <div id="res" hidden></div>
+    <div class="kh">Ты бьёшь шайбу корпусом, как ракеткой. До 5 голов. Танк едет вдоль своей линии: держишь экран (или Пробел) — едешь, отпустил — стоишь, новое нажатие меняет направление. Чем дальше от центра танка попал, тем острее угол. С каждым ударом шайба быстрее.</div>
+    <div class="lbl">Сложность бота</div>
+    <div class="row"><button class="chip" data-bl="0">Легко</button><button class="chip on" data-bl="1">Средне</button><button class="chip" data-bl="2">Сложно</button></div>
+    <button class="btn" id="go">Играть</button>
+    <button class="chip" onclick="parent.postMessage('home','*')">← Главное меню</button>
+  </div></div>
+</div>
+<script>
+const W=480,H=640,HUD=54,TS=40;
+const cv=document.getElementById('c'),g=cv.getContext('2d'),menu=document.getElementById('menu'),stage=document.getElementById('stage'),resEl=document.getElementById('res');
+function fit(){const k=Math.min((stage.clientWidth-12)/W,(stage.clientHeight-12)/(H+HUD));if(k>0){cv.style.width=Math.floor(W*k)+'px';cv.style.height=Math.floor((H+HUD)*k)+'px'}}
+addEventListener('resize',fit);
+const FONT='"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const PAL=[{b:'#4f9fe0',d:'#2b6aa6',l:'#9bd0f7',tr:'#3d4650'},{b:'#e9645a',d:'#a8372f',l:'#f8a79d',tr:'#3d4650'}];
+const KEYS=['Space','Enter','KeyW','KeyA','ArrowUp'],down=new Set(),ptrs=new Set();
+addEventListener('keydown',e=>{if(e.code==='Escape')parent.postMessage('home','*');if(state!=='menu'&&KEYS.includes(e.code))e.preventDefault();down.add(e.code)});
+addEventListener('keyup',e=>down.delete(e.code));
+addEventListener('blur',()=>{down.clear();ptrs.clear()});
+stage.addEventListener('pointerdown',e=>{if(!e.target.closest('.btn,.chip'))ptrs.add(e.pointerId)});
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>ptrs.delete(e.pointerId));
+stage.addEventListener('contextmenu',e=>e.preventDefault());
+const myHold=()=>ptrs.size>0||KEYS.some(k=>down.has(k));
+function rr(x,y,w,h,r,fill,stroke,lw=2){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
+function circ(x,y,r,fill,stroke,lw=2){g.beginPath();g.arc(x,y,r,0,7);if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}}
+function bigText(txt,y,size=34,fill='#ffd23f'){g.font='800 '+size+'px '+FONT;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=size/4.2;g.strokeStyle='#2b3a2f';g.strokeText(txt,W/2,y);g.fillStyle=fill;g.fillText(txt,W/2,y)}
+function drawWall(x,y){rr(x+1,y+1,TS-2,TS-2,11,'#6fb853','#3f7d34',3);circ(x+13,y+13,5,'#9bd47a');circ(x+27,y+27,4,'#58a043');circ(x+28,y+12,3,'#86c668')}
+function drawField(){
+  for(let r=0;r<16;r++)for(let c=0;c<12;c++){g.fillStyle=(r+c)&1?'#cfe3a4':'#c6dc9a';g.fillRect(c*TS,r*TS,TS,TS)}
+  for(let r=0;r<16;r++)for(let c=0;c<12;c++)if(r===0||c===0||r===15||c===11)drawWall(c*TS,r*TS);
+}
+function drawTank(x,y,a,tread,pal,alpha){
+  g.save();g.translate(x,y);g.fillStyle='rgba(0,0,0,.18)';g.beginPath();g.ellipse(3,5,22,18,a,0,7);g.fill();
+  g.globalAlpha=alpha==null?1:alpha;g.rotate(a);
+  for(const sy of[-18,9]){rr(-20,sy,40,9,4,pal.tr,'#22282e');g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=1.6;g.beginPath();const off=((tread%8)+8)%8;for(let k=0;k<6;k++){const px=-20+((k*8+off)%40);g.moveTo(px,sy+1.5);g.lineTo(px,sy+7.5)}g.stroke()}
+  rr(-17,-11,34,22,6,pal.b,pal.d,2.5);rr(-13,-8,26,5,2.5,'rgba(255,255,255,.3)');rr(2,-3.5,25,7,2.5,pal.b,pal.d,2.5);rr(22,-4.5,5,9,2,pal.d);circ(-2,0,10,pal.b,pal.d,2.5);circ(-2,0,5,pal.l,pal.d,1.5);
+  g.restore();g.globalAlpha=1;
+}
+function hudBar(){g.fillStyle='#f6e9c2';g.fillRect(0,0,W,HUD);g.fillStyle='#b79b5c';g.fillRect(0,HUD-4,W,4)}
+if(typeof twSkin==='undefined')window.twSkin=p=>p;
+
+const GOALS=5,PW=38,PH=9,R=10;
+let state='menu',botLv=1,time=0,sc=[0,0],me,bot,ball,msg='',msgT=0,parts=[],prev=true,hits=0;
+document.querySelectorAll('[data-bl]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-bl]').forEach(x=>x.classList.toggle('on',x===b));botLv=+b.dataset.bl}));
+const mkP=(y,a)=>({x:W/2,y,a,dir:1,tread:0,vx:0});
+function serve(to){ball={x:W/2,y:H/2,sp:250,vx:(Math.random()-.5)*160,vy:to*230,hold:.9};hits=0}
+function start(){state='play';menu.hidden=true;resEl.hidden=true;sc=[0,0];me=mkP(H-78,-Math.PI/2);bot=mkP(78,Math.PI/2);parts=[];prev=true;msgT=1;msg='Играем до '+GOALS;serve(Math.random()<.5?1:-1)}
+function burst(x,y,cols,n){for(let i=0;i<n;i++){const a=Math.random()*7,v=40+Math.random()*130,l=.25+Math.random()*.3;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:2+Math.random()*3,life:l,max:l,col:cols[i%cols.length]})}}
+function paddle(P,t,dt){const nx=clamp(P.x+P.vx*dt,40+PW+4,W-40-PW-4);P.tread+=Math.abs(nx-P.x);P.x=nx}
+function update(dt){
+  if(state==='menu')return;
+  time+=dt;msgT-=dt;
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt;if(p.life<=0)parts.splice(i,1)}
+  if(state!=='play')return;
+  const hold=myHold(),edge=hold&&!prev;prev=hold;if(edge)me.dir=-me.dir;
+  me.vx=hold?me.dir*270:0;paddle(me,0,dt);
+  /* бот: едет к точке, где окажется шайба, с ошибкой по сложности */
+  {const sp=[170,235,300][botLv];let tx=ball.x;if(ball.vy<0&&botLv>0){const t=(ball.y-bot.y)/-ball.vy;tx=ball.x+ball.vx*t;const L=48,Rr=W-48;while(tx<L||tx>Rr){if(tx<L)tx=2*L-tx;if(tx>Rr)tx=2*Rr-tx}}
+    if(ball.vy>0)tx=W/2+(ball.x-W/2)*.3;
+    tx+=Math.sin(time*1.7)*[40,22,8][botLv];const d=tx-bot.x;bot.vx=Math.abs(d)<6?0:Math.sign(d)*sp;paddle(bot,0,dt)}
+  if(ball.hold>0){ball.hold-=dt;return}
+  ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
+  if(ball.x<40+R){ball.x=40+R;ball.vx=Math.abs(ball.vx)}
+  if(ball.x>W-40-R){ball.x=W-40-R;ball.vx=-Math.abs(ball.vx)}
+  for(const[P,dirY]of[[me,-1],[bot,1]]){
+    if(Math.sign(ball.vy)===-dirY&&Math.abs(ball.y-P.y)<PH+R+2&&Math.abs(ball.x-P.x)<PW+R){
+      const k=clamp((ball.x-P.x)/(PW+R),-1,1),ang=k*1.0;ball.sp=Math.min(520,ball.sp+20);
+      ball.vx=ball.sp*Math.sin(ang);ball.vy=dirY*ball.sp*Math.cos(ang);ball.y=P.y+dirY*(PH+R+2);hits++;
+      burst(ball.x,ball.y,['#fff3c4','#ffd23f'],6);
+    }
+  }
+  const goal=ball.y<48?0:ball.y>H-48?1:-1; /* 0: пропустил бот (гол мне), 1: пропустил я */
+  if(goal>=0){
+    const mine=goal===0;sc[mine?0:1]++;burst(ball.x,ball.y,mine?['#9bd0f7','#fff3c4']:['#f8a79d','#fff3c4'],22);
+    msg=mine?'Гол!':'Пропустил';msgT=1.1;
+    if(sc[0]>=GOALS||sc[1]>=GOALS)return end();
+    serve(mine?-1:1);ball.hold=1;
+  }
+}
+function end(){
+  state='over';const w=sc[0]>sc[1];
+  resEl.hidden=false;resEl.style.color=w?'#2b6aa6':'#a8372f';resEl.textContent=(w?'Победа ':'Поражение ')+sc[0]+':'+sc[1];
+  try{parent.postMessage({tw:'res',w:w?1:0,k:Math.min(sc[0],5)},'*')}catch(e){}
+  document.getElementById('go').textContent='Ещё раз';setTimeout(()=>{if(state==='over')menu.hidden=false},1300);
+}
+function draw(){
+  g.setTransform(2,0,0,2,0,0);hudBar();
+  g.fillStyle='#2b3a2f';g.font='800 22px '+FONT;g.textAlign='center';g.textBaseline='middle';
+  g.fillText('Ты '+sc[0]+' : '+sc[1]+' Бот',W/2,20);g.font='800 12px '+FONT;g.fillText('Ударов в розыгрыше: '+hits,W/2,42);
+  g.save();g.translate(0,HUD);drawField();
+  if(state!=='menu'){
+    g.setLineDash([10,10]);g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=3;g.beginPath();g.moveTo(40,H/2);g.lineTo(W-40,H/2);g.stroke();g.setLineDash([]);
+    circ(W/2,H/2,46,null,'rgba(255,255,255,.6)',3);
+    drawTank(bot.x,bot.y,bot.a,bot.tread,PAL[1]);drawTank(me.x,me.y,me.a,me.tread,twSkin(PAL[0]));
+    g.fillStyle='rgba(0,0,0,.16)';g.beginPath();g.ellipse(ball.x+3,ball.y+4,R,R*.8,0,0,7);g.fill();
+    circ(ball.x,ball.y,R,'#ffd23f','#a8761a',3);circ(ball.x-3,ball.y-3,3,'#fff3c4');
+    for(const p of parts){const k=Math.max(0,p.life/p.max);g.globalAlpha=Math.min(1,k*1.6);circ(p.x,p.y,p.r*(.4+.6*k),p.col)}g.globalAlpha=1;
+    if(msgT>0)bigText(msg,H/2-70,28);
+  }
+  g.restore();
+}
+document.getElementById('go').addEventListener('click',start);
+let last=0;function loop(ts){const dt=Math.min(.033,(ts-last)/1000||0);last=ts;update(dt);draw();requestAnimationFrame(loop)}
+fit();requestAnimationFrame(loop);
+
+</script>
+</body>
+</html>

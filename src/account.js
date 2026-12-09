@@ -270,10 +270,10 @@
     result(curGame,d.w?1:0,Math.max(0,Math.min(15,d.k|0)));
   });
   /* тренировка: +100 монет за рекорд упражнения, по одному разу в день на каждое */
-  var PRAC={dodge:'100 уклонений',shoot:'100% меткости на 50 выстрелах',drive:'5 колец за 10 секунд'};
+  var PRAC={dodge:'100 уклонений',shoot:'100% меткости на 50 выстрелах',drive:'5 колец за 10 секунд',daily:'12 колец в челлендже дня'};
   addEventListener('message',function(e){
     var d=e.data,fr=$('fr');
-    if(!S||!d||d.tw!=='bonus'||!PRAC[d.k]||!fr||e.source!==fr.contentWindow||curGame!=='practice')return;
+    if(!S||!d||d.tw!=='bonus'||!PRAC[d.k]||!fr||e.source!==fr.contentWindow||(curGame!=='practice'&&curGame!=='daily'))return;
     var key='twprac',st={};
     try{st=JSON.parse(localStorage.getItem(key)||'{}')}catch(x){}
     var t=today();if(st.d!==t)st={d:t};
