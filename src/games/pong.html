@@ -32,7 +32,7 @@ canvas{border-radius:14px;box-shadow:0 5px 0 #3f7d34;display:block}
   <div id="menu"><div class="card">
     <div class="title">Пинг-понг</div>
     <div id="res" hidden></div>
-    <div class="kh">Ты бьёшь шайбу корпусом, как ракеткой. До 5 голов. Танк едет вдоль своей линии: держишь экран (или Пробел) — едешь, отпустил — стоишь, новое нажатие меняет направление. Чем дальше от центра танка попал, тем острее угол. С каждым ударом шайба быстрее.</div>
+    <div class="kh">Ты бьёшь шайбу корпусом, как ракеткой. До 5 голов. Танк сам едет вдоль своей линии, а нажатие экрана или Пробела меняет направление. Чем дальше от центра танка попал, тем острее угол. С каждым ударом шайба быстрее.</div>
     <div class="lbl">Сложность бота</div>
     <div class="row"><button class="chip" data-bl="0">Легко</button><button class="chip on" data-bl="1">Средне</button><button class="chip" data-bl="2">Сложно</button></div>
     <button class="btn" id="go">Играть</button>
@@ -73,10 +73,10 @@ function drawTank(x,y,a,tread,pal,alpha){
 function hudBar(){g.fillStyle='#f6e9c2';g.fillRect(0,0,W,HUD);g.fillStyle='#b79b5c';g.fillRect(0,HUD-4,W,4)}
 if(typeof twSkin==='undefined')window.twSkin=p=>p;
 
-const GOALS=5,PW=38,PH=9,R=10;
+const GOALS=5,PW=38,PH=9,R=15;
 let state='menu',botLv=1,time=0,sc=[0,0],me,bot,ball,msg='',msgT=0,parts=[],prev=true,hits=0;
 document.querySelectorAll('[data-bl]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-bl]').forEach(x=>x.classList.toggle('on',x===b));botLv=+b.dataset.bl}));
-const mkP=(y,a)=>({x:W/2,y,a,dir:1,tread:0,vx:0});
+const mkP=(y,a)=>({x:W/2,y,a,dir:1,tread:0,vx:0,cd:0});
 function serve(to){ball={x:W/2,y:H/2,sp:250,vx:(Math.random()-.5)*160,vy:to*230,hold:.9};hits=0}
 function start(){state='play';menu.hidden=true;resEl.hidden=true;sc=[0,0];me=mkP(H-78,-Math.PI/2);bot=mkP(78,Math.PI/2);parts=[];prev=true;msgT=1;msg='Играем до '+GOALS;serve(Math.random()<.5?1:-1)}
 function burst(x,y,cols,n){for(let i=0;i<n;i++){const a=Math.random()*7,v=40+Math.random()*130,l=.25+Math.random()*.3;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:2+Math.random()*3,life:l,max:l,col:cols[i%cols.length]})}}
@@ -87,11 +87,13 @@ function update(dt){
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt;if(p.life<=0)parts.splice(i,1)}
   if(state!=='play')return;
   const hold=myHold(),edge=hold&&!prev;prev=hold;if(edge)me.dir=-me.dir;
-  me.vx=hold?me.dir*270:0;paddle(me,0,dt);
-  /* бот: едет к точке, где окажется шайба, с ошибкой по сложности */
-  {const sp=[170,235,300][botLv];let tx=ball.x;if(ball.vy<0&&botLv>0){const t=(ball.y-bot.y)/-ball.vy;tx=ball.x+ball.vx*t;const L=48,Rr=W-48;while(tx<L||tx>Rr){if(tx<L)tx=2*L-tx;if(tx>Rr)tx=2*Rr-tx}}
-    if(ball.vy>0)tx=W/2+(ball.x-W/2)*.3;
-    tx+=Math.sin(time*1.7)*[40,22,8][botLv];const d=tx-bot.x;bot.vx=Math.abs(d)<6?0:Math.sign(d)*sp;paddle(bot,0,dt)}
+  me.vx=me.dir*270;paddle(me,0,dt);
+  /* бот управляется так же, как игрок: едет сам и только меняет направление (с задержкой и запасом по сложности) */
+  {bot.cd-=dt;let tx=ball.x;if(ball.vy<0){const t=(ball.y-bot.y)/-ball.vy;tx=ball.x+ball.vx*t;const L=48,Rr=W-48;while(tx<L||tx>Rr){if(tx<L)tx=2*L-tx;if(tx>Rr)tx=2*Rr-tx}}
+    else tx=W/2+(ball.x-W/2)*.3;
+    tx+=Math.sin(time*1.7)*[40,22,8][botLv];
+    if(bot.cd<=0&&(tx-bot.x)*bot.dir<-[34,20,10][botLv]){bot.dir=-bot.dir;bot.cd=[.45,.25,.12][botLv]}
+    bot.vx=bot.dir*270;paddle(bot,0,dt)}
   if(ball.hold>0){ball.hold-=dt;return}
   ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
   if(ball.x<40+R){ball.x=40+R;ball.vx=Math.abs(ball.vx)}
@@ -126,8 +128,8 @@ function draw(){
     g.setLineDash([10,10]);g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=3;g.beginPath();g.moveTo(40,H/2);g.lineTo(W-40,H/2);g.stroke();g.setLineDash([]);
     circ(W/2,H/2,46,null,'rgba(255,255,255,.6)',3);
     drawTank(bot.x,bot.y,bot.a,bot.tread,PAL[1]);drawTank(me.x,me.y,me.a,me.tread,twSkin(PAL[0]));
-    g.fillStyle='rgba(0,0,0,.16)';g.beginPath();g.ellipse(ball.x+3,ball.y+4,R,R*.8,0,0,7);g.fill();
-    circ(ball.x,ball.y,R,'#ffd23f','#a8761a',3);circ(ball.x-3,ball.y-3,3,'#fff3c4');
+    g.fillStyle='rgba(0,0,0,.16)';g.beginPath();g.ellipse(ball.x+4,ball.y+6,R,R*.8,0,0,7);g.fill();
+    circ(ball.x,ball.y,R,'#ffd23f','#a8761a',3);circ(ball.x-4.5,ball.y-4.5,4.5,'#fff3c4');
     for(const p of parts){const k=Math.max(0,p.life/p.max);g.globalAlpha=Math.min(1,k*1.6);circ(p.x,p.y,p.r*(.4+.6*k),p.col)}g.globalAlpha=1;
     if(msgT>0)bigText(msg,H/2-70,28);
   }
