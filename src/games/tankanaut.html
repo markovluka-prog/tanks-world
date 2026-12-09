@@ -29,10 +29,15 @@ canvas{border-radius:14px;box-shadow:0 5px 0 #3f7d34;display:block}
   <div id="menu"><div class="card">
     <div class="title" id="ttl">TankaNaut</div>
     <div class="kh" id="sub">Выезжай за свою землю, обводи участки и возвращайся: всё внутри петли станет твоим. Башни стоят на месте: пока клетка башни твоя, работает эффект (расширение, заморозка соперников, локатор, скорость). Обведи башню, чтобы забрать её. Пересёк чужой след: соперник уничтожен. Заденешь свой след или потеряешь всю землю: проигрыш раунда, земля пропадёт.</div>
+    <div class="kh">Один или онлайн: позови друга либо выбери случайного игрока (до 4 человек, остальные места займут боты).</div>
+    <div class="row" data-net></div>
+    <div class="kh" id="st" hidden></div>
+    <div id="cfg">
     <div class="lbl">Время матча</div>
     <div class="row"><button class="chip" data-t="90">1,5 мин</button><button class="chip on" data-t="150">2,5 мин</button><button class="chip" data-t="240">4 мин</button></div>
     <div class="lbl">Боты</div>
     <div class="row"><button class="chip" data-lvl="0">Лёгкие</button><button class="chip" data-lvl="1">Средние</button><button class="chip" data-lvl="2">Сложные</button></div>
+    </div>
     <button class="btn" id="go">Играть</button>
     <div class="kh">Держишь Пробел или экран: едешь прямо. Отпустил: крутишься, после тапа в другую сторону. Или стрелки / A и D: поворот на ходу.</div>
     <button class="chip" onclick="parent.postMessage('home','*')">← Главное меню</button>
@@ -55,6 +60,10 @@ addEventListener('blur',()=>{down.clear();ptrs.clear()});
 stage.addEventListener('pointerdown',e=>{if(!e.target.closest('.btn,.chip'))ptrs.add(e.pointerId)});
 for(const n of['pointerup','pointercancel'])addEventListener(n,e=>ptrs.delete(e.pointerId));
 stage.addEventListener('contextmenu',e=>e.preventDefault());
+const NW=window.TWON&&window.parent&&parent.TWNET?parent.TWNET:null;
+let NET=false,HOST=true,REM={},myWp=-1,sendT=0,snapT=0,prevO=null,lastTr=[];
+const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100;
+const nsend=(e,p)=>{if(NET)try{NW.send(e,p||{})}catch(x){}};
 const holdNow=()=>ptrs.size>0||['Space','Enter','KeyW','ArrowUp'].some(k=>down.has(k));
 const steerNow=()=>(down.has('ArrowRight')||down.has('KeyD')?1:0)-(down.has('ArrowLeft')||down.has('KeyA')?1:0);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -64,6 +73,7 @@ function beep(f0,f1,d,type,v){if(!AC)return;const t=AC.currentTime,o=AC.createOs
 function soundOn(){try{return localStorage.getItem('tanksnd')!=='0'}catch(e){return true}}
 function sfx(n){if(!soundOn())return;if(n==='cap')beep(500,1000,.2,'triangle',.08);else if(n==='die')beep(300,60,.35,'sawtooth',.08);else if(n==='boom')beep(160,30,.5,'sawtooth',.14);else if(n==='kill')beep(700,1400,.15,'square',.05);else if(n==='tower')beep(400,1200,.25,'square',.06);else if(n==='win')beep(523,1047,.4,'triangle',.1);else if(n==='lose')beep(300,120,.5,'sine',.12)}
 function say(t){msg=t;msgT=1.8}
+function tell(t,txt,snd){if(t===player){say(txt);if(snd)sfx(snd)}else if(t&&t.net)nsend('ev',{to:t.net,m:txt,s:snd||''})}
 
 /* ---------- гексагональная сетка (odd-r, остроконечные) ---------- */
 const NB=new Int32Array(N*6).fill(-1);
@@ -103,7 +113,7 @@ function onTower(t,ci){
   if(!t||!w)return;
   const ty=TT[w.type];
   boom(cellX(ci),cellY(ci),{b:ty.c,l:ty.d});
-  if(t===player){say('Башня захвачена: '+ty.n);sfx('tower')}
+  if(t===player||t.net)tell(t,'Башня захвачена: '+ty.n,'tower')
   else if(w.o===player.id)say(t.name+' отобрал башню: '+ty.n);
   w.o=t.id;w.t=0;
 }
@@ -132,7 +142,7 @@ function mkTank(i){
 function spawnAt(t,ci){
   const cells=[ci];for(let k=0;k<6;k++)if(NB[ci*6+k]>=0)cells.push(NB[ci*6+k]);
   for(const i of cells){if(trailOf[i]){const v=tanks[trailOf[i]-1];if(v&&v!==t)die(v,null)}setOwn(i,t.id)}
-  t.x=cellX(ci);t.y=cellY(ci);t.cell=ci;t.trail=[];t.dead=false;t.mode='idle';t.inv=1.2;
+  t.wp=(t.wp|0)+1;t.x=cellX(ci);t.y=cellY(ci);t.cell=ci;t.trail=[];t.dead=false;t.mode='idle';t.inv=1.2;
   t.a=Math.atan2(BH/2-t.y,BW/2-t.x);t.hunt=null;t.home=null;t.fx={speed:0,freeze:0,radar:0};
 }
 function freeSpot(){
@@ -146,13 +156,13 @@ function freeSpot(){
 }
 function die(t,by,force){
   if(t.dead)return;
-  t.dead=true;t.respT=t===player?2.4:3;
+  t.dead=true;t.respT=t===player||t.net?2.4:3;
   for(const i of t.trail)if(trailOf[i]===t.id)trailOf[i]=0;
   t.trail=[];
   for(let i=0;i<N;i++)if(owner[i]===t.id)setOwn(i,0);
   explode(t.x,t.y,t.pal);sfx('boom');sfx(t===player?'die':'kill');
-  if(by&&by!==t){by.kills++;if(by===player)say('Уничтожен: '+t.name)}
-  if(t===player)say(by&&by!==t?by.name+' обрезал твой след!':'Ты потерял землю');
+  if(by&&by!==t){by.kills++;tell(by,'Уничтожен: '+t.name)}
+  tell(t,by&&by!==t?by.name+' обрезал твой след!':'Ты потерял землю');
 }
 let rings=[];
 function explode(x,y,pal){
@@ -179,7 +189,7 @@ function capture(t){
     setOwn(i,id);
   }
   t.mode='idle';
-  if(t===player){say('+'+((cnt[id]-n0)/N*100).toFixed(1)+'% земли');sfx('cap')}
+  tell(t,'+'+((cnt[id]-n0)/N*100).toFixed(1)+'% земли','cap');
 }
 function enterCell(t,ci){
   if(owner[ci]===t.id){if(t.trail.length)capture(t);return}
@@ -244,20 +254,22 @@ function stepTank(t,dt){
     if(s){t.a+=s*3.4*dt;t.x+=Math.cos(t.a)*104*sm*dt;t.y+=Math.sin(t.a)*104*sm*dt}
     else if(hold){t.x+=Math.cos(t.a)*104*sm*dt;t.y+=Math.sin(t.a)*104*sm*dt}
     else t.a+=4*t.dir*dt;
-  }else{
+  }else if(t.net){netMove(t,dt)}
+  else{
     const des=botAim(t,dt),err=wrap(des-t.a),tr=(3.4+botLv*.7)*dt;
     t.a+=clamp(err,-tr,tr);
     const sp=(92+botLv*10)*sm;
     t.x+=Math.cos(t.a)*sp*dt;t.y+=Math.sin(t.a)*sp*dt;t.outD+=sp*dt;
   }
   t.x=clamp(t.x,HS,BW-HS);t.y=clamp(t.y,HS,BH-HS);
-  t.tread+=Math.hypot(t.x-ox,t.y-oy);
+  t.tread+=Math.hypot(t.x-ox,t.y-oy);t.v=dt>0?Math.hypot(t.x-ox,t.y-oy)/dt:0;
   const ci=cellAt(t.x,t.y);
   if(ci>=0&&ci!==t.cell){t.cell=ci;enterCell(t,ci)}
   if(!t.dead&&cnt[t.id]===0)die(t,null,true);
 }
 function ranking(){return tanks.slice().sort((a,b)=>cnt[b.id]-cnt[a.id])}
 function start(){
+  NET=!!(NW&&NW.active('tankanaut'));HOST=!NET||NW.host();REM={};prevO=null;
   try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();else AC.resume()}catch(e){AC=null}
   owner=new Uint8Array(N);trailOf=new Uint8Array(N);cnt=new Int32Array(5);
   tanks=[0,1,2,3].map(mkTank);player=tanks[0];parts=[];rings=[];towerAt=new Int16Array(N);towers=[];
@@ -265,8 +277,123 @@ function start(){
   tanks.forEach((t,i)=>spawnAt(t,cellAt(BW*spots[i][0],BH*spots[i][1])));
   TT.forEach((ty,i)=>{const ci=cellAt(BW*ty.at[0],BH*ty.at[1]);towers.push({ci,type:i,o:0,t:0});towerAt[ci]=i+1});
   camX=player.x-W/2;camY=player.y-H/2;
+  if(NET){const P=NW.players(),ids=P.map(p=>p.id).slice(0,4);applyHumans(ids);nsend('go',{ids,t:matchT,lv:botLv})}
   left=matchT;msgT=0;stateT=0;state='ready';menu.hidden=true;
 }
+/* ---------- онлайн: хост считает всё, гость ведёт свой танк и рисует снимки хоста ---------- */
+function applyHumans(ids){
+  const P=NW.players();
+  tanks.forEach((t,i)=>{
+    const p=PALS[i];t.pal={b:p[0],d:p[1],l:p[2],tr:'#3d4650'};t.name=p[3];t.net=null;
+    const id=ids[i],pl=id&&P.find(q=>q.id===id);
+    if(!pl)return;
+    t.name=pl.name;t.pid=id;
+    if(id===NW.me()){player=t;t.pal=twSkin(t.pal)}
+    else{if(pl.skin&&pl.skin.p)t.pal=Object.assign({},t.pal,pl.skin.p);if(HOST)t.net=id}
+  });
+}
+function netMove(t,dt){
+  const r=REM[t.net];if(!r||r.wp!==(t.wp|0))return;
+  const age=Math.min(.2,(performance.now()-r.at)/1000),k=1-Math.exp(-25*dt);
+  const a=r.a+r.w*age,tx=r.x+Math.cos(r.a)*r.mv*age,ty=r.y+Math.sin(r.a)*r.mv*age;
+  if(Math.hypot(tx-t.x,ty-t.y)>60){t.x=tx;t.y=ty}else{t.x+=(tx-t.x)*k;t.y+=(ty-t.y)*k}
+  t.a+=wrap(a-t.a)*k;
+}
+function hostSend(dt){
+  snapT-=dt;if(snapT>0)return;snapT=.05;
+  const full=!prevO||(performance.now()-(hostSend.f||0)>2500);
+  const m={st:state,l:r2(left),T:tanks.map(t=>[r1(t.x),r1(t.y),r2(t.a),t.dead?1:0,r2(t.inv),r2(t.fx.freeze),t.fx.speed?1:0,t.fx.radar?1:0,t.kills|0,t.wp|0,Math.round(t.v||0),t.trail])};
+  if(full){hostSend.f=performance.now();m.O=Array.prototype.join.call(owner,'');prevO=new Uint8Array(owner)}
+  else{const d=[];for(let i=0;i<N;i++)if(owner[i]!==prevO[i]){d.push(i,owner[i]);prevO[i]=owner[i]}if(d.length)m.o=d}
+  nsend('sn',m);
+}
+function startNet(m){
+  NET=true;HOST=false;REM={};
+  try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();else AC.resume()}catch(e){AC=null}
+  botLv=m.lv|0;matchT=m.t;
+  owner=new Uint8Array(N);trailOf=new Uint8Array(N);cnt=new Int32Array(5);
+  tanks=[0,1,2,3].map(mkTank);player=tanks[0];parts=[];rings=[];towerAt=new Int16Array(N);towers=[];
+  tanks.forEach(t=>{t.dead=true;t.got=false});
+  applyHumans(m.ids);
+  TT.forEach((ty,i)=>{const ci=cellAt(BW*ty.at[0],BH*ty.at[1]);towers.push({ci,type:i,o:0,t:0});towerAt[ci]=i+1});
+  left=matchT;msgT=0;stateT=0;state='ready';menu.hidden=true;myWp=-1;
+}
+function recount(){cnt.fill(0);for(let i=0;i<N;i++)if(owner[i])cnt[owner[i]]++}
+function onSnap(m){
+  if(!NET||HOST||!owner||state==='menu')return;
+  if(m.st!==state){state=m.st;stateT=0}
+  left=m.l;
+  if(m.O){for(let i=0;i<N;i++)owner[i]=m.O.charCodeAt(i)-48;recount()}
+  else if(m.o){
+    for(let k=0;k<m.o.length;k+=2){
+      const i=m.o[k],v=m.o[k+1],old=owner[i];owner[i]=v;
+      if(towerAt[i]&&v&&v!==old){const ty=TT[towers[towerAt[i]-1].type];boom(cellX(i),cellY(i),{b:ty.c,l:ty.d});if(v===player.id)sfx('tower')}
+    }
+    recount();
+  }
+  trailOf.fill(0);
+  m.T.forEach((r,i)=>{
+    const t=tanks[i];if(!t)return;
+    const dead=!!r[3];
+    if(t.got&&dead&&!t.dead){explode(t.x,t.y,t.pal);sfx('boom');if(t!==player)sfx('kill')}
+    t.dead=dead;t.inv=r[4];t.fx={freeze:r[5],speed:r[6],radar:r[7]};t.kills=r[8];t.trail=r[11];
+    for(const c of t.trail)trailOf[c]=t.id;
+    if(t===player){
+      if(!t.got||r[9]!==myWp||r[5]>0||Math.hypot(r[0]-t.x,r[1]-t.y)>70){t.x=r[0];t.y=r[1];t.a=r[2];myWp=r[9]}
+    }else{
+      if(!t.got){t.x=r[0];t.y=r[1];t.a=r[2]}
+      t.tx=r[0];t.ty=r[1];t.ta=r[2];t.tv=r[10];t.at=performance.now();
+    }
+    if(!t.got){t.got=true;if(t===player){camX=clamp(t.x-W/2,0,BW-W);camY=clamp(t.y-H/2,0,BH-H)}}
+  });
+}
+function guestStep(dt){
+  for(const w of towers)w.o=owner[w.ci];
+  if(state==='play')left=Math.max(0,left-dt);
+  if(state==='over'&&stateT>2.5){results();return}
+  const t=player;let mv=0,w=0;
+  if(t.got&&!t.dead&&state==='play'&&t.fx.freeze<=0){
+    const ox=t.x,oy=t.y,sm=t.fx.speed>0?1.35:1,hold=holdNow(),edge=hold&&!t.prev,s=steerNow();t.prev=hold;
+    if(edge)t.dir=-t.dir;
+    if(s){t.a+=s*3.4*dt;mv=104*sm;w=s*3.4}
+    else if(hold)mv=104*sm;
+    else{t.a+=4*t.dir*dt;w=4*t.dir}
+    t.x=clamp(t.x+Math.cos(t.a)*mv*dt,HS,BW-HS);t.y=clamp(t.y+Math.sin(t.a)*mv*dt,HS,BH-HS);
+    t.tread+=Math.hypot(t.x-ox,t.y-oy);
+  }
+  sendT-=dt;
+  if(sendT<=0&&state==='play'&&t.got){sendT=.05;nsend('ip',{id:NW.me(),x:r1(t.x),y:r1(t.y),a:r2(t.a),mv:mv,w:w,wp:myWp})}
+  const k=1-Math.exp(-20*dt);
+  for(const o of tanks){
+    if(o===t||o.tx===undefined||o.dead)continue;
+    const age=Math.min(.2,(performance.now()-o.at)/1000),x=o.tx+Math.cos(o.ta)*o.tv*age,y=o.ty+Math.sin(o.ta)*o.tv*age,ox=o.x,oy=o.y;
+    if(Math.hypot(x-o.x,y-o.y)>110){o.x=x;o.y=y}else{o.x+=(x-o.x)*k;o.y+=(y-o.y)*k}
+    o.a+=wrap(o.ta-o.a)*k;o.tread+=Math.hypot(o.x-ox,o.y-oy);
+  }
+}
+const goB=document.getElementById('go'),stEl=document.getElementById('st'),cfgEl=document.getElementById('cfg');
+function lobby(){
+  if(state!=='menu')return;
+  const room=NW&&NW.active('tankanaut');
+  stEl.hidden=!room;
+  if(!room){cfgEl.hidden=false;goB.disabled=false;goB.textContent='Играть';return}
+  const Pl=NW.players(),host=NW.host();
+  cfgEl.hidden=!host;
+  stEl.innerHTML='Комната <b>'+NW.code()+'</b>. В комнате: '+Pl.map(p=>String(p.name).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')).join(', ')+(Pl.length>4?'<br>Играют первые четверо.':'');
+  goB.disabled=!host;goB.textContent=host?'Начать игру':'Ждём, пока хост начнёт';
+}
+if(NW)NW.bind({
+  players:()=>{
+    lobby();if(!NET||state==='menu')return;
+    if(HOST){const ids=NW.players().map(p=>p.id);tanks.forEach((t,i)=>{if(t.net&&ids.indexOf(t.net)<0){t.net=null;t.name=PALS[i][3];t.pal={b:PALS[i][0],d:PALS[i][1],l:PALS[i][2],tr:'#3d4650'}}})}
+    else if(NW.host()){NET=false;HOST=true;state='menu';menu.hidden=false;lobby()}
+  },
+  go:m=>{if(state==='menu'&&!NW.host())startNet(m)},
+  sn:onSnap,
+  ip:m=>{if(NET&&HOST){m.at=performance.now();REM[m.id]=m}},
+  ev:m=>{if(NET&&m.to===NW.me()){say(m.m);if(m.s)sfx(m.s)}}
+});
+setInterval(lobby,1000);lobby();
 function results(){
   const r=ranking(),place=r.indexOf(player)+1,won=place===1,pct=cnt[player.id]/N*100;
   let rec={wins:0,games:0,best:0};
@@ -284,13 +411,15 @@ function update(dt){
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];if(p.gr)p.r+=p.gr*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)parts.splice(i,1)}
   if(state==='menu')return;
   stateT+=dt;
-  if(state==='ready'){if(stateT>1.8){state='play';stateT=0}}
+  if(NET&&!HOST)guestStep(dt);
+  else if(state==='ready'){if(stateT>1.8){state='play';stateT=0}}
   else if(state==='play'){
     left-=dt;
     towerTick(dt);
     for(const t of tanks)stepTank(t,dt);
     if(left<=0){left=0;state='over';stateT=0;sfx(ranking()[0]===player?'win':'lose')}
   }else if(state==='over'&&stateT>2.5){results();return}
+  if(NET&&HOST&&state!=='menu')hostSend(dt);
   const f=Math.min(1,dt*6);
   camX+=(clamp(player.x-W/2,0,BW-W)-camX)*f;camY+=(clamp(player.y-H/2,0,BH-H)-camY)*f;
 }
@@ -396,7 +525,7 @@ function pick(attr,fn){document.querySelectorAll('['+attr+']').forEach(b=>b.addE
 pick('data-t',v=>{matchT=v});
 pick('data-lvl',v=>{botLv=v;try{localStorage.setItem('tanklvl',v)}catch(e){}});
 document.querySelectorAll('[data-lvl]').forEach(b=>b.classList.toggle('on',+b.getAttribute('data-lvl')===botLv));
-document.getElementById('go').addEventListener('click',start);
+goB.addEventListener('click',()=>{if(NW&&NW.active('tankanaut')&&!NW.host())return;start()});
 if(typeof twSkin==='undefined')window.twSkin=p=>p;
 let last=0;
 function loop(ts){const dt=Math.min(.033,(ts-last)/1000||0);last=ts;update(dt);draw();requestAnimationFrame(loop)}
