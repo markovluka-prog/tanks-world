@@ -55,7 +55,8 @@ const cv=document.getElementById('c'),g=cv.getContext('2d'),menu=document.getEle
 function fit(){const k=Math.min((stage.clientWidth-12)/W,(stage.clientHeight-12)/(H+HUD));if(k>0){cv.style.width=Math.floor(W*k)+'px';cv.style.height=Math.floor((H+HUD)*k)+'px'}}
 addEventListener('resize',fit);
 const HINT={shoot:'Тап стреляет. Сбивай мишени: на «Средне» и «Сложно» они движутся.',drive:'Проезжай кольца по очереди и объезжай ящики. Считается время каждых 5 колец.',dodge:'Пушки по краям стреляют по тебе. Уклоняйся как можно дольше, выстрелов у тебя нет.'};
-let mode='shoot',lv=1,state='menu',time=0,T,shots,hits,score,best,msg,msgT,bullets,targets,ring,ringT,turrets,streak;
+const bonus=k=>{say('Рекорд! +100 монет');try{parent.postMessage({tw:'bonus',k},'*')}catch(e){}};
+let dodged=0,mode='shoot',lv=1,state='menu',time=0,T,shots,hits,score,best,msg,msgT,bullets,targets,ring,ringT,turrets,streak;
 const down=new Set(),ptrs=new Set();let prev=false;
 addEventListener('keydown',e=>{if(e.code==='Escape')parent.postMessage('home','*');if(state==='play'&&['Space','Enter','ArrowUp'].includes(e.code))e.preventDefault();down.add(e.code)});
 addEventListener('keyup',e=>down.delete(e.code));
@@ -88,7 +89,7 @@ function start(){
   state='play';menu.hidden=true;exit.hidden=false;
   BOXES.splice(0,BOXES.length,...BOXES_ALL.map(b=>b.slice()));
   T={x:W/2,y:H-80,a:-Math.PI/2,dir:1,cd:0,inv:0,tread:0,recoil:0,ammo:5,ammoT:0};parts=[];
-  shots=hits=score=streak=0;best=0;msgT=0;bullets=[];targets=[];turrets=[];prev=true;ringT=0;
+  shots=hits=score=streak=dodged=0;best=0;msgT=0;bullets=[];targets=[];turrets=[];prev=true;ringT=0;
   if(mode==='shoot')for(let i=0;i<4;i++)targets.push(mkTarget());
   if(mode==='drive')ring=freeSpot();
   if(mode==='dodge')turrets=[[60,60],[W-60,60],[W-60,H-60],[60,H-60]].slice(0,lv+2).map((p,i)=>({x:p[0],y:p[1],cd:1.5+i*.6,a:0}));
@@ -118,7 +119,7 @@ function update(dt){
     ringT+=dt;
     if(Math.hypot(T.x-ring.x,T.y-ring.y)<[32,26,20][lv]){
       score++;ring=freeSpot();
-      if(score%5===0){say('5 колец за '+ringT.toFixed(1)+' с');if(!best||ringT<best)best=ringT;ringT=0}
+      if(score%5===0){say('5 колец за '+ringT.toFixed(1)+' с');if(ringT<=10)bonus('drive');if(!best||ringT<best)best=ringT;ringT=0}
     }
   }
   if(mode==='dodge'){
@@ -136,12 +137,12 @@ function update(dt){
     let gone=wall;
     if(!gone&&b.mine){
       const k=targets.findIndex(t=>Math.hypot(t.x-b.x,t.y-b.y)<t.r+3);
-      if(k>=0){burst(targets[k].x,targets[k].y,['#ffb02e','#ff7a2e','#fff3c4','#ffd23f'],18);hits++;streak++;targets[k]=mkTarget();gone=true;say(streak>2?'Серия '+streak+'!':'Попал!')}
+      if(k>=0){burst(targets[k].x,targets[k].y,['#ffb02e','#ff7a2e','#fff3c4','#ffd23f'],18);hits++;streak++;targets[k]=mkTarget();gone=true;say(streak>2?'Серия '+streak+'!':'Попал!');if(hits>=50&&hits===shots)bonus('shoot')}
     }else if(!gone&&Math.hypot(T.x-b.x,T.y-b.y)<18){
       gone=true;burst(T.x,T.y,['#ffb02e','#fff3c4'],10);
       if(T.inv<=0){hits++;best=Math.max(best,score);score=0;T.inv=1;say('Задели! Счёт заново')}
     }
-    if(wall&&!b.mine)hurtBox(b.x,b.y);
+    if(wall&&!b.mine){hurtBox(b.x,b.y);dodged++;if(dodged===100)bonus('dodge')}
     if(gone){if(wall){burst(b.x,b.y,['#dfe6ee'],5);if(b.mine)streak=0}bullets.splice(i,1)}
   }
 }
@@ -208,7 +209,7 @@ function drawHUD(){
   let a='',b='';
   if(mode==='shoot'){a='Попаданий: '+hits+' из '+shots;b='Меткость '+(shots?Math.round(hits/shots*100):0)+'%, серия '+streak}
   else if(mode==='drive'){a='Колец: '+score;b='Время '+ringT.toFixed(1)+' с'+(best?', лучшее '+best.toFixed(1):'')}
-  else{a='Держишься: '+Math.floor(score)+' с';b='Рекорд '+Math.floor(Math.max(best,score))+' с, задели '+hits}
+  else{a='Держишься: '+Math.floor(score)+' с';b='Уклонений: '+dodged+' из 100, задели '+hits}
   g.textAlign='center';g.textBaseline='middle';g.fillStyle='#2b3a2f';
   g.font='800 22px '+FONT;g.fillText(a,W/2,19);
   g.font='800 12px '+FONT;g.fillText(b,W/2,40);

@@ -269,6 +269,18 @@
     if(!S||!d||d.tw!=='res'||!fr||e.source!==fr.contentWindow)return;
     result(curGame,d.w?1:0,Math.max(0,Math.min(15,d.k|0)));
   });
+  /* тренировка: +100 монет за рекорд упражнения, по одному разу в день на каждое */
+  var PRAC={dodge:'100 уклонений',shoot:'100% меткости на 50 выстрелах',drive:'5 колец за 10 секунд'};
+  addEventListener('message',function(e){
+    var d=e.data,fr=$('fr');
+    if(!S||!d||d.tw!=='bonus'||!PRAC[d.k]||!fr||e.source!==fr.contentWindow||curGame!=='practice')return;
+    var key='twprac',st={};
+    try{st=JSON.parse(localStorage.getItem(key)||'{}')}catch(x){}
+    var t=today();if(st.d!==t)st={d:t};
+    if(st[d.k]){toast('Награда «'+PRAC[d.k]+'» сегодня уже получена');return}
+    st[d.k]=1;try{localStorage.setItem(key,JSON.stringify(st))}catch(x){}
+    S.coins+=100;toast('«'+PRAC[d.k]+'» <i class="coin"></i>+100');commit();
+  });
   function result(gk,w,k){
     rollDay();
     var lv0=level(S),gain=10+w*25+k*3;
