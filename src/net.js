@@ -6,7 +6,7 @@
 (function(){
   var KEY='sb_publishable_yX0EWf3P33twsEOIH3gtfQ_eLynPpj-';
   var WS='wss://cxhpcmgtvuhxhqhjryth.supabase.co/realtime/v1/websocket?apikey='+KEY+'&vsn=1.0.0';
-  var MAX={ctf:6,hide:6,king:6,escort:6,points:6,bridge:4,last:8,race:4,defense:4,fox:4,murder:8,dodge:8,barrelball:6,hats:8,crusher:8,arms:8,duel:2};
+  var MAX={ctf:6,hide:6,king:6,escort:6,points:6,bridge:4,last:8,race:4,defense:4,fox:4,murder:8,dodge:8,barrelball:6,hats:8,crusher:8,arms:8,duel:2,pong:2};
   var ws=null,ref=0,hb=null,openQ=[],ch={},room=null,handlers={},myTy=null,allowG=null,selG=null,retry=0;
   var lobby={},invites={},declined={},curG=null,invited={}; /* кого уже позвали в эту комнату */
   function $(id){return document.getElementById(id)}

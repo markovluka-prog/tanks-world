@@ -57,9 +57,10 @@
   /* ---------- свои координаты и пули ---------- */
   var SHOTS=['bullets','balls','knives'],MOVE=['x','y','a','ta','vx','vy','dir','tread'];
   var OWN=MOVE.concat(['prev','cd','ammo','ammoT','recoil','lastPress','holdT','minedThis','rolling','mv','fwd']);   /* это у своего танка снимок хоста не трогает */
-  var outQ=[],uid=0,seenId={},myWp=null;
+  var outQ=[],goneQ=[],LIVE={},uid=0,seenId={},myWp=null;
+  function gap(){var n=N.players().length;return n<=2?48:n<=4?64:88}
   var r2=function(v){return Math.round(v*100)/100};
-  function resetNet(){outQ=[];seenId={};PEER={};myWp=null;cache={}}
+  function resetNet(){outQ=[];goneQ=[];LIVE={};seenId={};PEER={};myWp=null;cache={}}
   /* пуля «моя»: гость отвечает за выстрелы своего танка, хост — за свои, ботов и турелей */
   function mine(b){
     var o=b.o;
@@ -78,7 +79,27 @@
         b._id=me+':'+(++uid);
         TK=new Map();T.forEach(function(t,k){TK.set(t,k)});
         outQ.push({n:n,id:b._id,b:enc(b,0,true),o:T.indexOf(b.o),at:performance.now()});
+        LIVE[b._id]=b;
       }
+    });
+    var alive=new Set();
+    SHOTS.forEach(function(n){var a=get(n);if(Array.isArray(a))a.forEach(function(b){if(b._id)alive.add(b)})});
+    Object.keys(LIVE).forEach(function(id){
+      var b=LIVE[id];if(alive.has(b))return;
+      delete LIVE[id];
+      goneQ.push({id:id,x:r2(b.x),y:r2(b.y),e:b.life===undefined||b.life>.03?1:0});
+    });
+  }
+  function takeGone(){var q=goneQ;goneQ=[];return q}
+  function fx(x,y,big){
+    try{if(typeof explode==='function')explode(x,y,!!big);else if(typeof boom==='function')boom(x,y,{b:'#ffb02e',d:'#ff7a2e',l:'#fff3c4'})}catch(e){}
+  }
+  function addGone(list){
+    (list||[]).forEach(function(s){
+      SHOTS.forEach(function(n){
+        var a=get(n);if(!Array.isArray(a))return;
+        for(var i=a.length-1;i>=0;i--)if(a[i]._id===s.id){a.splice(i,1);if(s.e)fx(s.x,s.y,false)}
+      });
     });
   }
   function takeShots(){
@@ -99,9 +120,9 @@
   /* плавно ведём чужой танк туда, где он сейчас должен быть по последним присланным координатам */
   function follow(t,dt){
     if(t._tx===undefined)return;
-    var age=Math.min(.15,(performance.now()-t._at)/1000),k=1-Math.exp(-14*dt);
+    var age=Math.min(.2,(performance.now()-t._at)/1000),k=1-Math.exp(-20*dt);
     var x=t._tx+(t._vx||0)*age,y=t._ty+(t._vy||0)*age;
-    if(Math.hypot(x-t._x,y-t._y)>160){t._x=x;t._y=y}
+    if(Math.hypot(x-t._x,y-t._y)>110){t._x=x;t._y=y}
     t._x+=(x-t._x)*k;t._y+=(y-t._y)*k;t.x=t._x;t.y=t._y;
     if(typeof t._ta==='number'){t._a+=wrapA(t._a,t._ta)*k;t.a=t._a}
     if(typeof t._tta==='number'){t._aa+=wrapA(t._aa,t._tta)*k;t.ta=t._aa}
@@ -113,10 +134,10 @@
   function sendMine(){
     var pl=get('player'),now=performance.now(),h=!!holdNow();
     if(!pl||!(pl.net&&pl.net.id===me))return;
-    if(h===lastH&&now-inT<95)return;
+    if(h===lastH&&now-inT<gap())return;
     lastH=h;inT=now;
     var p={};MOVE.forEach(function(k){if(typeof pl[k]==='number')p[k]=r2(pl[k])});
-    N.send('in',{id:me,h:h,p:p,w:myWp,s:takeShots()});
+    N.send('in',{id:me,h:h,p:p,w:myWp,s:takeShots(),x:takeGone()});
   }
 
   /* ---------- хост ---------- */
@@ -154,7 +175,7 @@
       var p=PEER[t.net.id];
       /* координаты берём, только если игрок уже знает о последнем нашем переносе (возрождение, взрыв) */
       if(p&&fresh(t.net.id)&&p.w===(t.wp|0)){
-        var age=Math.min(.15,(performance.now()-p.at)/1000);
+        var age=Math.min(.2,(performance.now()-p.at)/1000);
         for(var k in p.p)t[k]=p.p[k];
         if(p.p.vx!==undefined){t.x+=p.p.vx*age;t.y+=p.p.vy*age}
       }
@@ -178,9 +199,9 @@
     if(st==='menu')return;
     assign();
     var now=performance.now();
-    if(now-snapT>95){
+    if(now-snapT>gap()){
       var full=now-fullT>2500;if(full)fullT=now;
-      var s=snapshot(full),q=takeShots();snapT=now;if(s||q.length)N.send('snap',{v:s||{},f:full?1:0,s:q});
+      var s=snapshot(full),q=takeShots(),gq=takeGone();snapT=now;if(s||q.length||gq.length)N.send('snap',{v:s||{},f:full?1:0,s:q,x:gq});
     }
   }
 
@@ -192,12 +213,17 @@
     T.length=raw.length;
     for(i=0;i<raw.length;i++){
       var t=T[i],r=raw[i],my=r.net&&r.net.id===me,keep={};
+      var wasAlive=t.alive!==false&&t.x!==undefined,hp0=t.hp;
       var warp=my&&(myWp!==(r.wp|0)||t.x===undefined);
       if(my&&!warp)OWN.forEach(function(k){if(k in t)keep[k]=t[k]});
       if(my&&t._dk&&performance.now()<t._dk)keep.dis=t.dis;   /* своё превращение хост подтвердит чуть позже */
       if(!my&&t.x!==undefined)MOVE.forEach(function(k){if(k in t)keep[k]=t[k]});
       for(var k in t)if(!(k in r)&&k[0]!=='_')delete t[k];
       Object.assign(t,dec(r),keep);
+      if(wasAlive&&gotSnap){
+        if(t.alive===false)fx(t.x,t.y,true);
+        else if(typeof hp0==='number'&&typeof t.hp==='number'&&t.hp<hp0)fx(t.x,t.y,false);
+      }
       if(my){myWp=r.wp|0;delete t._tx}
       else if(!(t._direct&&performance.now()-t._direct<400))target(t,r);
     }
@@ -209,7 +235,7 @@
     if(cache.tanks)applyTanks(cache.tanks);
     for(var n in cache){
       if(n==='tanks')continue;
-      if(n==='time'&&Math.abs((get('time')||0)-cache[n])<.3)continue;
+      if(n==='time'&&Math.abs((get('time')||0)-cache[n])<.12)continue;
       var d=dec(cache[n]);
       if(CONSTS.indexOf(n)>=0){
         var c=get(n);
@@ -331,7 +357,7 @@
   }
   N.bind({
     go:function(m){if(!N.host()&&!cStarted){cStarted=true;startLocal(m)}},
-    snap:function(m){if(!N.host()&&get('state')!=='menu'){applySnap(m.v);addShots(m.s)}},
+    snap:function(m){if(!N.host()&&get('state')!=='menu'){applySnap(m.v);addShots(m.s);addGone(m.x)}},
     end:function(){if(!N.host())endLocal()},
     stop:function(){if(!N.host()&&cStarted){cStarted=false;ended=true;set('state','menu');showMenu()}},
     'in':function(m){
@@ -341,11 +367,11 @@
         /* другой гость: берём его танк и пули напрямую, не дожидаясь снимка хоста */
         var o=(get('tanks')||[]).find(function(t){return t.net&&t.net.id===m.id});
         if(o&&m.p&&m.w===(o.wp|0)){target(o,m.p);o._direct=performance.now()}
-        if(get('state')!=='menu')addShots(m.s);
+        if(get('state')!=='menu'){addShots(m.s);addGone(m.x)}
         return;
       }
       if(m.p)PEER[m.id]={p:m.p,w:m.w,at:performance.now()};
-      if(get('state')!=='menu')addShots(m.s);
+      if(get('state')!=='menu'){addShots(m.s);addGone(m.x)}
       if(m.d){var t=(get('tanks')||[]).find(function(t){return t.net&&t.net.id===m.id});if(t){if((m.ab|0)===0&&m.want!==undefined&&!!t.dis===!!m.want)return;if(typeof ability==='function')ability(m.ab|0,t);else if(typeof toggleDis==='function')toggleDis(t)}}
     },
     players:function(){if(!cStarted&&get('state')==='menu')wait(true);else paint()}

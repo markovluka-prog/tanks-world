@@ -33,8 +33,11 @@ canvas{border-radius:14px;box-shadow:0 5px 0 #3f7d34;display:block}
     <div class="title">Пинг-понг</div>
     <div id="res" hidden></div>
     <div class="kh">Ты бьёшь шайбу корпусом, как ракеткой. До 5 голов. Танк сам едет вдоль своей линии, а нажатие экрана или Пробела меняет направление. Чем дальше от центра танка попал, тем острее угол. С каждым ударом шайба быстрее.</div>
-    <div class="lbl">Сложность бота</div>
-    <div class="row"><button class="chip" data-bl="0">Легко</button><button class="chip on" data-bl="1">Средне</button><button class="chip" data-bl="2">Сложно</button></div>
+    <div id="bots"><div class="lbl">Сложность бота</div>
+    <div class="row"><button class="chip" data-bl="0">Легко</button><button class="chip on" data-bl="1">Средне</button><button class="chip" data-bl="2">Сложно</button></div></div>
+    <div class="kh">Против бота или онлайн: позови друга либо выбери случайного игрока, каждый играет на своём устройстве.</div>
+    <div class="row" data-net></div>
+    <div class="kh" id="st" hidden></div>
     <button class="btn" id="go">Играть</button>
     <button class="chip" onclick="parent.postMessage('home','*')">← Главное меню</button>
   </div></div>
@@ -74,11 +77,16 @@ function hudBar(){g.fillStyle='#f6e9c2';g.fillRect(0,0,W,HUD);g.fillStyle='#b79b
 if(typeof twSkin==='undefined')window.twSkin=p=>p;
 
 const GOALS=5,PW=38,PH=9,R=15;
+const N=window.TWON&&window.parent&&parent.TWNET?parent.TWNET:null;
+let NET=false,GUEST=false,sendT=0,remP=null,bT=null,ballAt=0,rp=null,oname='Бот';
+const send=(e,p)=>{if(NET)try{N.send(e,p||{})}catch(x){}};
+const oppName=()=>{const o=N&&N.players().find(p=>p.id!==N.me());return o?o.name:'Соперник'};
 let state='menu',botLv=1,time=0,sc=[0,0],me,bot,ball,msg='',msgT=0,parts=[],prev=true,hits=0;
 document.querySelectorAll('[data-bl]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-bl]').forEach(x=>x.classList.toggle('on',x===b));botLv=+b.dataset.bl}));
 const mkP=(y,a)=>({x:W/2,y,a,dir:1,tread:0,vx:0,cd:0});
 function serve(to){ball={x:W/2,y:H/2,sp:250,vx:(Math.random()-.5)*160,vy:to*230,hold:.9};hits=0}
-function start(){state='play';menu.hidden=true;resEl.hidden=true;sc=[0,0];me=mkP(H-78,-Math.PI/2);bot=mkP(78,Math.PI/2);parts=[];prev=true;msgT=1;msg='Играем до '+GOALS;serve(Math.random()<.5?1:-1)}
+function start(net){NET=!!net;GUEST=NET&&!N.host();remP=null;bT=null;sendT=0;oname=NET?oppName():'Бот';rp=null;if(NET){const o=N.players().find(p=>p.id!==N.me());if(o&&o.skin&&o.skin.p)rp=Object.assign({},PAL[1],o.skin.p)}
+  state='play';menu.hidden=true;resEl.hidden=true;sc=[0,0];me=mkP(H-78,-Math.PI/2);bot=mkP(78,Math.PI/2);parts=[];prev=true;msgT=1;msg='Играем до '+GOALS;if(!GUEST)serve(Math.random()<.5?1:-1);else ball={x:W/2,y:H/2,sp:250,vx:0,vy:0,hold:1}}
 function burst(x,y,cols,n){for(let i=0;i<n;i++){const a=Math.random()*7,v=40+Math.random()*130,l=.25+Math.random()*.3;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:2+Math.random()*3,life:l,max:l,col:cols[i%cols.length]})}}
 function paddle(P,t,dt){const nx=clamp(P.x+P.vx*dt,40+PW+4,W-40-PW-4);P.tread+=Math.abs(nx-P.x);P.x=nx}
 function update(dt){
@@ -86,14 +94,18 @@ function update(dt){
   time+=dt;msgT-=dt;
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt;if(p.life<=0)parts.splice(i,1)}
   if(state!=='play')return;
-  const hold=myHold(),edge=hold&&!prev;prev=hold;if(edge)me.dir=-me.dir;
+  const hold=myHold(),edge=hold&&!prev;prev=hold;
+  if(GUEST)return guestStep(dt,edge);
+  if(edge)me.dir=-me.dir;
   me.vx=me.dir*270;paddle(me,0,dt);
+  if(NET)hostPaddle(dt);else
   /* бот управляется так же, как игрок: едет сам и только меняет направление (с задержкой и запасом по сложности) */
-  {bot.cd-=dt;let tx=ball.x;if(ball.vy<0){const t=(ball.y-bot.y)/-ball.vy;tx=ball.x+ball.vx*t;const L=48,Rr=W-48;while(tx<L||tx>Rr){if(tx<L)tx=2*L-tx;if(tx>Rr)tx=2*Rr-tx}}
+  {if(!NET){bot.cd-=dt;let tx=ball.x;if(ball.vy<0){const t=(ball.y-bot.y)/-ball.vy;tx=ball.x+ball.vx*t;const L=48,Rr=W-48;while(tx<L||tx>Rr){if(tx<L)tx=2*L-tx;if(tx>Rr)tx=2*Rr-tx}}
     else tx=W/2+(ball.x-W/2)*.3;
     tx+=Math.sin(time*1.7)*[40,22,8][botLv];
     if(bot.cd<=0&&(tx-bot.x)*bot.dir<-[34,20,10][botLv]){bot.dir=-bot.dir;bot.cd=[.45,.25,.12][botLv]}
-    bot.vx=bot.dir*270;paddle(bot,0,dt)}
+    bot.vx=bot.dir*270;paddle(bot,0,dt)}}
+  if(NET)hostSend(dt);
   if(ball.hold>0){ball.hold-=dt;return}
   ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
   if(ball.x<40+R){ball.x=40+R;ball.vx=Math.abs(ball.vx)}
@@ -102,40 +114,104 @@ function update(dt){
     if(Math.sign(ball.vy)===-dirY&&Math.abs(ball.y-P.y)<PH+R+2&&Math.abs(ball.x-P.x)<PW+R){
       const k=clamp((ball.x-P.x)/(PW+R),-1,1),ang=k*1.0;ball.sp=Math.min(520,ball.sp+20);
       ball.vx=ball.sp*Math.sin(ang);ball.vy=dirY*ball.sp*Math.cos(ang);ball.y=P.y+dirY*(PH+R+2);hits++;
-      burst(ball.x,ball.y,['#fff3c4','#ffd23f'],6);
+      burst(ball.x,ball.y,['#fff3c4','#ffd23f'],6);send('fx',{t:'hit',x:ball.x,y:ball.y});
     }
   }
   const goal=ball.y<48?0:ball.y>H-48?1:-1; /* 0: пропустил бот (гол мне), 1: пропустил я */
   if(goal>=0){
     const mine=goal===0;sc[mine?0:1]++;burst(ball.x,ball.y,mine?['#9bd0f7','#fff3c4']:['#f8a79d','#fff3c4'],22);
-    msg=mine?'Гол!':'Пропустил';msgT=1.1;
-    if(sc[0]>=GOALS||sc[1]>=GOALS)return end();
+    msg=mine?'Гол!':'Пропустил';msgT=1.1;send('fx',{t:'goal',m:mine?1:0,x:ball.x,y:ball.y,sc:sc});
+    if(sc[0]>=GOALS||sc[1]>=GOALS){send('end',{sc:sc});return end()}
     serve(mine?-1:1);ball.hold=1;
   }
 }
 function end(){
-  state='over';const w=sc[0]>sc[1];
-  resEl.hidden=false;resEl.style.color=w?'#2b6aa6':'#a8372f';resEl.textContent=(w?'Победа ':'Поражение ')+sc[0]+':'+sc[1];
-  try{parent.postMessage({tw:'res',w:w?1:0,k:Math.min(sc[0],5)},'*')}catch(e){}
-  document.getElementById('go').textContent='Ещё раз';setTimeout(()=>{if(state==='over')menu.hidden=false},1300);
+  state='over';const a=GUEST?sc[1]:sc[0],b=GUEST?sc[0]:sc[1],w=a>b;
+  resEl.hidden=false;resEl.style.color=w?'#2b6aa6':'#a8372f';resEl.textContent=(w?'Победа ':'Поражение ')+a+':'+b;
+  try{parent.postMessage({tw:'res',w:w?1:0,k:Math.min(a,5)},'*')}catch(e){}
+  document.getElementById('go').textContent=NET?'Реванш':'Ещё раз';setTimeout(()=>{if(state==='over'){menu.hidden=false;lobby()}},1300);
 }
+/* ---------- онлайн: хост считает шайбу и счёт, гость ведёт свой танк сам ---------- */
+/* хост: танк гостя стоит там, где его прислал гость (с поправкой на задержку) */
+function hostPaddle(dt){
+  if(!remP)return;
+  const age=Math.min(.2,(performance.now()-remP.at)/1000),tx=clamp(remP.x+remP.dir*270*age,40+PW+4,W-40-PW-4);
+  bot.dir=remP.dir;bot.vx=bot.dir*270;
+  const d=tx-bot.x;bot.tread+=Math.abs(d)*.5;
+  bot.x=Math.abs(d)>90?tx:bot.x+d*Math.min(1,dt*22);
+}
+function hostSend(dt){
+  sendT-=dt;if(sendT>0)return;sendT=.045;
+  send('pb',{x:me.x,d:me.dir,bx:ball.x,by:ball.y,vx:ball.vx,vy:ball.vy,h:ball.hold>0?ball.hold:0,sp:ball.sp,hits,sc,t:time});
+}
+/* гость: считает только свой танк (он «верхний» у хоста, но на экране гостя поле повёрнуто), шайбу берёт у хоста */
+function guestStep(dt,edge){
+  if(edge)bot.dir=-bot.dir;
+  bot.vx=bot.dir*270;paddle(bot,0,dt);
+  if(bT){
+    const age=Math.min(.2,(performance.now()-bT.at)/1000),tx=clamp(bT.x+bT.d*270*age,40+PW+4,W-40-PW-4),d=tx-me.x;
+    me.dir=bT.d;me.tread+=Math.abs(d)*.5;me.x=Math.abs(d)>90?tx:me.x+d*Math.min(1,dt*22);
+  }
+  if(ball.hold>0){ball.hold-=dt}
+  else{
+    ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
+    if(ball.x<40+R){ball.x=40+R;ball.vx=Math.abs(ball.vx)}
+    if(ball.x>W-40-R){ball.x=W-40-R;ball.vx=-Math.abs(ball.vx)}
+  }
+  if(bT&&bT.fresh){ /* поправка к хосту: плавно, а при большом расхождении сразу */
+    bT.fresh=0;const age=Math.min(.12,(performance.now()-bT.at)/1000),h=bT.h>0,tx=bT.bx+(h?0:bT.vx*age),ty=bT.by+(h?0:bT.vy*age);
+    if(Math.hypot(tx-ball.x,ty-ball.y)>50)ball.x=tx,ball.y=ty;else{ball.x+=(tx-ball.x)*.6;ball.y+=(ty-ball.y)*.6}
+    ball.vx=bT.vx;ball.vy=bT.vy;ball.sp=bT.sp;ball.hold=bT.h;hits=bT.hits;sc=bT.sc;
+  }
+  sendT-=dt;if(sendT<=0){sendT=.045;send('pp',{x:bot.x,d:bot.dir})}
+}
+/* вид гостя повёрнут на 180°: он тоже внизу */
+
 function draw(){
   g.setTransform(2,0,0,2,0,0);hudBar();
   g.fillStyle='#2b3a2f';g.font='800 22px '+FONT;g.textAlign='center';g.textBaseline='middle';
-  g.fillText('Ты '+sc[0]+' : '+sc[1]+' Бот',W/2,20);g.font='800 12px '+FONT;g.fillText('Ударов в розыгрыше: '+hits,W/2,42);
-  g.save();g.translate(0,HUD);drawField();
+  g.fillText('Ты '+(GUEST?sc[1]:sc[0])+' : '+(GUEST?sc[0]:sc[1])+' '+oname,W/2,20);g.font='800 12px '+FONT;g.fillText('Ударов в розыгрыше: '+hits,W/2,42);
+  g.save();g.translate(0,HUD);if(GUEST){g.translate(W,H);g.rotate(Math.PI)}drawField();
   if(state!=='menu'){
     g.setLineDash([10,10]);g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=3;g.beginPath();g.moveTo(40,H/2);g.lineTo(W-40,H/2);g.stroke();g.setLineDash([]);
     circ(W/2,H/2,46,null,'rgba(255,255,255,.6)',3);
-    drawTank(bot.x,bot.y,bot.a,bot.tread,PAL[1]);drawTank(me.x,me.y,me.a,me.tread,twSkin(PAL[0]));
+    if(GUEST){drawTank(me.x,me.y,me.a,me.tread,rp||PAL[1]);drawTank(bot.x,bot.y,bot.a,bot.tread,twSkin(PAL[0]))}
+    else{drawTank(bot.x,bot.y,bot.a,bot.tread,rp||PAL[1]);drawTank(me.x,me.y,me.a,me.tread,twSkin(PAL[0]))}
     g.fillStyle='rgba(0,0,0,.16)';g.beginPath();g.ellipse(ball.x+4,ball.y+6,R,R*.8,0,0,7);g.fill();
     circ(ball.x,ball.y,R,'#ffd23f','#a8761a',3);circ(ball.x-4.5,ball.y-4.5,4.5,'#fff3c4');
     for(const p of parts){const k=Math.max(0,p.life/p.max);g.globalAlpha=Math.min(1,k*1.6);circ(p.x,p.y,p.r*(.4+.6*k),p.col)}g.globalAlpha=1;
+    if(GUEST){g.restore();g.save();g.translate(0,HUD)}
     if(msgT>0)bigText(msg,H/2-70,28);
   }
   g.restore();
 }
-document.getElementById('go').addEventListener('click',start);
+const goB=document.getElementById('go'),stEl=document.getElementById('st'),botsEl=document.getElementById('bots');
+function lobby(){
+  if(state==='play')return;
+  const room=N&&N.active('pong');
+  botsEl.hidden=!!room;stEl.hidden=!room;
+  if(!room){goB.disabled=false;goB.textContent='Играть';return}
+  const Pl=N.players(),host=N.host();
+  stEl.innerHTML='Комната <b>'+N.code()+'</b>. В комнате: '+Pl.map(p=>String(p.name).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')).join(', ')+(Pl.length<2?'<br>Ждём второго игрока: позови друга или дай ему код.':'');
+  goB.disabled=!host||Pl.length<2;
+  goB.textContent=!host?'Ждём, пока хост начнёт':Pl.length<2?'Ждём соперника':(resEl.hidden?'Начать игру':'Реванш');
+}
+goB.addEventListener('click',()=>{
+  resEl.hidden=true;
+  if(N&&N.active('pong')){if(!N.host()||N.players().length<2)return;N.send('go',{});start(true)}
+  else start(false);
+});
+if(N)N.bind({
+  players:()=>{lobby();if(NET&&state==='play'&&N.players().length<2){state='over';resEl.hidden=false;resEl.style.color='#2b6aa6';resEl.textContent='Соперник вышел: победа';try{parent.postMessage({tw:'res',w:1,k:0},'*')}catch(e){}setTimeout(()=>{menu.hidden=false;lobby()},1400)}},
+  go:()=>{if(state!=='play'){resEl.hidden=true;start(true)}},
+  pp:m=>{if(NET&&!GUEST)remP={x:m.x,dir:m.d,at:performance.now()}},
+  pb:m=>{if(NET&&GUEST&&state==='play'){m.at=performance.now();m.fresh=1;bT=m}},
+  fx:m=>{if(!NET||state!=='play')return;
+    if(m.t==='hit')burst(m.x,m.y,['#fff3c4','#ffd23f'],6);
+    else if(m.t==='goal'){const mine=GUEST?!m.m:!!m.m;burst(m.x,m.y,mine?['#9bd0f7','#fff3c4']:['#f8a79d','#fff3c4'],22);msg=mine?'Гол!':'Пропустил';msgT=1.1;if(GUEST&&m.sc)sc=m.sc}},
+  end:m=>{if(NET&&GUEST&&state==='play'){if(m.sc)sc=m.sc;end()}}
+});
+setInterval(lobby,1000);lobby();
 let last=0;function loop(ts){const dt=Math.min(.033,(ts-last)/1000||0);last=ts;update(dt);draw();requestAnimationFrame(loop)}
 fit();requestAnimationFrame(loop);
 
