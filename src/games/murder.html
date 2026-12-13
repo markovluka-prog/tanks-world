@@ -30,10 +30,6 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
 .stats b{float:right}
 .pills{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
 .pill{background:#5fbf5a;color:#fff;border-radius:99px;padding:3px 9px;font-size:12px;text-shadow:0 1px 0 rgba(0,0,0,.25)}
-#sneakBtn{touch-action:manipulation;position:absolute;right:12px;bottom:12px;flex:none;z-index:2;min-width:132px;padding:10px 12px;font-size:14px;box-shadow:0 3px 0 #8a7340}
-#sneakBtn[hidden]{display:none}
-#pulseBtn{touch-action:manipulation;position:absolute;left:12px;bottom:12px;flex:none;z-index:2;min-width:110px;padding:10px 12px;font-size:14px;box-shadow:0 3px 0 #8a7340}
-#pulseBtn[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
 #menu .card{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 </style>
@@ -42,8 +38,6 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
 <div id="app">
   <div id="stage">
     <canvas id="c"></canvas>
-    <button class="chip" id="sneakBtn" hidden>Красться: выкл</button>
-    <button class="chip" id="pulseBtn" hidden>Импульс</button>
     <div id="menu"><div class="card">
       <div class="title" id="ttl">Zero Alarm</div>
       <div id="sub">Проберись в хранилище, возьми ключ-карту и разминируй бомбу. Не попадайся камерам, лазерам и часовым.</div>
@@ -57,7 +51,7 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
       <button class="btn" id="go">Играть</button>
       <button class="chip" id="sndBtn">Звук: вкл</button>
       <button class="chip" id="homeBtn" onclick="parent.postMessage('home','*')">← Главное меню</button>
-      <div class="kh">Держи экран или Пробел: танк едет. Отпусти: крутится.<br>Красться: двойной тап (или кнопка справа внизу, или C). Тихо, но медленно.<br>Импульс: кнопка слева внизу (или B). Глушит камеру и слепит часового.<br>Бомба: встань рядом и не жми.</div>
+      <div class="kh">Держи экран или Пробел: танк едет. Отпусти: крутится.<br>Двойной тап (или B): выстрел глушит камеру и слепит часового, но шумит.<br>Бомба: встань рядом и не жми.</div>
     </div></div>
   </div>
 </div>
@@ -86,7 +80,7 @@ const grid=[],freeCells=[],decor=[],fieldCache=new Map(),GP=[],GS={open:false};
 let tanks=[],bullets=[],parts=[],banners=[],guards=[],cams=[],lasers=[],bonuses=[];
 let state='menu',stateT=0,time=0,shake=0,playT=0,winner='',winMsg='',timeLeft=0,maxLives=0,cardGot=false,defuse=0,alarmT=0,empT=0,bonusT=0,bonusAt=20,caughtN=0,lastSnd=0;
 let bomb={x:0,y:0},card={x:0,y:0};
-let player=null,selMap='vault',theme=null,selSneak=false;
+let player=null,selMap='vault',theme=null;
 const cam={x:(WW-VW)/2,y:WH-VH};
 const DEF_NEED=6;
 let stats={shots:0,caught:0,cams:0,def:0};
@@ -97,7 +91,6 @@ let touchHold=false;
 addEventListener('keydown',e=>{
   if(state!=='menu'&&['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter'].includes(e.code))e.preventDefault();
   if(e.code==='KeyB'&&!e.repeat)keyThrow=true;
-  if(e.code==='KeyC'&&!e.repeat&&state!=='menu')toggleSneak();
   down.add(e.code);
 });
 let keyThrow=false;
@@ -125,18 +118,12 @@ const chipGroup=(attr,fn)=>menu.querySelectorAll('['+attr+']').forEach(b=>b.addE
   fn(b.getAttribute(attr));audioInit();sfx('click');
 }));
 chipGroup('data-map',v=>{selMap=v;makeGrid()});
-const sndBtn=document.getElementById('sndBtn'),sneakBtn=document.getElementById('sneakBtn');
+const sndBtn=document.getElementById('sndBtn');
 function sndLabel(){sndBtn.textContent='Звук: '+(soundOn?'вкл':'выкл')}
 sndBtn.addEventListener('click',()=>{
   soundOn=!soundOn;try{localStorage.setItem('tanksnd',soundOn?'1':'0')}catch(e){}
   sndLabel();audioInit();if(!soundOn)music(false);else sfx('click');
 });
-function sneakLabel(){sneakBtn.textContent='Красться: '+(selSneak?'вкл':'выкл');sneakBtn.classList.toggle('on',selSneak)}
-function toggleSneak(){selSneak=!selSneak;sneakLabel();sfx('click')}
-sneakBtn.addEventListener('click',toggleSneak);
-const pulseBtn=document.getElementById('pulseBtn');
-pulseBtn.addEventListener('click',()=>{if(state==='play')keyThrow=true});
-const sneakNow=()=>selSneak||down.has('ShiftLeft')||down.has('ShiftRight');
 function holdNow(){
   if(touchHold)return true;
   for(const c of ['Space','Enter','KeyF','KeyW','ArrowUp'])if(down.has(c))return true;
@@ -414,7 +401,6 @@ function spawnPos(i){
 }
 function startMatch(){
   audioInit();music(true);
-  selSneak=false;sneakLabel();
   makeGrid();
   const M=curMap();
   tanks=[];for(let i=0;i<4;i++)tanks.push(mkTank(i));
@@ -632,10 +618,10 @@ function stepPlayer(t,dt){
   if(t.caught>0){t.mv=false;return}
   if(edge){
     t.dir=-t.dir;
-    if(time-t.lastPress<0.32){if(t===player)toggleSneak();t.lastPress=-9}else t.lastPress=time;
+    if(time-t.lastPress<0.32){thr=true;t.lastPress=-9}else t.lastPress=time;
   }
   if(thr&&human)fireGun(t);
-  if(t===player)t.sneak=sneakNow();
+  if(t===player)t.sneak=false;
   const sp=t.sneak?72:150,ox=t.x,oy=t.y;
   if(hold){t.x+=Math.cos(t.a)*sp*dt;t.y+=Math.sin(t.a)*sp*dt}
   else t.a+=3.0*t.dir*dt;
@@ -844,7 +830,6 @@ function showResults(){
     '<div class="stats">'+row('Тебя заметили',stats.caught)+row('Заметили всех',caughtN)+row('Камер выключено',stats.cams)+row('Осталось, с',Math.ceil(timeLeft))+row('Попыток осталось',player.lives)+row('Импульсов',stats.shots)+'</div>'+
     (aw.length?'<div class="pills">'+aw.map(a=>'<span class="pill">'+a+'</span>').join('')+'</div>':'')+
     '<div class="kh" style="display:block">Всего побед: '+rec.wins+' из '+rec.games+', звёзд: '+rec.stars+'</div>';
-  sneakBtn.hidden=true;pulseBtn.hidden=true;
 }
 
 /* ---------- рисование ---------- */
@@ -1101,8 +1086,7 @@ function bar(x,y,w,label,k,col){
 function drawAbility(){
   if(!player||state==='menu')return;
   const y=VH-26;
-  bar(VW/2-118,y,112,'Импульс '+(player.cd>0?player.cd.toFixed(1):'готов'),1-clamp(player.cd/1.6,0,1),'#4f9fe0');
-  bar(VW/2+6,y,112,player.sneak?'Крадёшься':'Бег',player.sneak?1:.25,player.sneak?'#5fbf5a':'#f3c33a');
+  bar(VW/2-80,y,160,'Выстрел '+(player.cd>0?player.cd.toFixed(1):'готов'),1-clamp(player.cd/1.6,0,1),'#4f9fe0');
   let obj;
   if(!cardGot)obj='Найди ключ-карту: она откроет ворота';
   else if(Math.hypot(player.x-bomb.x,player.y-bomb.y)<60)obj='Стой у бомбы и не жми: идёт разминирование';
@@ -1218,14 +1202,12 @@ let last=0;
 function loop(ts){
   const dt=Math.min(0.033,(ts-last)/1000||0);last=ts;
   update(dt);
-  sneakBtn.hidden=pulseBtn.hidden=state==='menu'||state==='over';
   draw();
   requestAnimationFrame(loop);
 }
 makeGrid();
 fit();
 sndLabel();
-sneakLabel();
 requestAnimationFrame(loop);
 addEventListener('keydown',function(e){if(e.code==='Escape')parent.postMessage('home','*')});
 </script>
