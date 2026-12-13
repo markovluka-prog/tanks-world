@@ -80,12 +80,12 @@ function botHold(T,E,dt){
     B.mode='';
   }
   const dx=E.x-T.x,dy=E.y-T.y;let da=Math.atan2(dy,dx)-T.a;da=Math.atan2(Math.sin(da),Math.cos(da));
-  const tol=[.16,.1,.06][lv],los=clearLine(T.x,T.y,E.x,E.y);
-  if(lv>0&&B.react<=0)for(const b of bullets){ /* уходим с линии огня */
+  const tol=[.14,.1,.07][lv],los=clearLine(T.x,T.y,E.x,E.y);
+  if(B.react<=0)for(const b of bullets){ /* уходим с линии огня */
     if(b.o===T.i)continue;const d=Math.hypot(b.x-T.x,b.y-T.y);
-    if(d<110&&(b.vx*(T.x-b.x)+b.vy*(T.y-b.y))>0&&Math.abs(((b.x-T.x)*b.vy-(b.y-T.y)*b.vx)/440)<26){B.mode='drive';B.t=.35;B.react=.4;return true}
+    if(d<110&&(b.vx*(T.x-b.x)+b.vy*(T.y-b.y))>0&&Math.abs(((b.x-T.x)*b.vy-(b.y-T.y)*b.vx)/440)<26){B.mode='drive';B.t=.35;B.react=[.5,.3,.12][lv];return true}
   }
-  if(los&&Math.abs(da)<tol&&da*T.dir>=0&&T.ammo>=1&&T.cd<=0&&B.react<=0){B.mode='tap';B.t=.08;B.react=[1.3,.8,.45][lv]+Math.random()*.4;return true}
+  if(los&&Math.abs(da)<tol&&da*T.dir>=0&&T.ammo>=1&&T.cd<=0&&B.react<=0){B.mode='tap';B.t=.08;B.react=[.8,.45,.2][lv]+Math.random()*.2;return true}
   if(!los&&Math.abs(da)<.5&&Math.random()<dt*1.5){B.mode='drive';B.t=.5;return true}
   if(Math.abs(da)>1.3&&da*T.dir<0&&T.ammo>=1&&T.cd<=0){B.mode='tap';B.t=.08;return true} /* крутимся не туда: разворот */
   return false;
@@ -107,7 +107,7 @@ function start(net){
   BOXES=BOX0.map(([x,y,s])=>({x,y,s,hp:0,dead:false}));
   state='play';menu.hidden=true;time=0;over=0;P=[mk(0),mk(1)];bullets=[];parts=[];msgT=0;say('Дуэль!');sendT=0;
   for(const T of P)T.mine=NET?T.i===my:T.i===0;
-  if(!NET)P[1].bot={mode:'',t:0,react:1.2};
+  if(!NET)P[1].bot={mode:'',t:0,react:.8};
   rp=null;if(NET){const o=N.players().find(p=>p.id!==N.me());if(o&&o.skin&&o.skin.p)rp=Object.assign({},PAL[1],o.skin.p)}
   if(NET)P[my].prev=true;
 }

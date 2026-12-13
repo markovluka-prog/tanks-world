@@ -660,7 +660,13 @@ function stepBot(t,dt){
   t.unT-=dt;t.iD=null;t.mv=false;
   if(t.out||t.caught>0){t.vh=false;return}
   if(t.delay>0){t.delay-=dt;t.sneak=true;return}
-  const goal=cardGot?bomb:card;
+  let goal=cardGot?bomb:card;
+  if(Math.hypot(goal.x-t.x,goal.y-t.y)>140){
+    /* ближний бонус по пути: заберём, если на него сейчас никто не смотрит */
+    let bb=null,bd=260;
+    for(const b of bonuses){const q=Math.hypot(b.x-t.x,b.y-t.y);if(q<bd&&!watchedAt(b.x,b.y,.3)&&!tanks.some(o=>o!==t&&!o.out&&Math.hypot(o.x-b.x,o.y-b.y)<q-20)){bd=q;bb=b}}
+    if(bb)goal=bb;
+  }
   const d=Math.hypot(goal.x-t.x,goal.y-t.y);
   let D;
   if(t.unT>0)D=t.unAng;
@@ -683,6 +689,11 @@ function stepBot(t,dt){
     const blocked=look(D);
     if(blocked&&t.patience<7){t.patience+=dt;t.sneak=true;return}
     if(!blocked)t.patience=0;
+  }
+  /* камера прямо по курсу и близко: сбиваем импульсом */
+  if(t.cd<=0)for(const c of cams){
+    if(c.off>0)continue;const q=Math.hypot(c.x-t.x,c.y-t.y);
+    if(q<210&&Math.abs(wrap(Math.atan2(c.y-t.y,c.x-t.x)-t.a))<.2&&clearLine(t.x,t.y,c.x,c.y)){fireGun(t);break}
   }
   t.iD=D;
   t.st+=dt;

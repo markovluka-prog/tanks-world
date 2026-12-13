@@ -434,6 +434,7 @@ function startRound(){
   }
   barrels=barrelsAll.slice();barrels.forEach(b=>{b.chk=false});
   bonuses.forEach(b=>{b.on=true;b.cd=0});
+  bonuses.slice().sort(()=>Math.random()-.5).slice(3).forEach(b=>{b.on=false;b.cd=6+Math.random()*8});
   bullets=[];noises=[];stones=[];banners=[];parts=[];rFound=0;
   state='intro';stateT=0;lastCount=-1;
   roundMsg='Раунд '+round+' из 2: '+(hidersTeam===0?'вы прячетесь':'вы ищете');
@@ -514,7 +515,7 @@ function applyBonus(t,ty){
 }
 function updateBonuses(dt){
   for(const b of bonuses){
-    if(!b.on){b.cd-=dt;if(b.cd<=0)b.on=true;continue}
+    if(!b.on){b.cd-=dt;if(b.cd<=0&&bonuses.filter(x=>x.on).length<3)b.on=true;continue}
     for(const t of tanks){
       if(t.out||!bonusOk(t,b.type)||Math.hypot(t.x-b.x,t.y-b.y)>24)continue;
       applyBonus(t,b.type);b.on=false;b.cd=18;break;
