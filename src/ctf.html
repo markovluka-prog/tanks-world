@@ -1113,7 +1113,7 @@ function update(dt){
     bonusT-=dt;
     if(bonusT<=0){
       bonusT=mode==='chaos'?3+Math.random()*2:6+Math.random()*3;
-      if(bonuses.length<(mode==='chaos'?9:5)){
+      if(bonuses.length<3){
         const lead=score[0]-score[1],tr=lead>0?1:lead<0?0:undefined;
         const p=randomFree(tr);if(p)addBonus(p[0],p[1]);
       }
