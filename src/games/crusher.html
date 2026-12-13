@@ -803,7 +803,8 @@ function stepBot(e,dt){
 
 /* ---------- results ---------- */
 function showResults(){
-  const won=winner===0,place=stats.place,acc=stats.shots?Math.round(stats.hits/stats.shots*100):0;
+  stats.place=1+tanks.filter(t=>t!==player&&RANK(t)>RANK(player)).length;
+  const won=champ===player.id,place=stats.place,acc=stats.shots?Math.round(stats.hits/stats.shots*100):0;
   const st=place===1?3:place<=3?2:place===4?1:0;
   const aw=[];
   if(won)aw.push('Победитель');

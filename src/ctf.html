@@ -928,7 +928,7 @@ function botMines(e,tg,bd,hold){
 }
 
 function showResults(){
-  const won=winner===0,acc=stats.shots?Math.round(stats.hits/stats.shots*100):0;
+  const won=winner===(player.team||0),acc=stats.shots?Math.round(stats.hits/stats.shots*100):0;
   const st=1+(won?1:0)+((stats.kills>=3||stats.caps>=1)?1:0);
   const aw=[];
   if(stats.caps>=1)aw.push('Захватчик');

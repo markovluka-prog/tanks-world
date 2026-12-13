@@ -845,7 +845,7 @@ function stepBot(e,dt){
 
 /* ---------- results ---------- */
 function showResults(){
-  const won=winner===0;
+  const won=winner===(player.team||0);
   const st=1+(won?1:0)+(stats.goals>=1?1:0);
   const aw=[];
   if(stats.goals>=1)aw.push('Бомбардир');

@@ -816,7 +816,8 @@ function stepBot(e,dt){
 
 /* ---------- results ---------- */
 function showResults(){
-  const won=winner===0,place=stats.place,n=tanks.length;
+  const ord=tanks.slice().sort(better);stats.place=1+ord.indexOf(player);
+  const won=ord[0]===player,place=stats.place,n=tanks.length;
   const st=place===1?3:place<=3?2:place===4?1:0;
   const aw=[];
   if(won)aw.push('Победитель');

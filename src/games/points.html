@@ -668,7 +668,7 @@ function stepBot(e,dt){
 }
 
 function showResults(){
-  const won=winner===0,acc2=stats.shots?Math.round(stats.hits/stats.shots*100):0;
+  const won=winner===(player.team||0),acc2=stats.shots?Math.round(stats.hits/stats.shots*100):0;
   const st=1+(won?1:0)+((stats.kills>=3||stats.caps>=2)?1:0);
   const aw=[];
   if(stats.caps>=2)aw.push('Захватчик');

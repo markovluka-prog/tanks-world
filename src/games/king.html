@@ -662,7 +662,7 @@ function stepBot(e,dt){
 }
 
 function showResults(){
-  const won=winner===0,acc=stats.shots?Math.round(stats.hits/stats.shots*100):0;
+  const won=winner===(player.team||0),acc=stats.shots?Math.round(stats.hits/stats.shots*100):0;
   const hs=Math.round(stats.hill);
   const st=1+(won?1:0)+((stats.kills>=3||hs>=20)?1:0);
   const aw=[];
