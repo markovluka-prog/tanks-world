@@ -60,6 +60,7 @@ function beep(f0,f1,d,type,v){if(!AC)return;const t=AC.currentTime,o=AC.createOs
 function soundOn(){try{return localStorage.getItem('tanksnd')!=='0'}catch(e){return true}}
 function sfx(n){if(!soundOn())return;if(n==='break'){beep(1800,200,.25,'square',.07);beep(900,90,.3,'sawtooth',.05)}else if(n==='hit')beep(180,60,.2,'sine',.2);else if(n==='step')beep(900,1200,.06,'triangle',.05);else if(n==='win'){beep(523,1047,.4,'triangle',.15)}else beep(330,150,.4,'triangle',.15)}
 function say(t){msg=t;msgT=1.6}
+function sayFor(t,a,b){say(twRel('tank',tanks.indexOf(t),a,b===undefined?'':b))}
 function build(){
   rows=[];plats=[];barrels=[];
   let y=0;
@@ -94,7 +95,8 @@ const rowAt=y=>rows.findIndex(r=>y>=r.y0&&y<r.y1);
 function shards(x,y){for(let i=0;i<14;i++){const a=Math.random()*7,v=40+Math.random()*120;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:2+Math.random()*4,life:.6,col:i%2?'#d9f4ff':'#9fd9f2'})}}
 function drop(t){
   t.fall=1;sfx('break');shards(t.x,t.y);
-  if(t===player){falls++;say('Стекло треснуло!')}
+  if(t===player)falls++;
+  if(t===player||t.net)sayFor(t,'Стекло треснуло!')
 }
 function botDrive(t,dt){
   const spd=[115,150,178][botLv];
@@ -142,7 +144,7 @@ function stepTank(t,dt){
     if(side!==r.safe){r.broken=true;r.known=true;drop(t);return}
     if(!r.known&&Math.abs(t.y-(r.y0+r.y1)/2)<30){r.known=true;if(t===player)sfx('step')}
   }
-  for(const p of plats)if(t.y>p.y0+20&&t.y<p.y1-20&&p.y1<t.cpy){t.cpx=t.x;t.cpy=p.y1-28;if(t===player)say('Площадка сохранена')}
+  for(const p of plats)if(t.y>p.y0+20&&t.y<p.y1-20&&p.y1<t.cpy){t.cpx=t.x;t.cpy=p.y1-28;if(t===player||t.net)sayFor(t,'Площадка сохранена')}
   if(!t.inv)for(const b of barrels)if(Math.hypot(b.x-t.x,b.y-t.y)<31){
     /* бочка сбивает и откатывает назад */
     t.stun=.7;t.inv=1.4;sfx('hit');
@@ -152,7 +154,7 @@ function stepTank(t,dt){
   }
   if(t.y<finishY){
     t.done=playT;place++;t.place=place;
-    if(t!==player)say(t.name+' на финише!');
+    sayFor(t,'',t.name+' на финише!');
     if(!tanks.some(a=>(a===player||a.net)&&!a.done))finish();
   }
 }

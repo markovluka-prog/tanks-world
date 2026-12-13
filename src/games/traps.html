@@ -352,6 +352,7 @@ function makeGrid(){
   pairs.sort(()=>Math.random()-.5).slice(0,mode==='barrels'?3:2).forEach(([i,j])=>{barrels[i].dead=barrels[j].dead=true});
   const seen=new Set();
   bonT.forEach((b,i)=>{bonuses.push({x:b.x,y:b.y,type:types[Math.floor(i/2)%4],on:true,cd:0})});
+  bonuses.forEach((b,i)=>{if(i>=3){b.on=false;b.cd=25+i*15}});
   barrelsAll=barrels.slice();
   decor=[];
   for(let i=0;i<120;i++)decor.push({x:Math.random()*WW,y:Math.random()*WH,s:2+Math.random()*3});
@@ -385,6 +386,7 @@ function puff(x,y,col){
   }
 }
 function banner(txt,team){banners.push({txt,team,t:2});if(banners.length>3)banners.shift()}
+function bn(t,a,b){return twRel('tank',tanks.indexOf(t),a,b===undefined?'':b)}
 
 /* ---------- tanks & rounds ---------- */
 function mkTank(team,slot,kind){
@@ -422,7 +424,7 @@ function startRound(){
   bonuses.forEach(b=>{b.on=true;b.cd=0});
   bullets=[];noises=[];stones=[];banners=[];parts=[];rFound=0;traps=[];smokes=[];
   state='intro';stateT=0;lastCount=-1;
-  roundMsg='Раунд '+round+' из 2: '+(hidersTeam===0?'вы прячетесь':'вы ищете')+(comeback?(hidersTeam===0?' (+1 ловушка вам)':' (+1 ловушка врагам)'):'');
+  roundMsg=twRel('team',hidersTeam,'Раунд '+round+' из 2: вы прячетесь'+(comeback?' (+1 ловушка вам)':''),'Раунд '+round+' из 2: вы ищете'+(comeback?' (+1 ловушка врагам)':''));
   cam.x=clamp(player.x-VW/2,0,WW-VW);cam.y=clamp(player.y-VH/2,0,WH-VH);
 }
 function endRound(){
@@ -431,7 +433,7 @@ function endRound(){
   const fallen=tanks.filter(t=>t.team!==hidersTeam&&t.out).length;
   roundMsg='Найдено: '+rFound+' из 3. Спаслись: '+alive.length+(fallen?'. Ловушки: '+fallen:'');
   state='roundEnd';stateT=0;
-  sfx(rFound>=3?(hidersTeam===0?'lose':'win'):(fallen>=3?(hidersTeam===0?'win':'lose'):'whistle'));
+  sfx(rFound>=3?(player.team===hidersTeam?'lose':'win'):(fallen>=3?(player.team===hidersTeam?'win':'lose'):'whistle'));
 }
 
 /* ---------- vision ---------- */
@@ -456,7 +458,7 @@ function enterDisguise(t){
   if(state==='seek')for(const s of tanks){
     if(s.role==='seeker'&&!s.out&&s.team!==t.team&&inCone(s,t)){t.exposed=6;break}
   }
-  if(t.exposed>0&&t===player)banner('Заметили превращение!',1-t.team);
+  if(t.exposed>0&&(t===player||t.net))banner(bn(t,'Заметили превращение!'),1-t.team);
   t.dis=true;t.disT=60;puff(t.x,t.y,'#d6c28c');sfx('poof',t.x,t.y);if(t===player)stats.disguises++}
 function exitDisguise(t){t.dis=false;t.rolling=false;t.disCD=t.kind==='player'?0:2.5;puff(t.x,t.y,'#d6c28c');sfx('poof',t.x,t.y)}
 function throwStone(t){
@@ -498,14 +500,14 @@ function bonusOk(t,ty){return ty==='speed'||(ty==='radar'?t.role==='seeker':t.ro
 function applyBonus(t,ty){
   if(ty==='speed')t.spT=7;else if(ty==='ghost')t.ghT=6;else if(ty==='shield')t.sh=true;else t.rdT=6;
   puff(t.x,t.y,BON[ty].c);sfx('bonus',t.x,t.y);
-  if(t===player)banner(BON[ty].n,t.team);
+  if(t===player||t.net)banner(bn(t,BON[ty].n),t.team);
 }
 function updateBonuses(dt){
   for(const b of bonuses){
-    if(!b.on){b.cd-=dt;if(b.cd<=0)b.on=true;continue}
+    if(!b.on){b.cd-=dt;if(b.cd<=0&&bonuses.filter(x=>x.on).length<3)b.on=true;continue}
     for(const t of tanks){
       if(t.out||!bonusOk(t,b.type)||Math.hypot(t.x-b.x,t.y-b.y)>24)continue;
-      applyBonus(t,b.type);b.on=false;b.cd=18;break;
+      applyBonus(t,b.type);b.on=false;b.cd=b.type==='speed'?45:75;break;
     }
   }
 }
@@ -540,12 +542,12 @@ function detonate(bar,b,depth=0){
 function foundHider(t,b){
   if(t.sh){
     t.sh=false;puff(t.x,t.y,'#9fd0f5');sparks(t.x,t.y,'#9fd0f5');sfx('poof',t.x,t.y);
-    if(t===player)banner('Щит спас тебя!',t.team);
+    if(t===player||t.net)banner(bn(t,'Щит спас тебя!'),t.team);
     return;
   }
   t.out=true;t.dis=false;rFound++;score[b.team]++;
   explode(t.x,t.y,true);puff(t.x,t.y,'#fff');sfx('found',t.x,t.y);
-  banner(t===player?'Тебя нашли!':(t.team===0?'Нашли нашего!':'Найден!'),b.team);
+  banner(bn(t,'Тебя нашли!',twRel('team',t.team,'Нашли нашего!','Найден!')),b.team);
   if(b.o===player){stats.found++;stats.hits++}
   if(t===player){stats.caught++;shake=Math.max(shake,6)}
 }
@@ -596,7 +598,7 @@ function placeTrap(t){
   const ty=TRAP_ORDER[t.placed];
   traps.push({x:t.x,y:t.y,type:ty,team:t.team,owner:t,a:Math.random()*6.28});
   t.placed++;puff(t.x,t.y,'#d6c28c');sfx('trap',t.x,t.y);
-  if(t===player){stats.traps++;banner('Поставлено: '+TRAP_N[ty],t.team)}
+  if(t===player||t.net){if(t===player)stats.traps++;banner(bn(t,'Поставлено: '+TRAP_N[ty]),t.team)}
   return true;
 }
 function trapBtn(){
@@ -612,7 +614,7 @@ function springTrap(tr,s){
   const i=traps.indexOf(tr);if(i<0)return;traps.splice(i,1);
   if(tr.type==='smoke'){
     smokes.push({x:tr.x,y:tr.y,t:0});puff(tr.x,tr.y,'#b8b8b0');puff(tr.x,tr.y,'#9a9a94');sfx('poof',tr.x,tr.y);
-    if(s){s.blindT=4;banner(s===player?'Дым! Ничего не видно':'Дымовая завеса!',tr.team)}
+    if(s){s.blindT=4;banner(bn(s,'Дым! Ничего не видно','Дымовая завеса!'),tr.team)}
     return;
   }
   const R=tr.type==='bomb'?100:tr.type==='mine'?55:22;
@@ -621,8 +623,9 @@ function springTrap(tr,s){
   const vs=new Set();if(s)vs.add(s);
   if(tr.type!=='spike')for(const t of tanks)if(!t.out&&t.role==='seeker'&&t.team!==tr.team&&Math.hypot(t.x-tr.x,t.y-tr.y)<R)vs.add(t);
   let n=0;
-  for(const v of vs){if(v.out)continue;killSeeker(v,tr);n++}
-  if(n)banner(player.out&&vs.has(player)?'Ты попал в ловушку!':(tr.team===player.team?'Наша ловушка сработала!':'Враг попал в ловушку!'),tr.team);
+  let tm=twRel('team',tr.team,'Наша ловушка сработала!','Враг попал в ловушку!');
+  for(const v of vs){if(v.out)continue;killSeeker(v,tr);n++;tm=twRel('tank',tanks.indexOf(v),'Ты попал в ловушку!',tm)}
+  if(n)banner(tm,tr.team);
 }
 function defuse(tr,b){
   if(traps.indexOf(tr)<0)return;
@@ -630,8 +633,8 @@ function defuse(tr,b){
   traps.splice(traps.indexOf(tr),1);
   if(tr.type==='smoke')puff(tr.x,tr.y,'#b8b8b0');else sparks(tr.x,tr.y,'#fff3c4');
   sfx('defuse',tr.x,tr.y);
-  if(b.o===player){stats.defused++;banner('Ловушка обезврежена!',b.team)}
-  else if(tr.team===player.team)banner('Нашу ловушку обезвредили',b.team);
+  if(b.o===player)stats.defused++;
+  banner(twRel('tank',tanks.indexOf(b.o),'Ловушка обезврежена!',twRel('team',tr.team,'Нашу ловушку обезвредили','')),b.team);
 }
 function updateTraps(dt){
   for(let i=smokes.length-1;i>=0;i--){smokes[i].t+=dt;if(smokes[i].t>6)smokes.splice(i,1)}
@@ -992,7 +995,7 @@ function update(dt){
       if(t.role==='hider')foundHider(t,{team:1-t.team,o:null});
       else{
         t.out=true;score[1-t.team]++;explode(t.x,t.y,true);sfx('found',t.x,t.y);
-        banner(t===player?'Ты налетел на шипы!':'Налетел на шипы!',1-t.team);
+        banner(bn(t,'Ты налетел на шипы!','Налетел на шипы!'),1-t.team);
         if(t===player){stats.caught++;shake=12}
       }
     }
@@ -1019,9 +1022,10 @@ function update(dt){
 }
 function showResults(){
   const win=score[0]>score[1]?0:score[1]>score[0]?1:2;
-  winMsg=win===2?'Ничья':(win===0?'Победа!':'Поражение');
-  sfx(win===0?'win':'lose');
-  const st=1+(win===0?1:0)+((stats.tkills>=1||stats.found>=1||stats.survived>=1)?1:0);
+  winMsg=twTeamWin(win);
+  const pw=win===2?2:(win===player.team?0:1);
+  sfx(pw===0?'win':'lose');
+  const st=1+(pw===0?1:0)+((stats.tkills>=1||stats.found>=1||stats.survived>=1)?1:0);
   const aw=[];
   if(stats.tkills>=2)aw.push('Минёр');
   if(stats.defused>=2)aw.push('Сапёр');
@@ -1030,7 +1034,7 @@ function showResults(){
   if(stats.survived>=1&&stats.caught===0)aw.push('Неуловимый');
   let rec={wins:0,games:0,stars:0};
   try{rec=Object.assign(rec,JSON.parse(localStorage.getItem('tanktraps')||'{}'))}catch(e){}
-  rec.games++;if(win===0)rec.wins++;rec.stars+=st;
+  rec.games++;if(pw===0)rec.wins++;rec.stars+=st;
   try{localStorage.setItem('tanktraps',JSON.stringify(rec))}catch(e){}
   ttl.textContent=winMsg;
   const row=(a,b)=>'<span>'+a+'<b>'+b+'</b></span>';

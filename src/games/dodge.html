@@ -83,8 +83,12 @@ function fit(){
 addEventListener('resize',fit);
 new ResizeObserver(fit).observe(stage);
 
-let grid,hz=[],tanks=[],balls=[],parts=[],decor=[],banners=[],barrels=[],bonuses=[],barrelsAll=[];
-let state='menu',stateT=0,time=0,shake=0,round=1,roundT=0,roundMsg='',roleMsg='',roleMsgT=0,ballId=0;
+let grid,hz=[],tanks=[],balls=[],parts=[],decor=[],barrels=[],bonuses=[],barrelsAll=[];
+let state='menu',stateT=0,time=0,shake=0,round=1,roundT=0,roundW=null,ballId=0;
+/* надписи считаются у каждого игрока сам по своему танку (const и объекты не уходят в снимок хоста) */
+const banners=[],LOC={rt:0};
+const isGuest=()=>{try{return !!window.TWON&&!parent.TWNET.host()}catch(e){return false}};
+const myName=t=>t===player?'Ты':(t.twn||t.name);
 let player=null,selMap='corridor',selStart='run',theme=null;
 const cam={x:0,y:WH-VH};
 const fieldCache=new Map();
@@ -314,6 +318,7 @@ function makeGrid(){
       if(ch==='*'){bonuses.push({x:c*TS+TS/2,y:r*TS+TS/2,type:bi%3===1?'shield':'speed',on:true,cd:0});bi++}
     }
   }
+  bonuses.forEach((b,i)=>{if(i>=3){b.on=false;b.cd=25+i*15}});
   barrelsAll=barrels.slice();
   decor=[];
   for(let i=0;i<140;i++)decor.push({x:Math.random()*WW,y:Math.random()*WH,s:2+Math.random()*3});
@@ -358,9 +363,23 @@ function startMatch(){
 function startRound(){
   fieldCache.clear();
   makeGrid();
-  balls=[];parts=[];banners=[];
+  balls=[];parts=[];banners.length=0;roundW=null;
   const bots=tanks.slice(1);
-  let thr=selStart==='thr'?player:bots[Math.floor(Math.random()*bots.length)];
+  /* онлайн: хост ставит людей на танки заранее и учитывает выбор роли каждого (при споре за вышибалу хост главнее) */
+  const hp=isGuest()?[]:humanPicks();
+  for(const h of hp){
+    if(tanks.some(t=>t.net&&t.net.id===h.id))continue;
+    const f=bots.filter(b=>!b.net);if(!f.length)break;
+    const t=f[Math.floor(Math.random()*f.length)];
+    t.net={id:h.id};t.wp=(t.wp|0)+1;t.twn=h.name;t.tw=h.skin||null;t.prev=false;
+  }
+  let thr;
+  if(selStart==='thr')thr=player;
+  else{
+    const w=hp.filter(h=>h.pref==='thr').map(h=>tanks.find(t=>t.net&&t.net.id===h.id)).filter(Boolean);
+    const f=bots.filter(b=>!b.net);
+    thr=w.length?w[Math.floor(Math.random()*w.length)]:(f.length?f:bots)[Math.floor(Math.random()*(f.length||bots.length))];
+  }
   const spots=SPR.slice().sort(()=>Math.random()-.5);
   let si=0;
   for(const t of tanks){
@@ -373,14 +392,40 @@ function startRound(){
     t.a=t.ta=t===thr?Math.PI/2:-Math.PI/2;
   }
   state='intro';stateT=0;roundT=0;
-  roundMsg='Раунд '+round+' из '+ROUNDS;
   setRoleMsg();
   cam.x=clamp(player.x-VW/2,0,WW-VW);cam.y=clamp(player.y-VH/2+(zoneOf(player)===0?170:zoneOf(player)===1?-170:0),0,WH-VH);
 }
-function setRoleMsg(){
-  roleMsg=player.role==='thrower'?'Ты вышибала! Выбей троих':'Ты бегающий! Не попадись';
-  roleMsgT=3.2;
+function setRoleMsg(){LOC.rt=3.2}
+const roleMsgText=()=>player.role==='thrower'?'Ты вышибала! Выбей троих':'Ты бегающий! Не попадись';
+const roundMsgText=()=>state==='intro'?'Раунд '+round+' из '+ROUNDS:roundW?(roundW===player?'Ты победил в раунде!':'Раунд выиграл '+myName(roundW)):'Раунд без победителя';
+/* выбор роли: у гостя в онлайне он уходит хосту через TWNET.setType */
+function humanPicks(){
+  try{
+    const N=parent.TWNET;if(!window.TWON||!N||!N.host())return[];
+    return N.players().filter(p=>p.id!==N.me()).map(p=>({id:p.id,name:p.name,skin:p.skin,pref:p.ty==='thr'?'thr':'run'}));
+  }catch(e){return[]}
 }
+const sendPick=()=>{try{if(window.TWON)parent.TWNET.setType(selStart)}catch(e){}};
+/* подписи события для игрока считаются по его собственному танку, а не приходят от хоста */
+const W={pl:null,role:'',k:0,pp:0,bonus:0,sh:false,spT:0,power:false,stun:0,st:''};
+function watchPlayer(){
+  const p=player;
+  if(!p||state==='menu'||W.pl!==p||W.st==='menu'){W.pl=state==='menu'?null:p;if(p&&state!=='menu')snapW(p);W.st=state;return}
+  const play=state==='play';
+  if(play&&W.role==='runner'&&p.role==='thrower'){banner('Выбит! Идёшь за забор','#ff9a8f');shake=Math.max(shake,8);setRoleMsg()}
+  else if(play&&W.role==='thrower'&&p.role==='runner'){banner('Ты снова бегающий!','#9bd0f7');setRoleMsg()}
+  if(play&&p.role==='runner'&&W.role==='runner'&&W.sh&&!p.sh)banner('Щит спас тебя!','#9bd0f7');
+  if(play&&p.role==='thrower'&&W.role==='thrower'&&p.k>W.k)banner('Выбил! '+Math.min(p.k,KILLS)+' из '+KILLS,'#ffd23f');
+  if(state==='roundEnd'&&W.st!=='roundEnd')sfx(roundW===p?'win':'whistle');
+  if(p.pp>W.pp)banner('За место: +'+(p.pp-W.pp),'#ffd23f');
+  if(p.bonus>W.bonus)banner('Выбил тот, кого выбил ты: тебе +0,5','#ffd23f');
+  if(p.spT>W.spT+1)banner(BON.speed.n,BON.speed.c);
+  if(p.sh&&!W.sh&&p.role==='runner')banner(BON.shield.n,BON.shield.c);
+  if(p.power&&!W.power&&p.role==='thrower')banner('Мощный мяч!','#ffb02e');
+  if(p.stun>0&&W.stun<=0){const h=hzAt(p.x,p.y);banner(h==='f'?'Огонь! Стоишь 1,5 с':'Шипы! Стоишь 1,5 с','#ffb02e')}
+  snapW(p);W.st=state;
+}
+function snapW(p){W.role=p.role;W.k=p.k;W.pp=p.pp;W.bonus=p.bonus;W.sh=p.sh;W.spT=p.spT;W.power=p.power;W.stun=p.stun}
 const runners=()=>tanks.filter(t=>t.role==='runner');
 let outSeq=0;
 function endRound(forced){
@@ -389,10 +434,9 @@ function endRound(forced){
   if(w)w.wins++;
   /* баллы за место: последний оставшийся получает игроков-1, выбитый перед ним на балл меньше, и так вниз */
   const key=t=>t===w?Infinity:t.role==='runner'?1e9:t.outAt;
-  tanks.slice().sort((a,b)=>key(b)-key(a)).forEach((t,i)=>{const n=tanks.length-1-i;t.pp+=n;if(t===player)banner('За место: +'+n,'#ffd23f')});
-  roundMsg=w?(w===player?'Ты победил в раунде!':'Раунд выиграл '+w.name):'Раунд без победителя';
+  tanks.slice().sort((a,b)=>key(b)-key(a)).forEach((t,i)=>{const n=tanks.length-1-i;t.pp+=n});
+  roundW=w;
   state='roundEnd';stateT=0;
-  sfx(w===player?'win':'whistle');
 }
 
 /* ---------- ball & hits ---------- */
@@ -439,13 +483,12 @@ function toRunner(o){
   puff(o.x,o.y,'#9fd0f5');
   const p=courtSpot(o);o.x=o.pdx=o.sx=p.x;o.y=o.pdy=o.sy=p.y;o.vx=o.vy=0;o.a=o.ta=Math.random()*6.28;o.stun=0;
   puff(o.x,o.y,'#9fd0f5');sfx('bonus',o.x,o.y);
-  if(o===player){banner('Ты снова бегающий!','#9bd0f7');setRoleMsg()}
 }
 function knockMany(vs,o){
   let n=0;
   for(const t of vs){
     if(t.role!=='runner'||t.inv>0)continue;
-    if(t.sh){t.sh=false;puff(t.x,t.y,'#9fd0f5');sparks(t.x,t.y,'#9fd0f5');sfx('poof',t.x,t.y);if(t===player)banner('Щит спас тебя!','#9bd0f7');continue}
+    if(t.sh){t.sh=false;puff(t.x,t.y,'#9fd0f5');sparks(t.x,t.y,'#9fd0f5');sfx('poof',t.x,t.y);continue}
     t.role='thrower';t.k=0;t.dry=0;t.cd=1;t.power=false;t.flash=.6;t.goal=null;t.thinkT=0;t.stun=0;t.hzCD=0;
     explode(t.x,t.y,true);puff(t.x,t.y,'#fff');sfx('hit',t.x,t.y);
     const n0=tanks.filter(q=>q!==t&&q.role==='thrower'&&zoneOf(q)===0).length,n1=tanks.filter(q=>q!==t&&q.role==='thrower'&&zoneOf(q)===1).length;
@@ -453,15 +496,13 @@ function knockMany(vs,o){
     const sp=zoneSpot(z,t);
     t.x=t.pdx=t.sx=sp.x;t.y=t.pdy=t.sy=sp.y;t.vx=t.vy=0;t.a=t.ta=z===0?Math.PI/2:-Math.PI/2;
     puff(t.x,t.y,'#ffc093');
-    if(t===player){banner('Выбит! Идёшь за забор','#ff9a8f');setRoleMsg();shake=Math.max(shake,8)}
     o.k++;o.tk++;n++;t.by=o;t.outAt=++outSeq;
     /* выбил тот, кого выбил ты: тебе пол-балла */
     const m=o.by;
-    if(m&&m!==t){m.bonus+=.5;if(m===player)banner(o.name+' выбил: тебе +0,5','#ffd23f')}
+    if(m&&m!==t)m.bonus+=.5;
   }
   if(!n)return;
   o.dry=0;
-  if(o===player)banner('Выбил! '+Math.min(o.k,KILLS)+' из '+KILLS,'#ffd23f');
   const rn=runners().length;
   if(o.role==='thrower'&&o.k>=KILLS&&rn!==1)toRunner(o);
 }
@@ -477,9 +518,11 @@ function detonate(bar,o,depth=0){
 function updateBalls(dt){
   for(let i=balls.length-1;i>=0;i--){
     const b=balls[i];
-    if(b.o.role!=='thrower'){balls.splice(i,1);continue}
+    /* гость не решает попадания: он прячет мяч у цели, а хост сам считает по копии мяча и шлёт итог снимком */
+    if(b.gh!==undefined){b.gh-=dt;if(b.gh<=0)balls.splice(i,1);continue}
+    if(!b.o||(b.o.role!=='thrower'&&!isGuest())){balls.splice(i,1);continue}
     const sub=Math.max(1,Math.ceil(Math.hypot(b.vx,b.vy)*dt/8));
-    let dead=false;
+    let dead=false,ghost=false;const guest=isGuest();
     for(let s=0;s<sub&&!dead;s++){
       const sx=b.vx*dt/sub,sy=b.vy*dt/sub;
       let nx=b.x+sx,ny=b.y+sy;
@@ -496,14 +539,14 @@ function updateBalls(dt){
       if(b.rng<=0){dead=true;break}
       for(const t of tanks){
         if(t.role!=='runner'||t.inv>0)continue;
-        if(Math.hypot(t.x-b.x,t.y-b.y)<21){knockMany([t],b.o);dead=true;break}
+        if(Math.hypot(t.x-b.x,t.y-b.y)<21){if(guest){b.gh=.5;puff(b.x,b.y,'#fff');dead=true;ghost=true}else{knockMany([t],b.o);dead=true}break}
       }
       if(dead)break;
       for(const bar of barrels){
-        if(Math.hypot(bar.x-b.x,bar.y-b.y)<18){detonate(bar,b.o);dead=true;break}
+        if(Math.hypot(bar.x-b.x,bar.y-b.y)<18){if(guest){b.gh=.5;puff(b.x,b.y,'#fff');ghost=true}else detonate(bar,b.o);dead=true;break}
       }
     }
-    if(dead){puff(b.x,b.y,'#fff');balls.splice(i,1)}
+    if(dead&&!ghost){puff(b.x,b.y,'#fff');balls.splice(i,1)}
   }
 }
 
@@ -514,14 +557,13 @@ const BON={
 };
 function updateBonuses(dt){
   for(const b of bonuses){
-    if(!b.on){b.cd-=dt;if(b.cd<=0)b.on=true;continue}
+    if(!b.on){b.cd-=dt;if(b.cd<=0&&bonuses.filter(x=>x.on).length<3)b.on=true;continue}
     for(const t of tanks){
       if(Math.hypot(t.x-b.x,t.y-b.y)>24)continue;
       if(b.type==='shield'&&(t.role!=='runner'||t.sh))continue;
       if(b.type==='speed')t.spT=7;else t.sh=true;
       puff(t.x,t.y,BON[b.type].c);sfx('bonus',t.x,t.y);
-      if(t===player)banner(BON[b.type].n,BON[b.type].c);
-      b.on=false;b.cd=16;break;
+      b.on=false;b.cd=b.type==='shield'?70:45;break;
     }
   }
 }
@@ -532,7 +574,6 @@ function updateHazards(t){
   if(Math.hypot(t.x-cx,t.y-cy)>24)return;
   t.stun=1.5;t.hzCD=3.5;
   sparks(t.x,t.y,h==='f'?'#ff7a2e':'#e9645a');sfx('zap',t.x,t.y);
-  if(t===player)banner(h==='f'?'Огонь! Стоишь 1,5 с':'Шипы! Стоишь 1,5 с','#ffb02e');
 }
 
 /* ---------- player ---------- */
@@ -730,7 +771,7 @@ function tickTank(t,dt){
   t.bush=inBush(t);
   if(t.role==='thrower'&&!t.power){
     t.dry+=dt;
-    if(t.dry>=20){t.power=true;if(t===player)banner('Мощный мяч!','#ffb02e');sfx('bonus',t.x,t.y)}
+    if(t.dry>=20){t.power=true;sfx('bonus',t.x,t.y)}
   }
 }
 function update(dt){
@@ -743,7 +784,8 @@ function update(dt){
   }
   for(let i=banners.length-1;i>=0;i--){banners[i].t-=dt;if(banners[i].t<=0)banners.splice(i,1)}
   if(state==='menu')return;
-  roleMsgT=Math.max(0,roleMsgT-dt);
+  LOC.rt=Math.max(0,LOC.rt-dt);
+  watchPlayer();
   if(player){
     const zp=zoneOf(player),ty=clamp(player.y-VH/2+(zp===0?170:zp===1?-170:0),0,WH-VH),k=1-Math.exp(-8*dt);
     cam.x+=(clamp(player.x-VW/2,0,WW-VW)-cam.x)*k;cam.y+=(ty-cam.y)*k;
@@ -767,10 +809,10 @@ function update(dt){
     pushApart();
     updateBonuses(dt);
     updateBalls(dt);
-    if(runners().length<=1||roundT>180)endRound(roundT>180);
+    if(!isGuest()&&(runners().length<=1||roundT>180))endRound(roundT>180);
   }else if(state==='roundEnd'){
     updateBalls(dt);
-    if(stateT>3.4){
+    if(!isGuest()&&stateT>3.4){
       if(round<ROUNDS){round++;startRound()}
       else{state='over';showResults();menu.hidden=false;music(false)}
     }
@@ -790,7 +832,7 @@ function showResults(){
   rec.games++;if(win)rec.wins++;rec.stars+=st;
   try{localStorage.setItem('tankdodge',JSON.stringify(rec))}catch(e){}
   let rows='<div class="tr h"><span></span><span>Танк</span><span>Раундов</span><span>Баллы</span></div>';
-  arr.forEach((t,i)=>{rows+='<div class="tr'+(t===player?' me':'')+'"><span>'+(i+1)+'</span><span>'+t.name+'</span><span>'+t.wins+'</span><span>'+fmt(pts(t))+'</span></div>'});
+  arr.forEach((t,i)=>{rows+='<div class="tr'+(t===player?' me':'')+'"><span>'+(i+1)+'</span><span>'+myName(t)+'</span><span>'+t.wins+'</span><span>'+fmt(pts(t))+'</span></div>'});
   sub.innerHTML='<div class="stars">'+'★'.repeat(st)+'<i>'+'★'.repeat(3-st)+'</i></div><div class="tbl">'+rows+'</div>'+
     '<div class="kh" style="text-align:center">Всего побед: '+rec.wins+' из '+rec.games+', звёзд: '+rec.stars+'</div>';
 }
@@ -1032,7 +1074,7 @@ function draw(){
   tanks.forEach(t=>{if(!t.bush&&visibleToPlayer(t))drawTank(t)});
   if(grid)for(let r=r0;r<=r1;r++)for(let c=0;c<COLS;c++){const tl=grid[r][c];if(tl&&tl.t==='bush')drawBush(r,c)}
   tanks.forEach(t=>{if(t.bush&&visibleToPlayer(t))drawTank(t,t===player?.6:.85)});
-  for(const b of balls)drawBallShape(b.x,b.y,b.pw,b.pw?8:6.5);
+  for(const b of balls)if(b.gh===undefined)drawBallShape(b.x,b.y,b.pw,b.pw?8:6.5);
   if(player){
     const y=player.y-44+Math.sin(time*6)*2;
     g.beginPath();g.moveTo(player.x,y+6);g.lineTo(player.x-6,y-4);g.lineTo(player.x+6,y-4);g.closePath();
@@ -1054,11 +1096,11 @@ function draw(){
       bigText(b.txt,VH*0.2+i*32,b.txt==='Выбит!'?34:22,b.col);
     });
     g.globalAlpha=1;
-    if(state==='play'&&roleMsgT>0&&!banners.length){g.globalAlpha=Math.min(1,roleMsgT);bigText(roleMsg,VH*0.2,20,player.role==='thrower'?'#ffc093':'#9bd0f7');g.globalAlpha=1}
+    if(state==='play'&&LOC.rt>0&&!banners.length){g.globalAlpha=Math.min(1,LOC.rt);bigText(roleMsgText(),VH*0.2,20,player.role==='thrower'?'#ffc093':'#9bd0f7');g.globalAlpha=1}
     if(state==='intro'){
       g.fillStyle='rgba(43,58,47,.45)';g.fillRect(0,0,VW,VH);
-      bigText(roundMsg,VH/2-50,26);
-      bigText(roleMsg,VH/2-4,player.role==='thrower'?22:22,player.role==='thrower'?'#ffc093':'#9bd0f7');
+      bigText(roundMsgText(),VH/2-50,26);
+      bigText(roleMsgText(),VH/2-4,player.role==='thrower'?22:22,player.role==='thrower'?'#ffc093':'#9bd0f7');
       if(player.role==='runner'){
         bigText('Прячься в кустах, лови бонусы',VH/2+34,15,'#fff7dc');
         bigText('Уворачивайся: выбьют, пойдёшь за забор',VH/2+58,15,'#fff7dc');
@@ -1069,7 +1111,7 @@ function draw(){
     }
     if(state==='roundEnd'){
       g.fillStyle='rgba(43,58,47,.5)';g.fillRect(0,0,VW,VH);
-      bigText(roundMsg,VH/2-14,22);
+      bigText(roundMsgText(),VH/2-14,22);
       bigText('Побед в раундах: '+player.wins,VH/2+24,20,'#fff7dc');
     }
   }
@@ -1082,7 +1124,8 @@ const chipGroup=(attr,fn)=>menu.querySelectorAll('['+attr+']').forEach(b=>b.addE
   fn(b.getAttribute(attr));audioInit();sfx('click');
 }));
 chipGroup('data-map',v=>{selMap=v;makeGrid()});
-chipGroup('data-start',v=>{selStart=v});
+chipGroup('data-start',v=>{selStart=v;sendPick()});
+sendPick();
 document.getElementById('go').addEventListener('click',startMatch);
 const sndBtn=document.getElementById('sndBtn');
 function sndLabel(){sndBtn.textContent='Звук: '+(soundOn?'вкл':'выкл')}

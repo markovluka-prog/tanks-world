@@ -50,6 +50,9 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
         <button class="chip" data-map="desert">Пустыня</button>
         <button class="chip" data-map="snow">Снег</button>
       </div>
+      <div class="kh">Один или онлайн: позови друга либо выбери случайного игрока (до 8 человек, остальные места займут боты).</div>
+      <div class="row" data-net></div>
+      <div class="kh" id="st" hidden></div>
       <button class="btn" id="playBtn">Играть</button>
       <button class="chip" id="sndBtn">Звук: вкл</button>
       <button class="chip" id="homeBtn" onclick="parent.postMessage('home','*')">← Главное меню</button>
@@ -83,6 +86,11 @@ let tanks=[],bullets=[],shapes=[],parts=[],banners=[];
 let state='menu',stateT=0,shake=0,time=0,playT=0,winMsg='',winner=-1,matchT=240,shapeT=0;
 let player=null,selMap='meadow',theme=null,stats={};
 const cam={x:(WW-VW)/2,y:(WH-VH)/2};
+/* онлайн: хост считает танки-ботов, фигуры и пули; гость ведёт свой танк (едет сам, остальное берёт из снимков хоста) */
+const NW=window.TWON&&window.parent&&parent.TWNET?parent.TWNET:null;
+let NET=false,HOST=true,PEER={},sendT=0,inT=0,lastHold=false,shT=0;
+const nsend=(e,p)=>{if(NET&&NW)try{NW.send(e,p||{})}catch(x){}};
+const tell=(t,m,c,s)=>{if(NET&&HOST&&t&&t.net)nsend('ev',{to:t.net.id,m,c,s})};
 
 const MATCH=240,MAXLV=30,NSH=110;
 const THEMES={
@@ -140,7 +148,24 @@ function holdNow(){
   for(const c of ['Space','Enter','KeyF','KeyW','ArrowUp'])if(down.has(c))return true;
   return false;
 }
-document.getElementById('playBtn').addEventListener('click',()=>start());
+const playBtn=document.getElementById('playBtn'),stEl=document.getElementById('st'),mapRowEl=document.getElementById('mapRow');
+playBtn.addEventListener('click',()=>{
+  if(NW&&NW.active('tankfight')){if(!NW.host()||NW.players().length<2)return;start(true)}
+  else start(false);
+});
+/* меню: в комнате старт у хоста, без комнаты игра с ботами */
+function lobby(){
+  if(state!=='menu')return;
+  const room=NW&&NW.active('tankfight');
+  stEl.hidden=!room;
+  if(!room){playBtn.disabled=false;playBtn.textContent='Играть';mapRowEl.hidden=false;return}
+  const Pl=NW.players(),host=NW.host();
+  mapRowEl.hidden=!host;
+  stEl.innerHTML='Комната <b>'+NW.code()+'</b>. В комнате: '+Pl.map(p=>String(p.name).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')).join(', ')+(Pl.length<2?'<br>Ждём игроков: позови друга или дай ему код.':'')+(Pl.length>8?'<br>Играют первые восемь.':'');
+  playBtn.disabled=!host||Pl.length<2;
+  playBtn.textContent=!host?'Ждём, пока хост начнёт':Pl.length<2?'Ждём игроков':'Начать матч';
+}
+setInterval(lobby,1000);
 const chipGroup=(attr,fn)=>menu.querySelectorAll('['+attr+']').forEach(b=>b.addEventListener('click',()=>{
   menu.querySelectorAll('['+attr+']').forEach(x=>x.classList.toggle('on',x===b));
   fn(b.getAttribute(attr));audioInit();sfx('click');
@@ -313,14 +338,18 @@ function addShape(far){
     return;
   }
 }
-function start(){
+function start(net){
   audioInit();music(true);
   theme=THEMES[selMap]||THEMES.meadow;
   tanks=[];for(let i=0;i<8;i++)tanks.push(mkTank(i,i?'bot':'player'));
   player=tanks[0];
+  NET=!!net&&!!NW;HOST=true;PEER={};sendT=0;shT=0;
+  const ids=NET?NW.players().slice(0,8).map(p=>p.id):[],nm=ids.map(id=>{const p=NW.players().find(q=>q.id===id);return p?String(p.name).slice(0,10):''});
+  if(NET)applyHumans(ids,nm);
   tanks.forEach(t=>{const p=spawnSpot(t);t.x=p.x;t.y=p.y;t.a=t.ta=Math.atan2(WH/2-t.y,WW/2-t.x)});
   bullets=[];shapes=[];parts=[];banners=[];
   for(let i=0;i<NSH;i++)addShape(false);
+  if(NET)nsend('go',{ids,nm,map:selMap});
   matchT=MATCH;playT=0;winner=-1;shapeT=0;
   stats={kills:0,shots:0,hits:0,shapes:0,place:8};
   state='ready';stateT=0;
@@ -328,6 +357,106 @@ function start(){
   ttl.textContent=TTL0;sub.innerHTML=SUB0;
   menu.hidden=true;
 }
+/* люди занимают танки по порядку комнаты (хост первый); у человека из сети свой скин и имя */
+function applyHumans(ids,nm){
+  const P=NW.players(),me=NW.me();
+  ids.forEach((id,i)=>{
+    const t=tanks[i],pl=P.find(p=>p.id===id);if(!t)return;
+    t.name=nm&&nm[i]?nm[i]:(pl?String(pl.name).slice(0,10):t.name);
+    t.tw=pl&&pl.skin&&pl.skin.p?{p:pl.skin.p,rb:!!pl.skin.rb}:null;
+    t.dir=1;
+    if(id===me){player=t;t.kind='player';t.name='Ты';t.net=null}
+    else{t.kind='net';t.net={id}}
+  });
+}
+function startNet(m){
+  audioInit();music(true);
+  selMap=m.map||'meadow';theme=THEMES[selMap]||THEMES.meadow;
+  tanks=[];for(let i=0;i<8;i++){const t=mkTank(i,'bot');t.x=WW/2;t.y=WH/2;t.tx=t.x;t.ty=t.y;t.ta2=t.tta=0;tanks.push(t)}
+  player=tanks[0];NET=true;HOST=false;PEER={};inT=0;lastHold=false;
+  applyHumans(m.ids||[],m.nm);
+  bullets=[];shapes=[];parts=[];banners=[];
+  matchT=MATCH;playT=0;winner=-1;shapeT=0;
+  stats={kills:0,shots:0,hits:0,shapes:0,place:8};
+  state='ready';stateT=0;
+  cam.x=clamp(player.x-VW/2,0,WW-VW);cam.y=clamp(player.y-VH/2,0,WH-VH);
+  ttl.textContent=TTL0;sub.innerHTML=SUB0;
+  menu.hidden=true;
+}
+/* хост: снимок ~20 раз в секунду (фигуры реже и только рядом с людьми) */
+function hostSend(dt){
+  sendT-=dt;if(sendT>0)return;sendT=.05;
+  const R=Math.round,R1=v=>Math.round(v*10)/10,R2=v=>Math.round(v*100)/100;
+  const out={t:R1(matchT),st:state==='over'?2:state==='ready'?0:1,
+    tk:tanks.map(t=>[R(t.x),R(t.y),R2(t.a),R2(t.ta),R(t.hp),t.maxhp,t.lvl,t.xp,t.alive?1:0,t.cls?CLASSES.findIndex(c=>c.id===t.cls):-1,R1(t.rt),R1(t.inv),R1(t.recoil),t.kills,t.pts,t.pick?1:0,t.up.join('')]),
+    bl:bullets.map(b=>[R(b.x),R(b.y),R(b.vx),R(b.vy),R(b.r*10),b.o.id,R(b.life*10)])};
+  if(--shT<=0){
+    shT=4;const G=tanks.filter(t=>t.net);
+    out.sh=shapes.filter(s=>G.some(t=>Math.abs(t.x-s.x)<700&&Math.abs(t.y-s.y)<760)).map(s=>[R(s.x),R(s.y),SHK.indexOf(s.ty),R(s.hp),R(s.sd*100),R(s.vx),R(s.vy),R1(s.rot)]);
+  }
+  nsend('sn',out);
+}
+function stepRemote(t,dt){
+  const p=PEER[t.net.id];let hold=false;
+  if(p&&performance.now()-p.at<2500){hold=p.h||!!p.pr;p.pr=0} /* короткий тап не теряется */
+  ride(t,dt,hold,1,1);
+}
+/* гость: снимок хоста; свой танк едет сам и только мягко подтягивается к хосту */
+function onSnap(m){
+  if(!NET||HOST||!tanks.length||state==='menu')return;
+  matchT=m.t;
+  m.tk.forEach((a,i)=>{
+    const t=tanks[i];if(!t)return;
+    const was=t.alive;
+    t.alive=!!a[8];t.hp=a[4];t.maxhp=a[5];t.lvl=a[6];t.xp=a[7];t.cls=a[9]<0?null:CLASSES[a[9]].id;
+    t.rt=a[10];t.inv=a[11];t.recoil=a[12];t.kills=a[13];t.pts=a[14];t.pick=!!a[15];t.up=String(a[16]).split('').map(Number);
+    const hard=!t.got||!was||!t.alive;
+    if(t===player){
+      if(hard||Math.hypot(a[0]-t.x,a[1]-t.y)>80){t.x=a[0];t.y=a[1];t.a=t.ta=a[2]}
+      else{t.x+=(a[0]-t.x)*.08;t.y+=(a[1]-t.y)*.08;t.a+=wrap(a[2]-t.a)*.08;t.ta=t.a}
+    }else{
+      t.tx=a[0];t.ty=a[1];t.ta2=a[2];t.tta=a[3];
+      if(hard){t.x=a[0];t.y=a[1];t.a=a[2];t.ta=a[3]}
+    }
+    t.got=1;
+  });
+  bullets=m.bl.map(a=>({x:a[0],y:a[1],vx:a[2],vy:a[3],r:a[4]/10,o:tanks[a[5]]||tanks[0],life:a[6]/10,dmg:0}));
+  if(m.sh)shapes=m.sh.map(a=>{const ty=SHK[a[2]],d=SH[ty];return{x:a[0],y:a[1],ty,hp:a[3],mhp:d.hp,r:d.r,sd:a[4]/100,vx:a[5],vy:a[6],rot:a[7],vr:.3,flash:0}});
+  if(m.st===2&&state!=='over')finish();
+}
+function guestSim(dt){
+  const k=Math.min(1,dt*12);
+  for(const t of tanks){
+    t.recoil=Math.max(0,t.recoil-dt*6);t.inv=Math.max(0,t.inv-dt);t.flash=0;
+    if(!t.alive){t.rt-=dt;continue}
+    if(t===player){ride(t,dt,holdNow(),1,1);continue}
+    const ox=t.x,oy=t.y;
+    t.x+=(t.tx-t.x)*k;t.y+=(t.ty-t.y)*k;t.a+=wrap(t.ta2-t.a)*k;t.ta+=wrap(t.tta-t.ta)*k;
+    t.tread+=Math.hypot(t.x-ox,t.y-oy);
+  }
+  for(const s of shapes){s.x+=s.vx*dt;s.y+=s.vy*dt;s.rot+=s.vr*dt}
+  for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(b.life<=0)bullets.splice(i,1)}
+  if(player.alive)for(const s of shapes){ /* своя езда упирается в фигуры, как у хоста */
+    const dx=s.x-player.x,dy=s.y-player.y,d=Math.hypot(dx,dy),mm=rad(player)+s.r;
+    if(d<mm&&d>.01){player.x-=dx/d*(mm-d)*.3;player.y-=dy/d*(mm-d)*.3}
+  }
+  inT-=dt;const h=holdNow();
+  if(state==='play'&&(h!==lastHold||inT<=0)){inT=.05;lastHold=h;nsend('in',{id:NW.me(),h:h?1:0})}
+}
+if(NW)NW.bind({
+  players:()=>{
+    lobby();if(!NET||state==='menu')return;
+    if(HOST){const ids=NW.players().map(p=>p.id);tanks.forEach(t=>{if(t.net&&ids.indexOf(t.net.id)<0){t.net=null;t.kind='bot';t.tw=null;t.name=NAMES[t.id]}})}
+    else if(NW.host()){NET=false;HOST=true;state='menu';menu.hidden=false;music(false);lobby()}
+  },
+  go:m=>{if(state==='menu'&&!NW.host())startNet(m)},
+  in:m=>{if(NET&&HOST&&m&&m.id){const p=PEER[m.id]||(PEER[m.id]={});if(m.h&&!p.h)p.pr=1;p.h=!!m.h;p.at=performance.now()}},
+  ac:m=>{if(!NET||!HOST||!m)return;const t=tanks.find(x=>x.net&&x.net.id===m.id);if(!t)return;if(m.k==='u')upgrade(t,m.i|0);else pickClass(t,m.i|0)},
+  sn:onSnap,
+  fx:m=>{if(NET&&!HOST&&state!=='menu'){const v=tanks[m.i];boom(m.x,m.y,v?v.pal:PALS[0]);sfx('boom',m.x,m.y)}},
+  ev:m=>{if(NET&&!HOST&&m.to===NW.me()){banner(m.m,m.c);if(m.s)sfx(m.s)}}
+});
+lobby();
 function rank(){return tanks.slice().sort((a,b)=>b.xp-a.xp)}
 
 /* ---------- progression ---------- */
@@ -335,16 +464,18 @@ function gainXp(t,v){
   t.xp+=v;
   while(t.lvl<MAXLV&&t.xp>=XPT[t.lvl+1]){
     t.lvl++;t.pts++;
-    if(t===player){banner('Уровень '+t.lvl+'!');sfx('pickup')}
-    if(t.lvl>=5&&!t.cls&&!t.pick){t.pick=true;if(t===player)banner('Выбери класс!','#9bd0f7')}
+    if(t===player){banner('Уровень '+t.lvl+'!');sfx('pickup')}else tell(t,'Уровень '+t.lvl+'!',null,'pickup');
+    if(t.lvl>=5&&!t.cls&&!t.pick){t.pick=true;if(t===player)banner('Выбери класс!','#9bd0f7');else tell(t,'Выбери класс!','#9bd0f7')}
   }
 }
 function pickClass(t,i){
+  if(NET&&!HOST&&t===player){if(t.pick&&CLASSES[i])nsend('ac',{id:NW.me(),k:'c',i});return}
   if(!t.pick||!CLASSES[i])return;
   t.cls=CLASSES[i].id;t.pick=false;sparks(t.x,t.y,'#fff');
   if(t===player){banner('Класс: '+CLASSES[i].nm);sfx('pickup')}
 }
 function upgrade(t,i){
+  if(NET&&!HOST&&t===player){if(t.pts>0&&t.up[i]<UPS[i][1])nsend('ac',{id:NW.me(),k:'u',i});return}
   if(t.pts<=0||t.up[i]>=UPS[i][1])return;
   t.up[i]++;t.pts--;
   if(i===0){const m=maxHp(t);t.hp+=m-t.maxhp;t.maxhp=m}
@@ -355,9 +486,10 @@ function kill(v,by){
   boom(v.x,v.y,v.pal);
   if(by&&by!==v){
     by.kills++;gainXp(by,30+Math.round(v.xp*.4));
-    if(by===player){stats.kills++;banner('Ты уничтожил: '+v.name,'#ffd2cd')}
+    if(by===player){stats.kills++;banner('Ты уничтожил: '+v.name,'#ffd2cd')}else tell(by,'Ты уничтожил: '+v.name,'#ffd2cd');
   }
-  if(v===player){banner(by&&by!==v?'Тебя уничтожил: '+by.name:'Ты уничтожен','#f8a79d')}
+  if(v===player){banner(by&&by!==v?'Тебя уничтожил: '+by.name:'Ты уничтожен','#f8a79d')}else tell(v,by&&by!==v?'Тебя уничтожил: '+by.name:'Ты уничтожен','#f8a79d');
+  if(NET&&HOST)nsend('fx',{x:Math.round(v.x),y:Math.round(v.y),i:v.id});
   v.xp=Math.floor(v.xp*.7);
   sfx('boom',v.x,v.y);shake=v===player?14:Math.max(shake,Math.max(0,7-Math.hypot(v.x-player.x,v.y-player.y)/80));
 }
@@ -396,6 +528,7 @@ function shapeDie(s,by){
 
 /* ---------- combat ---------- */
 function fire(t){
+  if(NET&&!HOST)return; /* выстрелы считает хост */
   const c=clsOf(t);
   if(t.cd>0)return;
   const rl=reload(t)*c.rl;
@@ -535,11 +668,12 @@ function finish(){
   const r=rank(),w=r[0];
   state='over';stateT=0;winner=w===player?0:1;
   stats.place=1+r.indexOf(player);
-  winMsg=w===player?'Победа!':'Победил '+w.name;
+  winMsg=twRel('tank',tanks.indexOf(w),'Победа!','Победил '+w.name);
   sfx(w===player?'win':'lose');
 }
 function showResults(){
-  const won=winner===0,place=stats.place,acc=stats.shots?Math.round(stats.hits/stats.shots*100):0;
+  if(NET&&!HOST)stats.kills=player.kills;
+  const rk=rank().indexOf(player),place=rk>=0?rk+1:stats.place,won=place===1,acc=stats.shots?Math.round(stats.hits/stats.shots*100):0;
   const st=place===1?3:place<=3?2:place===4?1:0;
   const aw=[];
   if(won)aw.push('Чемпион');
@@ -571,7 +705,8 @@ function update(dt){
     cam.x+=(tx-cam.x)*k;cam.y+=(ty-cam.y)*k;
   }
   stateT+=dt;
-  if(state==='ready'){if(stateT>1.5)state='play';return}
+  if(state==='ready'){if(stateT>1.5)state='play';if(NET&&HOST)hostSend(dt);return}
+  if(state==='play'&&NET&&!HOST){playT+=dt;matchT-=dt;guestSim(dt);return}
   if(state==='play'){
     playT+=dt;matchT-=dt;
     for(const t of tanks){
@@ -579,14 +714,15 @@ function update(dt){
       t.cd-=dt;t.flash=Math.max(0,t.flash-dt);t.inv=Math.max(0,t.inv-dt);t.recoil=Math.max(0,t.recoil-dt*6);
       t.hurtT+=dt;
       if(t.hurtT>4&&t.hp<t.maxhp)t.hp=Math.min(t.maxhp,t.hp+regen(t)*dt);
-      if(t.kind==='player')stepPlayer(t,dt);else stepBot(t,dt);
+      if(t.kind==='player')stepPlayer(t,dt);else if(t.net)stepRemote(t,dt);else stepBot(t,dt);
     }
     pushApart();
     updateShapes(dt);
     updateBullets(dt);
+    if(NET&&HOST)hostSend(dt);
     if(matchT<=0)finish();
   }else if(state==='over'){
-    updateBullets(dt);
+    if(NET&&!HOST)guestSim(dt);else{updateBullets(dt);if(NET)hostSend(dt)}
     if(stateT>2.6){
       state='menu';
       showResults();

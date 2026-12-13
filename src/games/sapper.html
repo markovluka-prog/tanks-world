@@ -511,8 +511,8 @@ function checkPlayerWorld(dt){
   }
   if(carrying&&Math.hypot(t.x-startPos.x,t.y-startPos.y)<34)win();
   for(const b of bonuses){
-    if(!b.on){b.cd-=dt;if(b.cd<=0)b.on=true;continue}
-    if(Math.hypot(t.x-b.x,t.y-b.y)<26){b.on=false;b.cd=25;rdT=5;banner('Радар! 5 секунд');sfx('bonus');puff(b.x,b.y,'#9fe08a')}
+    if(!b.on){b.cd-=dt;if(b.cd<=0&&bonuses.filter(x=>x.on).length<3)b.on=true;continue}
+    if(Math.hypot(t.x-b.x,t.y-b.y)<26){b.on=false;b.cd=80;rdT=5;banner('Радар! 5 секунд');sfx('bonus');puff(b.x,b.y,'#9fe08a')}
   }
   if(rdT>0){
     rdT-=dt;

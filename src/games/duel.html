@@ -51,8 +51,8 @@ addEventListener('resize',fit);
 const FONT='"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const TS=40,BOX0=[[120,160,40],[320,160,40],[200,300,40],[240,300,40],[120,440,40],[320,440,40]];
-/* забор по центру, как в «Вышибалах»: танки не проезжают, пули летят поверх; посередине проход закрыт ящиками */
-const FENCES=[40,80,120,160,280,320,360,400].map(x=>({x,y:308,w:40,h:24}));
+/* забор по центру, как в «Вышибалах»: танки не проезжают, пули летят поверх; забор сплошной, ящики стоят поверх него (разбитые ящики забор не убирают) */
+const FENCES=[40,80,120,160,200,240,280,320,360,400].map(x=>({x,y:308,w:40,h:24}));
 let BOXES=BOX0.map(([x,y,s])=>({x,y,s,hp:0,dead:false}));
 const PAL=[{b:'#4f9fe0',d:'#2b6aa6',l:'#9bd0f7',tr:'#3d4650',bl:['#9bd0f7','#2b6aa6']},{b:'#e9645a',d:'#a8372f',l:'#f8a79d',tr:'#3d4650',bl:['#f8a79d','#a8372f']}];
 const KEYS=['Space','Enter','KeyW','KeyA','ArrowUp'];

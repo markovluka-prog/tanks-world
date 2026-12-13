@@ -306,7 +306,8 @@ function makeGrid(){
     return{x:p[0]*TS,y:p[1]*TS,s:pr.s,ux:sg.ux,uy:sg.uy};
   });
   gates.sort((a,b)=>a.s-b.s);
-  pads=def.pads.map(p=>({x:p[0]*TS,y:p[1]*TS,s:p[2]*TS,t:0,ph:Math.random()*6}));
+  pads=def.pads.map(p=>({x:p[0]*TS,y:p[1]*TS,s:p[2]*TS,t:1e9,ph:Math.random()*6}));
+  for(let k=0;k<3;k++)pads[Math.floor((k+.5)*pads.length/3)].t=0; // максимум 3 бонуса на трассе
   decor=[];
   for(let i=0;i<160;i++)decor.push({x:Math.random()*WW,y:Math.random()*WH,s:2+Math.random()*3});
 }
@@ -360,7 +361,7 @@ function gatePass(t){
       if(lt<t.bestLap)t.bestLap=lt;
       t.laps=lapi;
       if(lapi>=LAPS){finish(t);break}
-      if(t===player){banner(lapi===LAPS-1?'Последний круг!':'Круг '+(lapi+1)+' из '+LAPS);sfx('lap')}
+      if(t===player||t.net){banner(bn(t,lapi===LAPS-1?'Последний круг!':'Круг '+(lapi+1)+' из '+LAPS));if(t===player)sfx('lap')}
     }else if(t===player)sfx('gate');
   }
 }
@@ -380,6 +381,7 @@ function ranked(){
   return tanks.slice().sort((a,b)=>(b.done?1e9-b.place:b.dist)-(a.done?1e9-a.place:a.dist));
 }
 function banner(txt){banners.push({txt,t:1.8});if(banners.length>3)banners.shift()}
+function bn(t,a){return twRel('tank',tanks.indexOf(t),a,'')}
 
 /* ---------- tanks ---------- */
 const PAL={
@@ -665,9 +667,10 @@ function update(dt){
       hazards(t,dt);
       for(const pd of pads){
         if(pd.t>0||Math.hypot(pd.x-t.x,pd.y-t.y)>26)continue;
-        pd.t=7;sparks(pd.x,pd.y,'#ffd23f');sparks(pd.x,pd.y,'#fff');
+        pd.t=1e9;{const off=pads.filter(q=>q!==pd&&q.t>1e8);if(off.length)off[Math.floor(Math.random()*off.length)].t=15+Math.random()*15}
+        sparks(pd.x,pd.y,'#ffd23f');sparks(pd.x,pd.y,'#fff');
         const ty=pickBonus(t);
-        if(t===player){stats.bonus++;banner(BONUS_TXT[ty])}
+        if(t===player||t.net){if(t===player)stats.bonus++;banner(bn(t,BONUS_TXT[ty]))}
         sfx('pickup',pd.x,pd.y);
       }
       autoMine(t,dt);
@@ -946,7 +949,7 @@ function draw(){
   if(state==='play'&&stateT<1)bigText('Поехали!',VH/2-40,48);
   if(state==='play'&&player&&!player.done&&player.backT>.8&&Math.floor(time*4)%2===0)bigText('Разворот!',VH/2-60,44,'#ff6a55');
   if(state==='play'&&player&&player.stopT>0)bigText('Стоим '+player.stopT.toFixed(1)+' с',VH/2+40,22,'#ffd2cd');
-  if(state==='over')bigText('Финиш! '+PLACE_TXT[resultPlace],VH/2-40,28);
+  if(state==='over')bigText('Финиш! '+PLACE_TXT[player.place||resultPlace],VH/2-40,28);
   if((state==='ready'||state==='play')&&hintT<7&&player){
     bigText('Держишь: едешь прямо',VH/2+70,16);
     bigText('Отпустил: крутишься, тап меняет сторону',VH/2+94,13);

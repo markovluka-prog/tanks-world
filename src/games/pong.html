@@ -85,13 +85,25 @@ let state='menu',botLv=1,time=0,sc=[0,0],me,bot,ball,msg='',msgT=0,parts=[],prev
 document.querySelectorAll('[data-bl]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-bl]').forEach(x=>x.classList.toggle('on',x===b));botLv=+b.dataset.bl}));
 const mkP=(y,a)=>({x:W/2,y,a,dir:1,tread:0,vx:0,cd:0});
 function serve(to){ball={x:W/2,y:H/2,sp:250,vx:(Math.random()-.5)*160,vy:to*230,hold:.9};hits=0}
-function start(net){NET=!!net;GUEST=NET&&!N.host();remP=null;bT=null;sendT=0;oname=NET?oppName():'Бот';rp=null;if(NET){const o=N.players().find(p=>p.id!==N.me());if(o&&o.skin&&o.skin.p)rp=Object.assign({},PAL[1],o.skin.p)}
+function start(net){NET=!!net;GUEST=NET&&!N.host();remP=null;bT=null;sendT=0;oname=NET?oppName():'Бот';rp=null;skinT=0;oppSkin();
   state='play';menu.hidden=true;resEl.hidden=true;sc=[0,0];me=mkP(H-78,-Math.PI/2);bot=mkP(78,Math.PI/2);parts=[];prev=true;msgT=1;msg='Играем до '+GOALS;if(!GUEST)serve(Math.random()<.5?1:-1);else ball={x:W/2,y:H/2,sp:250,vx:0,vy:0,hold:1}}
+/* скин соперника берём из списка игроков и обновляем: у гостя он может прийти позже старта; радужный скин тоже */
+let skinT=0;
+function oppSkin(){
+  if(!NET)return;
+  const o=N.players().find(p=>p.id!==N.me()),k=o&&o.skin;
+  if(k&&k.p){rp=Object.assign({},PAL[1],k.p);rp.rb=!!k.rb}else rp=null;
+}
+function oppPal(){
+  const q=rp||PAL[1];
+  if(q.rb){const h=Math.round(performance.now()/15)%360;return Object.assign({},q,{b:'hsl('+h+',78%,62%)',d:'hsl('+h+',62%,36%)',l:'hsl('+h+',90%,84%)'})}
+  return q;
+}
 function burst(x,y,cols,n){for(let i=0;i<n;i++){const a=Math.random()*7,v=40+Math.random()*130,l=.25+Math.random()*.3;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:2+Math.random()*3,life:l,max:l,col:cols[i%cols.length]})}}
 function paddle(P,t,dt){const nx=clamp(P.x+P.vx*dt,40+PW+4,W-40-PW-4);P.tread+=Math.abs(nx-P.x);P.x=nx}
 function update(dt){
   if(state==='menu')return;
-  time+=dt;msgT-=dt;
+  time+=dt;skinT-=dt;if(skinT<=0){skinT=1;oppSkin()}msgT-=dt;
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt;if(p.life<=0)parts.splice(i,1)}
   if(state!=='play')return;
   const hold=myHold(),edge=hold&&!prev;prev=hold;
@@ -175,8 +187,10 @@ function draw(){
   if(state!=='menu'){
     g.setLineDash([10,10]);g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=3;g.beginPath();g.moveTo(40,H/2);g.lineTo(W-40,H/2);g.stroke();g.setLineDash([]);
     circ(W/2,H/2,46,null,'rgba(255,255,255,.6)',3);
-    if(GUEST){drawTank(me.x,me.y,me.a,me.tread,rp||PAL[1]);drawTank(bot.x,bot.y,bot.a,bot.tread,twSkin(PAL[0]))}
-    else{drawTank(bot.x,bot.y,bot.a,bot.tread,rp||PAL[1]);drawTank(me.x,me.y,me.a,me.tread,twSkin(PAL[0]))}
+    /* свой танк: у хоста внизу (me), у гостя в его координатах это bot (на экране он внизу после поворота) */
+    const mine=twSkin(Object.assign({},PAL[0])),opp=oppPal();
+    if(GUEST){drawTank(me.x,me.y,me.a,me.tread,opp);drawTank(bot.x,bot.y,bot.a,bot.tread,mine)}
+    else{drawTank(bot.x,bot.y,bot.a,bot.tread,opp);drawTank(me.x,me.y,me.a,me.tread,mine)}
     g.fillStyle='rgba(0,0,0,.16)';g.beginPath();g.ellipse(ball.x+4,ball.y+6,R,R*.8,0,0,7);g.fill();
     circ(ball.x,ball.y,R,'#ffd23f','#a8761a',3);circ(ball.x-4.5,ball.y-4.5,4.5,'#fff3c4');
     for(const p of parts){const k=Math.max(0,p.life/p.max);g.globalAlpha=Math.min(1,k*1.6);circ(p.x,p.y,p.r*(.4+.6*k),p.col)}g.globalAlpha=1;

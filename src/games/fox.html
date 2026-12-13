@@ -46,6 +46,7 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
       <div class="row" id="roleRow">
         <button class="chip on" data-role="fox">Я лис</button>
         <button class="chip" data-role="hound">Я гончая</button>
+        <button class="chip" data-role="rand">Случайно</button>
       </div>
       <div class="lbl">Карта</div>
       <div class="row" id="mapRow">
@@ -84,7 +85,8 @@ addEventListener('resize',fit);
 new ResizeObserver(fit).observe(stage);
 
 let grid,hz=[],tanks=[],bullets=[],parts=[],decor=[],banners=[],barrels=[],noises=[],bonuses=[],barrelsAll=[],prints=[];
-let state='menu',stateT=0,time=0,shake=0,phaseT=0,round=1,score=[0,0],roundMsg='',roundSub='',winMsg='';
+let state='menu',stateT=0,time=0,shake=0,phaseT=0,round=1,winMsg='';
+let foxIds=['',''],roundRes=[null,null];
 let player=null,fox=null,selMap='forest',selRole='fox',theme=null,lastCount=-1;
 let den={x:0,y:0},foxStart={x:0,y:0},houndStarts=[],denT=0,tid=0;
 const lured=new Set();
@@ -352,6 +354,7 @@ function makeGrid(){
       else if(ch==='H')houndStarts.push({x:cx,y:cy});
     }
   }
+  bonuses.forEach((b,i)=>{if(i>=3){b.on=false;b.cd=25+i*15}});
   barrelsAll=barrels.slice();
   decor=[];
   for(let i=0;i<120;i++)decor.push({x:Math.random()*WW,y:Math.random()*WH,s:2+Math.random()*3});
@@ -395,23 +398,70 @@ function mkTank(role,slot,kind){
     spot:null,fleeT:0,scanT:0,queue:null,qi:0,susp:0,aimErr:0,errT:0,unT:0,unAng:0,st:0,sx:0,sy:0,stuckN:0,
     seeT:0,br:'',pokeObj:null,noiseSeen:null,bit:1<<slot};
 }
-function playerRole(){return ((round===1)===(selRole==='fox'))?'fox':'hound'}
+const NW=window.TWON&&window.parent&&parent.TWNET?parent.TWNET:null;
+const myId=()=>{try{return NW?NW.me().id:'me'}catch(e){return 'me'}};
+const isHostNow=()=>!NW||NW.host();
+/* кто лис в раунде: люди весят втрое больше ботов; кто просил лиса, тот и лис; гончие лисом не бывают */
+function wpick(ids,wt){
+  let s=0;ids.forEach(i=>{s+=wt(i)});
+  let r=Math.random()*s;
+  for(const i of ids){r-=wt(i);if(r<0)return i}
+  return ids[ids.length-1];
+}
+function pickFox(my){
+  const P=NW?NW.players():[{id:my}];
+  const hum=P.map(p=>p.id).slice(0,4);
+  if(!hum.includes(my))hum.unshift(my);
+  const bots=[];for(let i=hum.length;i<4;i++)bots.push('b'+i);
+  const wt=i=>hum.includes(i)?3:1;
+  const pref=i=>i===my?selRole:((P.find(p=>p.id===i)||{}).ty||'rand');
+  let pool;
+  if(round===1){
+    const want=hum.filter(i=>pref(i)==='fox');
+    if(want.length)return wpick(want,()=>1);
+    pool=hum.filter(i=>pref(i)!=='hound').concat(bots);
+  }else{
+    const prev=foxIds[0];
+    pool=hum.includes(prev)?hum.concat(bots).filter(i=>i!==prev):hum.slice();
+  }
+  if(!pool.length)pool=hum.concat(bots);
+  return wpick(pool,wt);
+}
+function seatHumans(my){
+  const fid=foxIds[round-1];
+  for(const p of NW.players()){
+    if(p.id===my)continue;
+    const t=p.id===fid?fox:tanks.find(h=>h.role==='hound'&&h.kind!=='player'&&!h.net);
+    if(!t)continue;
+    t.net={id:p.id};t.twn=p.name;t.tw=p.skin||null;t.wp=100000+Math.floor(Math.random()*800000);t.prev=false;
+  }
+}
+/* счёт и надписи считаем у каждого сами по его роли */
+function sc(){
+  let a=0,b=0;const me=myId();
+  for(let i=0;i<2;i++){const r=roundRes[i];if(!r)continue;if((foxIds[i]===me)===r.w)a+=r.p;else b+=r.p}
+  return[a,b];
+}
+function roundMsgNow(){return 'Раунд '+round+' из 2: '+(player&&player.role==='hound'?'ты гончая':'ты лис')}
 function startMatch(){
   theme=THEMES[selMap]||THEMES.forest;
   audioInit();music(true);
   makeGrid();
-  score=[0,0];round=1;
+  roundRes=[null,null];foxIds=['',''];round=1;
   stats={escaped:0,dens:0,caught:0,kills:0,decoys:0,lured:0,barrels:0};
   menu.hidden=true;
   startRound();
 }
 function startRound(){
   fieldCache.clear();lured.clear();
-  const pr=playerRole();
+  const my=myId();
+  if(isHostNow())foxIds[round-1]=pickFox(my);
+  const pr=foxIds[round-1]===my?'fox':'hound';
   fox=mkTank('fox',0,pr==='fox'?'player':'bot');
   tanks=[fox];
   for(let i=0;i<3;i++)tanks.push(mkTank('hound',i,(pr==='hound'&&i===0)?'player':'bot'));
   player=pr==='fox'?fox:tanks[1];
+  if(NW&&isHostNow())seatHumans(my);
   fox.x=foxStart.x;fox.y=foxStart.y;fox.a=fox.ta=-Math.PI/2;
   fox.runAt=35+Math.random()*30;fox.plan='hide';fox.sh=true;fox.sx=fox.x;fox.sy=fox.y;
   for(let i=0;i<3;i++){
@@ -422,7 +472,6 @@ function startRound(){
   bonuses.forEach(b=>{b.on=true;b.cd=0});
   bullets=[];noises=[];banners=[];parts=[];prints=[];denT=0;seenPos=null;
   state='intro';stateT=0;lastCount=-1;
-  roundMsg='Раунд '+round+' из 2: '+(pr==='fox'?'ты лис':'ты гончая');
   cam.x=clamp(player.x-VW/2,0,WW-VW);cam.y=clamp(player.y-VH/2,0,WH-VH);
 }
 const WHY={den:'Лис ушёл в нору!',time:'Лис продержался!',wipe:'Все гончие выбыли!',shot:'Лиса подстрелили!',boom:'Лиса взорвали!',spike:'Лис напоролся на шипы!'};
@@ -432,10 +481,8 @@ function endRound(foxWon,why){
   const bonus=foxWon?Math.min(3,Math.floor(left/30)):0;
   const pts=foxWon?1+bonus:1;
   const side=(foxWon===(player.role==='fox'))?0:1;
-  score[side]+=pts;
+  roundRes[round-1]={w:foxWon,p:pts,b:bonus,y:why};
   if(foxWon&&player.role==='fox'){stats.escaped++;if(why==='den')stats.dens++}
-  roundMsg=WHY[why]||'';
-  roundSub=(side===0?'Тебе':'Соперникам')+' +'+pts+(bonus?' (бонус за время +'+bonus+')':'');
   state='roundEnd';stateT=0;
   sfx(side===0?'win':'lose');
 }
@@ -509,10 +556,10 @@ function applyBonus(t,ty){
 }
 function updateBonuses(dt){
   for(const b of bonuses){
-    if(!b.on){b.cd-=dt;if(b.cd<=0)b.on=true;continue}
+    if(!b.on){b.cd-=dt;if(b.cd<=0&&bonuses.filter(x=>x.on).length<3)b.on=true;continue}
     for(const t of tanks){
       if(t.out||!bonusOk(t,b.type)||Math.hypot(t.x-b.x,t.y-b.y)>24)continue;
-      applyBonus(t,b.type);b.on=false;b.cd=18;break;
+      applyBonus(t,b.type);b.on=false;b.cd=b.type==='speed'?45:75;break;
     }
   }
 }
@@ -981,6 +1028,7 @@ function update(dt){
   }
 }
 function showResults(){
+  const score=sc();
   const win=score[0]>score[1]?0:score[1]>score[0]?1:2;
   winMsg=win===2?'Ничья':(win===0?'Победа!':'Поражение');
   sfx(win===0?'win':'lose');
@@ -1202,7 +1250,7 @@ function drawFog(){
 function drawHUD(){
   g.fillStyle='#f6e9c2';g.fillRect(0,0,VW,HUD);
   g.fillStyle='#b79b5c';g.fillRect(0,HUD-4,VW,4);
-  const pr=player?player.role:'fox';
+  const pr=player?player.role:'fox',score=sc();
   const cols=[TC[pr==='fox'?0:1],TC[pr==='fox'?1:0]];
   for(let i=0;i<2;i++){
     const left=i===0,x=left?10:VW-10-78;
@@ -1404,7 +1452,7 @@ function draw(){
     g.globalAlpha=1;
     if(state==='intro'){
       g.fillStyle='rgba(43,58,47,.45)';g.fillRect(0,0,VW,VH);
-      bigText(roundMsg,VH/2-60,24);
+      bigText(roundMsgNow(),VH/2-60,24);
       const L=player.role==='fox'?[
         'Продержись, пока не кончится время',
         'Два быстрых тапа: стать бочкой',
@@ -1428,9 +1476,13 @@ function draw(){
     if(state==='head'&&player.role==='fox'&&phaseT>HEAD-1.5)bigText('Беги и прячься!',VH*0.4,32);
     if(state==='roundEnd'){
       g.fillStyle='rgba(43,58,47,.5)';g.fillRect(0,0,VW,VH);
-      bigText(roundMsg,VH/2-30,21);
-      bigText(roundSub,VH/2+4,17,'#fff7dc');
-      bigText('Счёт '+score[0]+' : '+score[1],VH/2+40,26,'#fff7dc');
+      const rr0=roundRes[round-1],sc0=sc();
+      if(rr0){
+        const mine=rr0.w===(player.role==='fox');
+        bigText(WHY[rr0.y]||'',VH/2-30,21);
+        bigText((mine?'Тебе':'Соперникам')+' +'+rr0.p+(rr0.b?' (бонус за время +'+rr0.b+')':''),VH/2+4,17,'#fff7dc');
+      }
+      bigText('Счёт '+sc0[0]+' : '+sc0[1],VH/2+40,26,'#fff7dc');
     }
     if(player.out&&(state==='hunt'||state==='head'))bigText(player.role==='hound'?'Ты выбыл. Смотри за командой':'Лиса поймали',HUD+26,15,'#fff7dc');
   }
@@ -1444,6 +1496,20 @@ const chipGroup=(attr,fn)=>menu.querySelectorAll('['+attr+']').forEach(b=>b.addE
 }));
 chipGroup('data-map',v=>{selMap=v;theme=THEMES[v]||THEMES.forest;makeGrid()});
 chipGroup('data-role',v=>{selRole=v});
+/* гость выбирает роль сам (меню гостя прячет всё, кроме своего ряда, поэтому панель лежит вне карточки) */
+if(NW){
+  const gp=document.createElement('div');
+  gp.style.cssText='position:absolute;left:50%;bottom:6px;transform:translateX(-50%);width:min(330px,90%);background:#f6e9c2;border:3px solid #b79b5c;border-radius:14px;padding:6px 8px;text-align:center;font-size:12px;display:none;z-index:5';
+  gp.innerHTML='<div class="lbl">Твоя роль в первом раунде</div><div class="row"><button class="chip" data-grole="fox">Я лис</button><button class="chip" data-grole="hound">Я гончая</button><button class="chip on" data-grole="rand">Случайно</button></div>';
+  menu.appendChild(gp);
+  gp.querySelectorAll('[data-grole]').forEach(b=>b.addEventListener('click',()=>{
+    gp.querySelectorAll('[data-grole]').forEach(x=>x.classList.toggle('on',x===b));
+    try{NW.setType(b.getAttribute('data-grole'))}catch(e){}
+    audioInit();sfx('click');
+  }));
+  try{if(!NW.myType())NW.setType('rand')}catch(e){}
+  setInterval(()=>{gp.style.display=(!menu.hidden&&!isHostNow())?'':'none'},300);
+}
 document.getElementById('go').addEventListener('click',startMatch);
 const sndBtn=document.getElementById('sndBtn');
 function sndLabel(){sndBtn.textContent='Звук: '+(soundOn?'вкл':'выкл')}

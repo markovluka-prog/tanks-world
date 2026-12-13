@@ -515,8 +515,9 @@ function start(){
 }
 function banner(txt,col){banners.push({txt,col:col||'#ffe9a8',t:2});if(banners.length>3)banners.shift()}
 function addBonus(x,y,life){
+  if(bonuses.length>=3)return;
   const q=Math.random();
-  bonuses.push({x,y,type:q<.3?'heart':q<.55?'shield':q<.78?'mine':'speed',ph:Math.random()*6,life:life||30});
+  bonuses.push({x,y,type:q<.45?'speed':q<.75?'mine':q<.93?'heart':'shield',ph:Math.random()*6,life:life||30});
 }
 function randomFree(){
   const d=getField(HQ.x,HQ.y);
@@ -621,8 +622,8 @@ function blast(x,y,R,owner,n,depth=0,only=-1){
   }
 }
 function dropLoot(t){
-  const q=Math.random(),ch=t.type==='boss'?1:t.type==='heavy'?.75:t.type==='kami'?.2:.33;
-  if(t.type==='boss'){for(let i=0;i<3;i++)addBonus(t.x+(i-1)*34,t.y+(i%2)*14,40);return}
+  const q=Math.random(),ch=t.type==='boss'?1:t.type==='heavy'?.2:t.type==='kami'?.03:.06;
+  if(t.type==='boss'){for(let i=0;i<2;i++)addBonus(t.x+(i-1)*34,t.y+(i%2)*14,40);return}
   if(q<ch)addBonus(t.x,t.y);
 }
 function damage(t,b){
@@ -702,7 +703,7 @@ function buildQueue(w){
   return q;
 }
 function addBreakBonuses(){
-  for(let i=0;i<3;i++){const p=randomFree();if(p)addBonus(p[0],p[1],45)}
+  for(let i=0;i<1;i++){const p=randomFree();if(p)addBonus(p[0],p[1],45)}
 }
 function beginBreak(){
   phase='break';breakT=BREAK;
@@ -733,6 +734,7 @@ function trySpawn(){
     queue.shift();
     const e=mkTank(1,0,'bot',type,p[0],p[1],type==='boss'&&wave>=8?28:0);
     e.a=e.ta=Math.PI/2;
+    Object.defineProperty(e,'twn',{get(){return null},set(v){},configurable:true}); /* враги волн без имён: подпись из game_tail их пропускает */
     tanks.push(e);sparks(p[0],p[1],'#ff7a2e');sparks(p[0],p[1],'#fff');
     return true;
   }
@@ -1050,7 +1052,7 @@ function updateBullets(dt){
           if(tl.drum)blast(c*TS+TS/2,r*TS+TS/2,95,b.o,2);
           else{
             explode(c*TS+TS/2,r*TS+TS/2,false);chips(c*TS+TS/2,r*TS+TS/2);
-            if(Math.random()<0.2)addBonus(c*TS+TS/2,r*TS+TS/2);
+            if(Math.random()<0.05)addBonus(c*TS+TS/2,r*TS+TS/2);
           }
         }
       }else sparks(b.x,b.y,'#dfe6ee');

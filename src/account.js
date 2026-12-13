@@ -21,8 +21,8 @@
   var W6={owned:24,skin:5,ob:16,bs:4,ot:16,bt:4,oe:16,bx:4};
   var F6=F5.map(function(f){return[f[0],W6[f[0]]||f[1]]});
   var V1=lay(F1,1),V2=lay(F2,2),V3=lay(F3,3),V4=lay(F4,4),V5=lay(F5,5),V6=lay(F6,6);
-  var DEV_NAME='Лука'; /* флаг разработчика ставится на сервере (app_metadata.dev) */
-  var ALL_SHOP=['criogen','аннисс']; /* этим аккаунтам открыто всё в магазине (имена уникальны, сравниваем без регистра) */
+  var DEV_NAME='WinnerAll'; /* флаг разработчика ставится на сервере (app_metadata.dev) */
+  var ALL_SHOP=['criogen','аннисс','anniss','winnerall']; /* этим аккаунтам открыто всё в магазине (имена уникальны, сравниваем без регистра) */
 
   var SK=[
     {n:'Классика',price:0,p:{b:'#4f9fe0',d:'#2b6aa6',l:'#9bd0f7',tr:'#3d4650'}},
@@ -121,7 +121,7 @@
     return s;
   }
   function genName(id){var r=rng('tw-name|'+id);return[r()%ADJ.length,r()%NOUN.length,r()%90]}
-  function nameOf(s){if(s.name)return s.name;if(s.dev)return DEV_NAME;return ADJ[s.adj]+' '+NOUN[s.noun]+' '+(10+s.nn)}
+  function nameOf(s){if(s.name)return s.dev||!window.TWNICK||TWNICK.valid(s.name)?s.name:TWNICK.fallback(s.uid||s.id);if(s.dev)return DEV_NAME;return ADJ[s.adj]+' '+NOUN[s.noun]+' '+(10+s.nn)}
   function fmt(c){return c.replace(/(\d{5})(?=\d)/g,'$1 ')}
   function today(){var d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5)&0xffff}
   function pl(n,a,b,c){var m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c}
@@ -191,7 +191,41 @@
     if(s.dev||ALL_SHOP.indexOf(s.name.trim().toLowerCase())>=0){s.owned=(1<<SK.length)-1;s.ob=(1<<BS.length)-1;s.ot=(1<<BT.length)-1;s.oe=(1<<BX.length)-1}
     return s;
   }
-  function signedIn(d,rem){setSession(d,rem);S=fromUser(d.user);code=encode(S);bar();mustPick=false;closeModal()}
+  /* ---------- перевод старых имён на английский ---------- */
+  var TRL={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};
+  function englishName(old,uid,salt){
+    if(String(old).trim().toLowerCase()==='лука')return 'WinnerAll';
+    var o=String(old).toLowerCase(),r='';
+    for(var i=0;i<o.length;i++)r+=TRL[o[i]]!==undefined?TRL[o[i]]:o[i];
+    r=r.replace(/[^a-z0-9 _-]/g,'').replace(/\s+/g,' ').trim();
+    r=r.charAt(0).toUpperCase()+r.slice(1);
+    if(salt)r=r.slice(0,13)+(10+Math.floor(Math.random()*90));
+    r=r.slice(0,16);
+    if(r.length<3)r=(r+'Player').slice(0,16);
+    if(window.TWNICK&&!TWNICK.valid(r))r=TWNICK.fallback(uid||'');
+    return r;
+  }
+  function migrateName(u){
+    var md=u.user_metadata||{},old=String(md.name||'');
+    if(!old||md.nm1||(window.TWNICK?TWNICK.valid(old):/^[A-Za-z0-9 _-]{3,16}$/.test(old)))return;
+    function attempt(n,left){
+      var nn=englishName(old,u.id,n);
+      return api('/auth/v1/user',{method:'PUT',auth:true,body:{email:email(nn),data:{name:nn,nm1:1,nmo:old}}})
+        .catch(function(e){
+          if(left>0&&/already|registered|exists|taken/i.test(String(e&&(e.message||e.msg||e))))return attempt(n+1,left-1);
+          /* смена входа не удалась: хотя бы имя; вход по старому имени остаётся рабочим */
+          return api('/auth/v1/user',{method:'PUT',auth:true,body:{data:{name:nn,nm1:1,nmo:old}}});
+        }).then(function(){return nn});
+    }
+    attempt(0,3).then(function(nn){
+      if(S){S.name=nn;bar()}
+      modal('<h2>Имя обновлено</h2><p>В связи с обновлением ваше имя переведено на английский:</p>'+
+        '<div class="tw-hero"><div><div class="n">'+esc(old)+' &rarr; '+esc(nn)+'</div></div></div>'+
+        '<p>Это был последний вход под русским именем. Дальше входите с новым именем <b>'+esc(nn)+'</b> и прежним паролем.</p>'+
+        '<div class="tw-row"><button class="tw-btn pri" data-a="close">Понятно</button></div>');
+    }).catch(function(){});
+  }
+  function signedIn(d,rem){setSession(d,rem);S=fromUser(d.user);code=encode(S);bar();mustPick=false;closeModal();migrateName(d.user)}
   function push(keepalive){
     clearTimeout(pushT);pushT=null;
     if(!S||!SESSION||!dirty)return;
@@ -213,9 +247,7 @@
       adj:g[0],noun:g[1],nn:g[2],qday:0,qm:0,qw:0,qk:0,qg:0,qd:0};
   }
   function checkName(n){
-    if(n.length<2||n.length>15)return'Имя: от 2 до 15 символов';
-    if(!/^[A-Za-zА-Яа-яЁё0-9 _-]+$/.test(n))return'В имени можно только буквы, цифры, пробел, _ и -';
-    return'';
+    return window.TWNICK?TWNICK.check(n).msg:'';
   }
   function checkPw(){
     var a=$('tw-pw').value,b=$('tw-pw2').value;
@@ -228,6 +260,7 @@
 
   /* ---------- связь с игрой ---------- */
   window.TW={
+    t:function(s){return window.TWI18N?TWI18N.t(s):s},
     canOpen:function(k){
       if(!S)return false;
       if(window.TWNET&&TWNET.allow(k))return true;
@@ -248,7 +281,7 @@
     me:function(){
       if(!S||!S.uid)return null;
       var s=SK[S.skin];
-      return{id:S.uid,name:nameOf(S),skin:S.skin?{p:s.p,rb:!!s.rb}:null};
+      return{id:S.uid,name:nameOf(S),skin:{p:S.skin?s.p:null,rb:S.skin?!!s.rb:false,bs:S.bs|0,bt:S.bt|0,bx:S.bx|0}};
     },
     canPlay:function(k){return!!S&&k!=='practice'&&lvl(S)>=(UNL[k]||1)},
     gname:function(k){return GNAME[k]||k},
@@ -379,7 +412,7 @@
   function modal(html,wide,locked){
     mustPick=!!locked;
     var m=$('tw-m');
-    m.innerHTML='<div class="tw-box'+(wide?' wide':'')+'" role="dialog" aria-modal="true">'+(locked?'':'<button class="tw-x" data-a="close" aria-label="Закрыть">&#10005;</button>')+html+'</div>';
+    m.innerHTML='<div class="tw-box'+(wide?' wide':'')+'" role="dialog" aria-modal="true">'+(locked?'':'<button class="tw-x" data-a="close" aria-label="Закрыть">&#10005;</button>')+html+(locked?'<div class="tw-row"><button class="tw-btn" data-a="lang">&#127760; Язык / Language</button></div>':'')+'</div>';
     m.hidden=false;
     var f=m.querySelector('input');if(f)setTimeout(function(){f.focus()},30);
   }
@@ -396,11 +429,20 @@
   }
   function showRegister(){
     modal('<h2>Регистрация</h2>'+
-      '<label class="tw-lbl">Имя (от 2 до 15 символов)<input class="tw-in" id="tw-nm" maxlength="15" autocomplete="username"></label>'+
+      '<label class="tw-lbl">Ник (английские буквы, цифры, _ и -; 3–16 символов)<input class="tw-in" id="tw-nm" maxlength="16" autocomplete="username"></label>'+
       '<label class="tw-lbl">Пароль: не короче 6 символов, лучше 3–4 слова<input class="tw-in" id="tw-pw" type="password" autocomplete="new-password"></label>'+
       '<label class="tw-lbl">Повтори пароль<input class="tw-in" id="tw-pw2" type="password" autocomplete="new-password"></label>'+
       remBox(true)+'<div class="tw-err"></div>'+
       '<div class="tw-row"><button class="tw-btn pri" data-a="register" data-enter>Зарегистрироваться</button><button class="tw-btn" data-a="back">У меня есть аккаунт</button></div>',false,true);
+    var inp=$('tw-nm'),go=$('tw-m').querySelector('[data-a=register]');
+    function live(){
+      var v=inp.value.replace(/[^A-Za-z0-9 _-]/g,'');
+      if(v!==inp.value)inp.value=v;
+      var m=v.trim()?checkName(v.trim()):'';
+      err(m&&v.trim().length>=3?m:'');
+      if(go)go.disabled=!!m;
+    }
+    inp.addEventListener('input',live);
   }
   function pwForm(){
     modal('<h2>Сменить пароль</h2>'+
@@ -438,7 +480,7 @@
       (window.TWNET?'<h2 style="font-size:18px">Друзья</h2><div class="tw-qs" id="tw-fr">'+TWNET.friendsHtml()+'</div>':'')+
       '<h2 style="font-size:18px">Вход</h2>'+
       '<p>Входи по имени <b>'+esc(S.name)+'</b> и паролю с любого устройства: прогресс хранится на сервере.</p>'+
-      '<div class="tw-row"><button class="tw-btn" data-a="chpwform">Сменить пароль</button><button class="tw-btn" data-a="logout">Выйти</button></div>');
+      '<div class="tw-row"><button class="tw-btn" data-a="chpwform">Сменить пароль</button><button class="tw-btn" data-a="lang">&#127760; Язык / Language</button><button class="tw-btn" data-a="logout">Выйти</button></div>');
   }
   function showHelp(){
     var rows=[['Сыграть матч','+10'],['Победа','+25'],['Уничтоженный танк','+3 (до 15 за матч)'],['Задание дня','+30…80, три задания каждый день'],['Новый уровень','+50'],['Ежедневный бонус','+'+DAILY+' раз в день (в окне аккаунта)']];
@@ -469,6 +511,7 @@
       case'regform':showRegister();break;
       case'back':showWelcome();break;
       case'chpwform':pwForm();break;
+      case'lang':if(window.TWI18N)TWI18N.pick();break;
       case'login':{
         var nm=$('tw-nm').value.trim(),pw=$('tw-pw').value,rem=$('tw-rem').checked;
         if(!nm||!pw)return err('Введи имя и пароль');
@@ -545,7 +588,7 @@
     document.cookie.split(/;\s*/).map(function(c){return c.split('=')[0]}).forEach(function(n){if(/^tw_(a_[0-9a-f]+|save|key|code)$/.test(n))setCk(n,null)});
     if(!ck('tw_rt'))return showWelcome();
     modal('<h2>Вход…</h2><p>Подключаемся к серверу.</p>',false,true);
-    refresh().then(function(d){S=fromUser(d.user);code=encode(S);bar();mustPick=false;closeModal()})
+    refresh().then(function(d){S=fromUser(d.user);code=encode(S);bar();mustPick=false;closeModal();migrateName(d.user)})
       .catch(function(e){
         if(e instanceof TypeError){
           modal('<h2>Нет связи</h2><p>Не удалось подключиться к серверу. Проверь интернет.</p><div class="tw-row"><button class="tw-btn pri" data-a="reload">Повторить</button></div>',false,true);

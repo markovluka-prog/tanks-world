@@ -155,14 +155,19 @@ def patch_game(key, html):
     html = html.replace("g.fillText('\u2605 '+pl.wins", "g.fillText('Побед: '+pl.wins")
     assert '\u2605' not in html, key
     assert html.count('</head>') == 1, key
-    if key != 'practice':
+    if key not in ('practice', 'tankfight'):  # у TankFight своё онлайн-управление внутри игры
         html = patch_net(key, html)
     return patch_boom(html).replace('</head>', HEAD + '</head>')
 
 
 def patch_shell(t):
     css = open(os.path.join(HERE, 'account.css'), encoding='utf8').read()
-    js = open(os.path.join(HERE, 'account.js'), encoding='utf8').read()
+    # перевод интерфейса и игр: словарь и слой подключаются первыми (i18n.js, см. README «Языки»)
+    js = open(os.path.join(HERE, 'i18n', 'dict.js'), encoding='utf8').read()
+    js += open(os.path.join(HERE, 'i18n.js'), encoding='utf8').read()
+    js += open(os.path.join(HERE, 'nickwords.js'), encoding='utf8').read()
+    js += open(os.path.join(HERE, 'nickcheck.js'), encoding='utf8').read()
+    js += open(os.path.join(HERE, 'account.js'), encoding='utf8').read()
     js += open(os.path.join(HERE, 'net.js'), encoding='utf8').read()
     def rep(a, b):
         nonlocal t
@@ -174,10 +179,12 @@ def patch_shell(t):
         '<div id="home">\n  <div id="tw-bar">\n'
         '    <button class="tw-btn" id="tw-acc" aria-label="Аккаунт"></button>\n'
         '    <span class="sp"></span>\n'
+        '    <button class="tw-btn" id="tw-lang" aria-label="Язык"></button>\n'
         '    <div id="tw-coins" title="Монеты"></div>\n'
         '    <button class="tw-btn" id="tw-lvl" aria-label="Уровень"></button>\n'
         '    <button class="tw-btn blue" id="tw-shop">Магазин</button>\n'
         '  </div>\n')
+    rep('<div id="home">\n  <div id="tw-bar">', open(os.path.join(HERE, 'splash.html'), encoding='utf8').read() + '<div id="home">\n  <div id="tw-bar">')
     rep('<iframe id="fr"',
         '<div class="tw-modal" id="tw-m" hidden></div>\n<div id="tw-toast" aria-live="polite"></div>\n<iframe id="fr"')
     shell = '<script>\n(function(){\n  var home='

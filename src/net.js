@@ -6,8 +6,8 @@
 (function(){
   var KEY='sb_publishable_yX0EWf3P33twsEOIH3gtfQ_eLynPpj-';
   var WS='wss://cxhpcmgtvuhxhqhjryth.supabase.co/realtime/v1/websocket?apikey='+KEY+'&vsn=1.0.0';
-  var MAX={ctf:6,hide:6,king:6,escort:6,points:6,bridge:4,last:8,race:4,defense:4,fox:4,murder:8,dodge:8,barrelball:6,hats:8,crusher:8,arms:8,duel:2,pong:2,tankanaut:4};
-  var ws=null,ref=0,hb=null,openQ=[],ch={},room=null,handlers={},myTy=null,allowG=null,selG=null,retry=0;
+  var MAX={ctf:6,hide:6,king:6,escort:6,points:6,bridge:4,last:8,race:4,defense:4,fox:4,murder:8,dodge:8,barrelball:6,hats:8,crusher:8,arms:8,duel:2,pong:2,tankanaut:4,tankfight:8};
+  var ws=null,ref=0,hb=null,openQ=[],ch={},room=null,handlers={},myTy=null,myTm=null,allowG=null,selG=null,retry=0;
   var lobby={},invites={},declined={},curG=null,invited={}; /* кого уже позвали в эту комнату */
   function $(id){return document.getElementById(id)}
   function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -68,6 +68,8 @@
 
   /* ---------- лобби: кто в сети ---------- */
   var lobbyT=null,lobbyFor=null;
+  /* чужие ники: недопустимый ник от другого клиента заменяется на Player+номер */
+  function sn(n,id){return window.TWNICK?TWNICK.safe(n,id):String(n==null?'':n)}
   function lobbyMeta(){var m=me();return{n:m.name,g:room?room.g:'',r:room?room.code:''}}
   function syncLobby(){
     var m=me();
@@ -81,6 +83,7 @@
   function relobby(){if(lobbyT&&ch[lobbyT]){ch[lobbyT].meta=lobbyMeta();track(lobbyT)}}
   function onLobbyMsg(ev,p){
     var m=me();if(!m||p.to!==m.id)return;
+    p.fn=sn(p.fn,p.from);
     if(ev==='inv'){
       invites[p.from]=p;
       TW.modal('<h2>Приглашение</h2><p><b>'+esc(p.fn)+'</b> зовёт тебя играть в «'+esc(TW.gname(p.g))+'».</p>'+
@@ -95,24 +98,24 @@
     if(!room)return[];
     var c=ch[room.t],m=me(),P=[];
     var pres=c?c.pres:{};
-    Object.keys(pres).forEach(function(k){var x=pres[k];P.push({id:k,name:x.n,skin:x.s,ty:x.ty,j:x.j})});
-    if(m&&!pres[m.id])P.push({id:m.id,name:m.name,skin:m.skin,ty:myTy,j:room.j});
+    Object.keys(pres).forEach(function(k){var x=pres[k];P.push({id:k,name:sn(x.n,k),skin:x.s,ty:x.ty,tm:x.tm,j:x.j})});
+    if(m&&!pres[m.id])P.push({id:m.id,name:m.name,skin:m.skin,ty:myTy,tm:myTm,j:room.j});
     P.sort(function(a,b){return(a.j-b.j)||(a.id<b.id?-1:1)});
     if(P[0])P[0].host=true;
     return P;
   }
-  function roomMeta(){var m=me();return{n:m.name,s:m.skin,ty:myTy,j:room.j,g:room.g}}
+  function roomMeta(){var m=me();return{n:m.name,s:m.skin,ty:myTy,tm:myTm,j:room.j,g:room.g}}
   function enterRoom(g,code,cb){
     leaveRoom(true);
     var m=me();if(!m)return;
     room={g:g,code:code,j:Date.now(),t:null};
     room.t=join('tw-r-'+code,m.id,roomMeta(),function(ev,p){var h=handlers[ev];if(h)try{h(p)}catch(e){console.error(e)}},
-      function(){if(handlers.players)try{handlers.players()}catch(e){}cb&&cb();cb=null});
+      function(){if(handlers.players)try{handlers.players()}catch(e){}updCnt();cb&&cb();cb=null});
     relobby();
   }
   function leaveRoom(quiet){
     if(!room)return;
-    leaveCh(room.t);room=null;handlers={};allowG=null;invited={};relobby();
+    leaveCh(room.t);room=null;handlers={};allowG=null;invited={};myTm=null;relobby();updCnt();
   }
   function openGame(g){
     allowG=g;handlers={};remember(g);
@@ -166,7 +169,7 @@
     var fresh=free.filter(function(k){return!declined[k]});
     if(fresh.length)free=fresh;
     var id=free[Math.floor(Math.random()*free.length)];
-    TW.toast('Ждём ответа: '+esc(lobby[id].n));
+    TW.toast('Ждём ответа: '+esc(sn(lobby[id].n,id)));
     invite(id,g);
   }
 
@@ -175,7 +178,7 @@
   function line(id,n,btns){
     return'<div class="tw-q'+(lobby[id]?' ok':'')+'"><span><b>'+esc(n)+'</b> <span class="pr">'+status(id)+'</span></span><span class="rw">'+btns+'</span></div>';
   }
-  function fname(f){return lobby[f.id]?lobby[f.id].n:f.n}
+  function fname(f){return sn(lobby[f.id]?lobby[f.id].n:f.n,f.id)}
   function inviteList(){
     var fr=TW.friends();
     if(!fr.length)return'<p>Друзей пока нет. Добавь их в настройках аккаунта.</p><div class="tw-row"><button class="tw-btn" data-a="n-acc-open">Настройки аккаунта</button></div>';
@@ -189,7 +192,7 @@
     var others=Object.keys(lobby).filter(function(k){return k!==m.id&&!fid[k]});
     return(fr.length?fr.map(function(f){return line(f.id,fname(f),'<button class="tw-btn" data-a="n-unf" data-id="'+esc(f.id)+'" title="Убрать из друзей">&#10005;</button>')}).join(''):'<p>Пока никого. Добавь из списка ниже.</p>')+
       '<p>Сейчас в сети</p>'+
-      (others.length?others.map(function(k){return line(k,lobby[k].n,'<button class="tw-btn pri" data-a="n-add" data-id="'+esc(k)+'">В друзья</button>')}).join(''):'<p>Новых игроков нет.</p>');
+      (others.length?others.map(function(k){return line(k,sn(lobby[k].n,k),'<button class="tw-btn pri" data-a="n-add" data-id="'+esc(k)+'">В друзья</button>')}).join(''):'<p>Новых игроков нет.</p>');
   }
   function refresh(){
     var a=$('tw-fr'),b=$('tw-inv');
@@ -225,6 +228,15 @@
     });
     var after=lv.closest('.row')||lv.parentNode;
     after.parentNode.insertBefore(row,after.nextSibling);
+    var cn=d.createElement('div');cn.id='tw-cnt';cn.style.cssText='font:800 13px Arial;color:#2b3a2f;margin:2px 0 6px;text-align:center';
+    row.parentNode.insertBefore(cn,row.nextSibling);
+    updCnt();
+  }
+  /* «Игроков: N из M» под кнопками онлайна */
+  function updCnt(){
+    var f=$('fr'),d=f&&f.contentDocument,el=d&&d.getElementById('tw-cnt');
+    if(!el||!curG)return;
+    el.textContent='Игроков: '+(room&&room.g===curG?players().length:1)+' из '+(MAX[curG]||4);
   }
   function remember(g){
     var f=$('fr'),d=f&&f.contentDocument;if(!d||curG!==g)return;
@@ -242,7 +254,7 @@
     else if(a==='n-code')joinCode($('tw-code').value);
     else if(a==='n-inv')inviteMore([id]);
     else if(a==='n-all')inviteMore(TW.friends().map(function(f){return f.id}).filter(function(k){return lobby[k]&&!invited[k]}).slice(0,(MAX[selG]||4)-1));
-    else if(a==='n-add'){var p=lobby[id];if(p){TW.addFriend(id,p.n);refresh()}}
+    else if(a==='n-add'){var p=lobby[id];if(p){TW.addFriend(id,sn(p.n,id));refresh()}}
     else if(a==='n-unf'){TW.delFriend(id);refresh()}
     else if(a==='n-acc'){var v=invites[id];delete invites[id];if(v){bcast(lobbyT,'invok',{to:v.from,fn:me().name});TW.closeModal();enterRoom(v.g,v.code,function(){openGame(v.g)})}}
     else if(a==='n-dec'){var w=invites[id];delete invites[id];TW.closeModal();var m=me();if(w&&m)bcast(lobbyT,'invno',{to:w.from,from:m.id,fn:m.name})}
@@ -259,6 +271,9 @@
     send:function(ev,p){if(room)bcast(room.t,ev,p)},
     bind:function(h){handlers=h||{}},
     myType:function(){return myTy},
+    max:function(g){return MAX[g]||4},
+    myTeam:function(){return myTm},
+    setTeam:function(v){if(v===myTm)return;myTm=v;if(room&&ch[room.t]){ch[room.t].meta=roomMeta();track(room.t)}},
     setType:function(v){if(v===myTy||!room)return;myTy=v;if(ch[room.t]){ch[room.t].meta=roomMeta();track(room.t)}},
     active:function(g){return!!room&&room.g===g},
     allow:function(g){return allowG===g},

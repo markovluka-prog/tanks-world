@@ -361,7 +361,7 @@ const CP=[
 ];
 const ROLE_N={mur:'Убийца',sher:'Шериф',civ:'Мирный'};
 function mkTank(i){
-  return {id:i,name:NAMES[i],ci:i,kind:i?'bot':'player',role:'civ',alive:true,x:0,y:0,a:0,ta:0,dir:1,prev:false,tread:0,
+  return {id:i,nm:NAMES[i],twn:null,get name(){return this.twn||this.nm},ci:i,kind:i?'bot':'player',role:'civ',alive:true,x:0,y:0,a:0,ta:0,dir:1,prev:false,tread:0,
     flash:0,recoil:0,bush:false,coins:0,shield:false,cd:0,stabCD:0,throwCD:0,lastPress:-9,kills:0,hzT:0,mv:false,
     near:-1,nearT:-9,st:0,sx:0,sy:0,unT:0,unAng:0,stuckN:0,guilt:{},chase:{},lastSeen:{},dec:{},huntT:0,
     target:-1,retT:0,lurkT:0,wp:null,waitT:0,coinG:null,coinT:0,wantGun:false,fleeG:null,fleeT:0,unseen:true,lastKill:0,stabFlash:0,aimErr:0,errT:0};
@@ -459,7 +459,7 @@ function startVote(rep_,body){
       for(const o of alive)if(o!==t&&o!==who&&o.kind==='bot')o.guilt[who.id]=Math.min(1,(o.guilt[who.id]||0)+(v>=.9?.45:.2));
     }
   }
-  if(!lines.length)lines.push(rep_.name==='Ты'?'Никто ничего не видел.':rep_.name+': я только нашёл тело, никого не видел.');
+  if(!lines.length)lines.push(rep_===player?'Никто ничего не видел.':rep_.name+': я только нашёл тело, никого не видел.');
   meet={t:0,done:false};
   sfx('role');
   let h='<div class="vt">Голосование</div><div class="kh" style="display:block">'+(rep_===player?'Ты нашёл':rep_.name+' нашёл(ла)')+' тело: '+body.name+'</div><div class="say">'+lines.join('<br>')+'</div>';
@@ -562,7 +562,7 @@ function kill(v,k,how){
   explode(v.x,v.y,true);puff(v.x,v.y,'#8a8a8a');sfx('kill',v.x,v.y);
   shake=Math.max(shake,v===player?12:5);
   if(k&&k!==v){k.kills++;k.lastKill=time;if(k.kind==='bot')k.lurkT=3+Math.random()*4;if(k===player){stats.kills++;stats.hits++;if(v.role==='mur')stats.hitMur=true}}
-  banner(v===player?'Тебя убили!':(how==='hazard'?v.name+' погиб':v.name+' убит'),'#ffb4a8');
+  banner(twRel('tank',tanks.indexOf(v),'Тебя убили!',how==='hazard'?v.name+' погиб':v.name+' убит'),'#ffb4a8');
   if(v.role==='sher'){
     gun={x:v.x,y:v.y};sfx('drop',v.x,v.y);
     banner('Шериф убит! Пистолет упал','#9bd0f7');
@@ -594,8 +594,7 @@ function stab(t,v){
   sparks((t.x+v.x)/2,(t.y+v.y)/2,'#ffffff');
   if(v.shield){
     v.shield=false;puff(v.x,v.y,'#9fd0f5');sparks(v.x,v.y,'#9fd0f5');sfx('shield',v.x,v.y);
-    if(v===player)banner('Щит спас тебя!','#9fd0f5');
-    else if(t===player)banner('У цели был щит','#9fd0f5');
+    banner(twRel('tank',tanks.indexOf(v),'Щит спас тебя!',twRel('tank',tanks.indexOf(t),'У цели был щит','')),'#9fd0f5');
     return;
   }
   kill(v,t,'knife');
@@ -659,7 +658,7 @@ function updateKnives(dt){
     for(const t of tanks){
       if(t.alive&&t!==k.o&&Math.hypot(t.x-k.x,t.y-k.y)<19){
         knives.splice(i,1);
-        if(t.shield){t.shield=false;puff(t.x,t.y,'#9fd0f5');sfx('shield',t.x,t.y);if(t===player)banner('Щит спас тебя!','#9fd0f5')}
+        if(t.shield){t.shield=false;puff(t.x,t.y,'#9fd0f5');sfx('shield',t.x,t.y);if(t===player||t.net)banner(twRel('tank',tanks.indexOf(t),'Щит спас тебя!',''),'#9fd0f5')}
         else kill(t,k.o,'knife');
         break;
       }
@@ -1148,7 +1147,7 @@ function update(dt){
             coins.splice(i,1);collected++;t.coins++;
             sparks(c.x,c.y,'#ffd23f');sfx('coin',c.x,c.y);
             if(t===player)stats.coins++;
-            if(t.coins===SHIELD_AT){t.shield=true;puff(t.x,t.y,'#9fd0f5');sfx('shield',t.x,t.y);if(t===player)banner('Щит от ножа!','#9fd0f5')}
+            if(t.coins===SHIELD_AT){t.shield=true;puff(t.x,t.y,'#9fd0f5');sfx('shield',t.x,t.y);if(t===player||t.net)banner(twRel('tank',tanks.indexOf(t),'Щит от ножа!',''),'#9fd0f5')}
             if(collected>=TOTAL){checkWin();break}
           }
         }
@@ -1156,7 +1155,7 @@ function update(dt){
       if(gun&&t.alive&&t.role==='civ'&&Math.hypot(gun.x-t.x,gun.y-t.y)<24){
         t.role='sher';t.cd=1.5;gun=null;
         puff(t.x,t.y,'#9bd0f7');sfx('gun',t.x,t.y);
-        banner(t===player?'Ты подобрал пистолет!':'Пистолет подобран','#9bd0f7');
+        banner(twRel('tank',tanks.indexOf(t),'Ты подобрал пистолет!','Пистолет подобран'),'#9bd0f7');
       }
     }
     updateBullets(dt);
@@ -1318,8 +1317,8 @@ function drawTank(t,A=1,dead=false){
 }
 function tag(t,col){
   g.font='800 11px '+FONT;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
-  g.lineWidth=3.5;g.strokeStyle='#2b3a2f';g.strokeText(t.name,t.x,t.y-31);
-  g.fillStyle=col||'#fff';g.fillText(t.name,t.x,t.y-31);
+  g.lineWidth=3.5;g.strokeStyle='#2b3a2f';g.strokeText(t===player?'Ты':t.name,t.x,t.y-31);
+  g.fillStyle=col||'#fff';g.fillText(t===player?'Ты':t.name,t.x,t.y-31);
 }
 function drawCoin(c){
   const y=c.y+Math.sin(time*4+c.ph)*2,w=Math.abs(Math.cos(time*3+c.ph))*.7+.3;

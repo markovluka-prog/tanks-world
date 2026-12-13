@@ -1,0 +1,13 @@
+# Шаблоны: {n} {m} {k} — числа, {s} {t} — любой текст (имя). Остальное — как обычные строки.
+На {n} уровне откроется:	At level {n} unlocks:	{n}级解锁：	En el nivel {n} se desbloquea:	Auf Stufe {n} wird freigeschaltet:	Au niveau {n} se débloque :
+Откроется на {n} уровне	Unlocks at level {n}	{n}级解锁	Se desbloquea en el nivel {n}	Wird auf Stufe {n} freigeschaltet	Se débloque au niveau {n}
+Раунд {n} из {m}	Round {n} of {m}	第{n}回合 / 共{m}回合	Ronda {n} de {m}	Runde {n} von {m}	Manche {n} sur {m}
+Раунд {n}	Round {n}	第{n}回合	Ronda {n}	Runde {n}	Manche {n}
+Волна {n}/{m}	Wave {n}/{m}	第{n}/{m}波	Oleada {n}/{m}	Welle {n}/{m}	Vague {n}/{m}
+Волна {n} через {m}	Wave {n} in {m}	第{n}波 倒计时 {m}	Oleada {n} en {m}	Welle {n} in {m}	Vague {n} dans {m}
+Ник (английские буквы, цифры, _ и -; 3–16 символов)	Nickname (English letters, digits, _ and -; 3–16 characters)	昵称（英文字母、数字、_ 和 -；3–16个字符）	Apodo (letras inglesas, números, _ y -; 3–16 caracteres)	Spitzname (englische Buchstaben, Ziffern, _ und -; 3–16 Zeichen)	Pseudo (lettres anglaises, chiffres, _ et - ; 3–16 caractères)
+Ник недопустим. Только английские буквы, цифры, _ и -; без неприличных слов	Invalid nickname. Only English letters, digits, _ and -; no offensive words	昵称不可用。只能使用英文字母、数字、_ 和 -；不得含不当词语	Apodo no válido. Solo letras inglesas, números, _ y -; sin palabras ofensivas	Spitzname ungültig. Nur englische Buchstaben, Ziffern, _ und -; keine unanständigen Wörter	Pseudo invalide. Uniquement lettres anglaises, chiffres, _ et - ; pas de mots grossiers
+Один лис против трёх гончих, два раунда со сменой ролей. Лис путает следы и держится 45 секунд; гончие идут по следам и ищут его с фонарём.	One fox against three hounds, two rounds with swapped roles. The fox muddles its tracks and holds out for 45 seconds; the hounds follow the tracks and search for it with a lantern.	一只狐狸对三只猎犬，两回合互换角色。狐狸会混淆足迹并坚持45秒；猎犬循着足迹，提灯搜寻狐狸。	Un zorro contra tres sabuesos, dos rondas con cambio de roles. El zorro confunde sus huellas y aguanta 45 segundos; los sabuesos siguen el rastro y lo buscan con un farol.	Ein Fuchs gegen drei Jagdhunde, zwei Runden mit Rollentausch. Der Fuchs verwischt seine Spuren und hält 45 Sekunden durch; die Hunde folgen den Spuren und suchen ihn mit der Laterne.	Un renard contre trois chiens, deux manches avec rôles échangés. Le renard brouille ses traces et tient 45 secondes ; les chiens suivent les traces et le cherchent avec une lanterne.
+нашёл(ла)	found	发现了	encontró	hat gefunden	a trouvé
+Язык / Language	Language	语言 / Language	Idioma / Language	Sprache / Language	Langue / Language
+Язык	Language	语言	Idioma	Sprache	Langue

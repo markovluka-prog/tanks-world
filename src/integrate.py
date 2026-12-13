@@ -96,6 +96,7 @@ recs=",".join("['%s','%s']"%(g,META[g][1]) for g in ok)
 old="[['ctf','tankctf'],['hide','tankhide']]"
 assert old in t
 t=t.replace(old,"[['ctf','tankctf'],['hide','tankhide'],"+recs+"]")
+import i18n_build; i18n_build.main()  # словарь переводов i18n/d*.tsv -> i18n/dict.js
 from meta import apply as meta_apply  # аккаунт-число, монеты, скины
 t=meta_apply(t)
 open("/Users/free/Tanks World/tanks-all.html","w",encoding="utf8").write(t)

@@ -369,8 +369,9 @@ function start(n){
 let bonusT=5;
 function banner(txt,team){banners.push({txt,team,t:1.8});if(banners.length>3)banners.shift()}
 function addBonus(x,y){
+  if(bonuses.length>=3)return;
   const q=Math.random();
-  bonuses.push({x,y,type:q<0.34?'heart':q<0.67?'speed':'shield',ph:Math.random()*6});
+  bonuses.push({x,y,type:q<0.5?'speed':q<0.85?'heart':'shield',ph:Math.random()*6});
 }
 function randomFree(){
   for(let n=0;n<60;n++){
@@ -755,7 +756,7 @@ function updateBullets(dt){
           if(tl.drum)blast(c*TS+TS/2,r*TS+TS/2,95,b.o,2);
           else{
             explode(c*TS+TS/2,r*TS+TS/2,false);chips(c*TS+TS/2,r*TS+TS/2);
-            if(Math.random()<0.25)addBonus(c*TS+TS/2,r*TS+TS/2);
+            if(Math.random()<0.06)addBonus(c*TS+TS/2,r*TS+TS/2);
           }
         }
       }else sparks(b.x,b.y,'#dfe6ee');
@@ -766,7 +767,7 @@ function updateBullets(dt){
       const m=movers[mi];
       if(Math.abs(b.x-m.x)<19&&Math.abs(b.y-m.y)<19){
         m.hp--;m.flash=.12;chips(b.x,b.y);hit=true;
-        if(m.hp<=0){movers.splice(mi,1);explode(m.x,m.y,false);chips(m.x,m.y);if(Math.random()<.4)addBonus(m.x,m.y)}
+        if(m.hp<=0){movers.splice(mi,1);explode(m.x,m.y,false);chips(m.x,m.y);if(Math.random()<.1)addBonus(m.x,m.y)}
         break;
       }
     }
@@ -853,8 +854,8 @@ function update(dt){
     updatePoints(dt);
     bonusT-=dt;
     if(bonusT<=0){
-      bonusT=7+Math.random()*3;
-      if(bonuses.length<4){const p=randomFree();if(p)addBonus(p[0],p[1])}
+      bonusT=24+Math.random()*10;
+      if(bonuses.length<3){const p=randomFree();if(p)addBonus(p[0],p[1])}
     }
   }else if(state==='over'){
     updateBullets(dt);

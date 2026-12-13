@@ -224,7 +224,7 @@ function clearLine(x1,y1,x2,y2){
   return true;
 }
 function collideTiles(t){
-  const R=17;
+  const R=t.pow>0?22:17; /* большой танк шире клетки: в одиночные проходы не пролезает, в двойные пролезает */
   const c0=Math.max(0,Math.floor((t.x-R)/TS)),c1=Math.min(COLS-1,Math.floor((t.x+R)/TS));
   const r0=Math.max(0,Math.floor((t.y-R)/TS)),r1=Math.min(ROWS-1,Math.floor((t.y+R)/TS));
   for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
@@ -435,7 +435,8 @@ function randomFree(){
   return null;
 }
 function addBonusPair(){
-  const types=['speed','shield','power'],type=types[Math.floor(Math.random()*3)];
+  /* «увеличенный танк» (power) выпадает заметно реже остальных */
+  const rnd=Math.random(),type=rnd<.1?'power':rnd<.55?'speed':'shield';
   const free=s=>!bonuses.some(b=>Math.hypot(b.x-s[0],b.y-s[1])<24);
   let spots=bspots.filter(free);
   let p=spots.length?spots[Math.floor(Math.random()*spots.length)]:randomFree();
@@ -496,6 +497,7 @@ function fireT(t){
 function stun(t,dur,kx,ky){
   if(t.stunCD>0)return;
   if(t.shield>0){sparks(t.x,t.y,'#9fe6ff');sfx('shield',t.x,t.y);return}
+  if(t.pow>0){dur*=.4;kx*=.4;ky*=.4} /* большой танк прочнее: оглушение короче, отдача слабее */
   t.stun=dur;t.stunCD=dur+.8;t.kx=kx;t.ky=ky;t.flash=.15;
   sfx('hit',t.x,t.y);
   if(t===player)shake=Math.max(shake,5);
@@ -609,11 +611,11 @@ function goal(team){
   confetti(ball.x,ball.y);explode(ball.x,ball.y,true);
   const l=ball.last;
   if(l&&l===player&&team===0)stats.goals++;
-  banner(l&&l.team===team?(l===player?'Твой гол!':'Забили!'):'Гол!',team);
+  banner(l&&l.team===team?twRel('tank',tanks.indexOf(l),'Твой гол!','Забили!'):'Гол!',team);
   if(score[team]>=WIN){
     state='over';winner=team;
     winMsg=team?'Красные победили':'Синие победили';
-    sfx(team===0?'win':'lose');
+    sfx(player.team===team?'win':'lose');
   }else state='goal';
 }
 function kickoff(){
@@ -868,7 +870,8 @@ function pushApart(){
   const all=tanks.filter(t=>t.alive);
   for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){
     const a=all[i],b=all[j],dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy);
-    if(d<34&&d>0.001){const p=(34-d)/2;a.x+=dx/d*p;a.y+=dy/d*p;b.x-=dx/d*p;b.y-=dy/d*p}
+    const lim=(a.pow>0||b.pow>0)?44:34;
+    if(d<lim&&d>0.001){const p=(lim-d)/2;a.x+=dx/d*p;a.y+=dy/d*p;b.x-=dx/d*p;b.y-=dy/d*p}
   }
   all.forEach(collideTiles);
 }
@@ -899,7 +902,7 @@ function updateBullets(dt){
       hit=true;
     }
     if(!hit)for(const t of tanks){
-      if(t.alive&&t.team!==b.team&&Math.hypot(t.x-b.x,t.y-b.y)<21){
+      if(t.alive&&t.team!==b.team&&Math.hypot(t.x-b.x,t.y-b.y)<(t.pow>0?29:21)){
         stun(t,b.pw?1:.6,b.vx*(b.pw?.6:.35),b.vy*(b.pw?.6:.35));hit=true;break;
       }
     }
@@ -937,7 +940,7 @@ function stepTank(t,dt){
     const b=bonuses[i];
     if(Math.hypot(b.x-t.x,b.y-t.y)<26){
       if(b.type==='shield')t.shield=7;
-      else if(b.type==='power'){t.pow=10;t.ammo=5}
+      else if(b.type==='power'){t.pow=14;t.ammo=5}
       else t.speed=8;
       sparks(b.x,b.y,'#ffd23f');sparks(b.x,b.y,'#fff');sfx('pickup',b.x,b.y);
       if(t===player)stats.bonus++;
@@ -1005,8 +1008,8 @@ function update(dt){
     }
     bonusT-=dt;
     if(bonusT<=0){
-      bonusT=7+Math.random()*3;
-      if(bonuses.length<=2)addBonusPair();
+      bonusT=24+Math.random()*10;
+      if(bonuses.length===0)addBonusPair();
     }
   }else if(state==='goal'){
     updateBall(dt);updateBullets(dt);
@@ -1160,7 +1163,7 @@ function drawBall(x,y,a,ph,sc=1,last=null){
 function drawTank(t,A=1){
   const pal=Object.assign({},PAL[t.pal]);
   if(t.flash>0){pal.b='#fff';pal.l='#fff'}
-  g.save();g.translate(t.x,t.y);g.scale(t.cls.sc,t.cls.sc);
+  g.save();g.translate(t.x,t.y);g.scale(t.cls.sc*(t.pow>0?1.45:1),t.cls.sc*(t.pow>0?1.45:1));
   g.fillStyle='rgba(0,0,0,.18)';g.beginPath();g.ellipse(3,5,22,18,t.a,0,7);g.fill();
   if(t.pow>0||t.speed>0){
     g.save();g.setLineDash([5,5]);g.lineDashOffset=-time*30;
@@ -1216,8 +1219,8 @@ function drawBonus(b){
     g.fillStyle='#8fdcff';g.fill();g.strokeStyle='#2f86b8';g.lineWidth=2;g.lineJoin='round';g.stroke();
   }else if(b.type==='power'){
     g.fillStyle='#ff8a1f';g.strokeStyle='#a8480a';g.lineWidth=2;g.lineJoin='round';
-    g.beginPath();g.moveTo(-8,-4);g.lineTo(2,-4);g.lineTo(9,0);g.lineTo(2,4);g.lineTo(-8,4);g.closePath();g.fill();g.stroke();
-    g.strokeStyle='#ffd23f';g.lineWidth=2;g.beginPath();g.moveTo(-11,-1);g.lineTo(-14,-1);g.moveTo(-11,3);g.lineTo(-14,3);g.stroke();
+    rr(-9,-6,15,12,3,'#ff8a1f','#a8480a',2);rr(3,-2,8,4,1.5,'#ff8a1f','#a8480a',2);
+    g.strokeStyle='#ffd23f';g.lineWidth=2;g.beginPath();g.moveTo(-5,-9);g.lineTo(-5,-12);g.moveTo(-5,9);g.lineTo(-5,12);g.stroke();
   }else{
     g.fillStyle='#2f8a4a';g.beginPath();g.moveTo(3,-9);g.lineTo(-5,1);g.lineTo(0,1);g.lineTo(-3,9);g.lineTo(5,-2);g.lineTo(0,-2);g.closePath();g.fill();
   }
@@ -1257,7 +1260,7 @@ function drawAmmo(){
   if(player.shield>0)st.push(['Щит от оглушения',player.shield,'#5ec8ff']);
   if(player.stun>0)st.push(['Оглушён',player.stun,'#ffd23f']);
   if(player.speed>0)st.push(['Скорость',player.speed,'#4fb36a']);
-  if(player.pow>0)st.push(['Мощный выстрел',player.pow,'#ff8a1f']);
+  if(player.pow>0)st.push(['Увеличенный танк',player.pow,'#ff8a1f']);
   st.forEach((s,i)=>{
     g.font='800 12px '+FONT;g.textAlign='right';g.textBaseline='middle';g.lineJoin='round';
     const txt=s[0]+' '+Math.ceil(s[1]);

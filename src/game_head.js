@@ -1,6 +1,11 @@
 /* Кладётся в <head> каждой игры (meta.py). Меню перед запуском подставляет
    var TWSKIN={p:палитра,rb:радуга,bs:форма пули,bt:след} — хранилищ игра не трогает. */
 var TWSKIN;
+/* Перевод (i18n.js лежит в меню): подключаем к окну игры и переводим строки на лету. twT(s): строка -> на языке игрока. */
+try{parent.TWI18N.install(window)}catch(e){}
+function twT(s){try{return window.TWI18N?TWI18N.t(s):s}catch(e){return s}}
+/* ник из сети: недопустимый превращается в Player+номер (общий модуль nickcheck.js живёт в оболочке) */
+function twNick(n,id){try{return parent.TWNICK?parent.TWNICK.safe(n,id):n}catch(e){return n}}
 function twSkin(p){
   if(!TWSKIN||!TWSKIN.p)return p;
   var o=Object.assign({},p,TWSKIN.p);
@@ -49,12 +54,20 @@ var TWBX=[null,
   ['#ffd23f', '#fff3a0', '#ffb02e'],
   ['#ffffff', '#bcd2ff', '#e6dcff'],
   ['#9a7cff', '#3a1f78', '#1a1030']];
-function twBoom(x,y,force,vk){
-  var C=TWSKIN||{},k=C.bx|0,c=TWBX[k],i;
-  if(!c||typeof parts==='undefined')return false;
-  if(!force){
-    if(typeof player==='undefined'||!player||Math.abs(player.x-x)>3||Math.abs(player.y-y)>3)return false;
+function twNearTw(x,y){
+  if(typeof tanks==='undefined'||!Array.isArray(tanks))return null;
+  for(var j=0;j<tanks.length;j++){var q=tanks[j];if(q&&q!==player&&q.tw&&q.tw.bx&&Math.abs(q.x-x)<=3&&Math.abs(q.y-y)<=3)return q.tw}
+  return null;
+}
+/* sk — скин другого игрока (взрыв его танка рисуется как у него); без sk и force берётся свой или тот, чей танк стоит на месте взрыва */
+function twBoom(x,y,force,vk,sk){
+  var C=sk||TWSKIN||{},remote=!!sk,i;
+  if(!force&&!sk){
+    if(typeof player!=='undefined'&&player&&Math.abs(player.x-x)<=3&&Math.abs(player.y-y)<=3){}
+    else{var f=twNearTw(x,y);if(!f)return false;C=f;remote=true}
   }
+  var k=C.bx|0,c=TWBX[k];
+  if(!c||typeof parts==='undefined')return false;
   vk=vk||1;
   function P(a,v,r,l,col,gr){v*=vk*1.7;r*=1.35;l*=1.3;parts.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:r,life:l,max:l,col:col,grow:(gr||0)*1.2})}
   function R(){return Math.random()}
@@ -104,7 +117,7 @@ function twBoom(x,y,force,vk){
     P(0,0,18,.9,'#1a1030',1.8);
     for(i=0;i<30;i++){var q=i/30*Math.PI*2;parts.push({x:x+Math.cos(q)*80,y:y+Math.sin(q)*80,vx:-Math.cos(q)*110*vk,vy:-Math.sin(q)*110*vk,r:3+R()*3,life:.7,max:.7,col:c[i%c.length],grow:0})}
     for(i=0;i<12;i++)P(i/12*Math.PI*2,220,3,.55,c[0])}
-  if(typeof shake!=='undefined')shake=Math.max(shake,12);
+  if(!remote&&typeof shake!=='undefined')shake=Math.max(shake,12);
   return true;
 }
 function twPoly(pts,a){
@@ -115,8 +128,10 @@ function twPoly(pts,a){
 }
 /* Рисует пулю в системе координат пули (уже сдвинуто и повёрнуто по полёту). */
 function twBullet(b,l,d){
-  var C=TWSKIN||{},m=twMine(b),s=m?C.bs|0:0,t=m?C.bt|0:0;
+  var m=twMine(b),C=m?(TWSKIN||{}):((b.o&&typeof b.o==='object'&&b.o.tw)||{}),s=C.bs|0,t=C.bt|0;
+  /* у чужой пули форма, след и цвет стрелявшего (его скин пришёл по сети в tank.tw) */
   if(m&&C.p){var P=twSkin({});l=P.l;d=P.d}
+  else if(!m&&C.p){var P2=twSkinT(b.o,{});if(P2.l){l=P2.l;d=P2.d}}
   b.twn=(b.twn||0)+1;
   if(t)twTrail(t,Math.min(46,b.twn*5));
   if(!s){rr(-6,-3.5,12,7,3.5,l,d,2);return}
@@ -167,3 +182,36 @@ function twSkinT(t,p){
   return o;
 }
 function twHasSkin(t){return t===player?!!(TWSKIN&&TWSKIN.p):!!(t&&t.tw&&t.tw.p)}
+
+/* ---------- надписи, зависящие от того, кто смотрит ----------
+   Хост не должен рассылать готовый текст вроде «Победа!»: гость увидит текст хоста. Вместо этого игра пишет
+   twRel(вид, значение, «если это про меня», «иначе»): это объект, который сам превращается в строку у каждого
+   игрока по его собственному танку (команда, роль или конкретный танк). Он спокойно ходит по снимкам
+   (game_tail.js восстанавливает его у гостя), годится в winMsg, banner(txt,..), roundMsg, ttl.textContent и fillText.
+     twRel('team',w,'Победа!','Поражение')   — w: команда победителя; мой танк player.team===w -> первый текст
+     twRel('role','fox','Ты лис','Лис нашёл тебя')   — по player.role
+     twRel('tank',i,'Ты','Игрок')           — i: индекс танка в tanks (мой ли это танк)
+   Тексты могут быть вложенными twRel. twTeamWin(w) — готовое «Победа!/Поражение/Ничья». */
+function twRes(r){
+  var me=null;try{me=player}catch(e){}
+  var a=false,v=r.v;
+  if(r.k==='team')a=!!me&&me.team===v;
+  else if(r.k==='role')a=!!me&&me.role===v;
+  else if(r.k==='tank'){try{a=!!me&&tanks[v]===me}catch(e){}}
+  else if(r.k==='id')a=!!me&&(me.id===v||(me.net&&me.net.id===v));
+  var t=a?r.a:r.o;
+  return t==null?'':twT(String(t));
+}
+function twRel(k,v,a,o){
+  var r={tw$:1,k:k,v:v,a:a,o:o};
+  Object.defineProperty(r,'toString',{value:function(){return twRes(this)}});
+  Object.defineProperty(r,'valueOf',{value:function(){return twRes(this)}});
+  Object.defineProperty(r,'length',{get:function(){return twRes(this).length}});
+  Object.defineProperty(r,'toUpperCase',{value:function(){return twRes(this).toUpperCase()}});
+  Object.defineProperty(r,'toLowerCase',{value:function(){return twRes(this).toLowerCase()}});
+  return r;
+}
+function twTeamWin(w,win,lose,draw){
+  if(w===2||w===-1)return draw===undefined?'Ничья':draw;
+  return twRel('team',w,win===undefined?'Победа!':win,lose===undefined?'Поражение':lose);
+}

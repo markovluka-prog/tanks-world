@@ -6,10 +6,12 @@
 (function(){
   if(!window.TWON||!parent.TWNET)return;
   var N=parent.TWNET,G=TWON.g,VARS=window.TWV||[],CONSTS=window.TWC||[];
-  var BOTN=['Миша','Катя','Дима','Лиза','Артём','Соня','Гоша','Ваня','Маша','Петя'];
+  var BOTN=['Миша','Катя','Дима','Лиза','Артём','Соня','Гоша','Ваня','Маша','Петя','Саша','Оля','Вова','Нина','Лёша','Таня'];
   /* свой «тип» в игре, который выбирает каждый сам (остальное выбирает хост) */
-  var TYPES={ctf:{v:'selCls',sel:'[data-cls]',ap:function(t,v){var c=CLASSES[v];if(c){t.cls=c;t.maxhp=t.hp=c.hp}}}};
+  var TYPES={ctf:{v:'selCls',sel:'[data-cls]',ap:function(t,v){var c=CLASSES[v];if(c){t.cls=c;t.maxhp=t.hp=c.hp}}},dodge:{v:'selStart',sel:'[data-start]',ap:function(){}}};
   var TY=TYPES[G];
+  /* командные игры: гость выбирает команду в комнате (0 синие, 1 красные), хост учитывает при раздаче танков; сам хост играет за синих */
+  var TEAMG={ctf:1,king:1,escort:1,points:1,barrelball:1};
   var get=function(n){try{return(0,eval)(n)}catch(e){return undefined}};
   var SET={};
   var set=function(n,v){try{(SET[n]||(SET[n]=new Function('v',n+'=v')))(v)}catch(e){}};
@@ -36,6 +38,7 @@
     if(v===null||typeof v!=='object')return v;
     if(Array.isArray(v))return v.map(dec);
     if(v.$t!==undefined){var T=get('tanks');return T?T[v.$t]:null}
+    if(v['tw$']&&window.twRel)return twRel(v.k,dec(v.v),dec(v.a),dec(v.o));
     if(v.$n!==undefined)return v.$n*Infinity;
     var o={};for(var k in v)o[k]=dec(v[k]);return o;
   }
@@ -141,7 +144,7 @@
   }
 
   /* ---------- хост ---------- */
-  function hostSkin(){return TWSKIN?{p:TWSKIN.p||null,rb:!!TWSKIN.rb}:null}
+  function hostSkin(){return TWSKIN?{p:TWSKIN.p||null,rb:!!TWSKIN.rb,bs:TWSKIN.bs|0,bt:TWSKIN.bt|0,bx:TWSKIN.bx|0}:null}
   function assign(){
     var T=get('tanks')||[],P=N.players(),pl=get('player'),ids={};
     if(!pl)return;
@@ -152,16 +155,36 @@
       var p=ids[id];
       if(T.some(function(t){return t.net&&t.net.id===id}))return;
       var c=T.filter(function(t){return t!==pl&&!t.net&&t.kind!=='player'&&t.alive!==false&&!t.out});
+      var want=TEAMG[G]&&(p.tm===0||p.tm===1)?p.tm:pl.team;   /* команда, которую человек выбрал в комнате */
       c.sort(function(a,b){
-        var ka=(a.team===pl.team?0:2)+(a.role===pl.role?0:1),kb=(b.team===pl.team?0:2)+(b.role===pl.role?0:1);
+        var ka=(a.team===want?0:2)+(a.role===pl.role?0:1),kb=(b.team===want?0:2)+(b.role===pl.role?0:1);
         return ka-kb||T.indexOf(a)-T.indexOf(b);
       });
       var t=c[0];if(!t)return;
-      t.net={id:id};t.wp=++wpSeq;t.twn=p.name;t.tw=p.skin||null;t.prev=false;
+      t.net={id:id};t.wp=++wpSeq;t.twn=twNick(p.name,p.id);t.tw=p.skin||null;t.prev=false;
       if(TY&&p.ty)try{TY.ap(t,p.ty)}catch(e){}
     });
-    var bi=0;
-    T.forEach(function(t){if(t!==pl&&!t.net&&!t.twn)t.twn=BOTN[bi++%BOTN.length];else if(t!==pl&&!t.net)bi++});
+    botNames(T,pl,P);
+  }
+  /* имена ботов не совпадают с именами людей в комнате и друг с другом: при совпадении бот берёт свободное имя */
+  var nk=function(s){return String(s==null?'':s).trim().toLowerCase()};
+  function botNames(T,pl,P){
+    var used={},bots=[],i;
+    P.forEach(function(p){used[nk(p.name)]=1});used[nk(N.name())]=1;
+    T.forEach(function(t){if(t.net||t===pl)used[nk(t.twn)]=1});
+    T.forEach(function(t){
+      if(t===pl||t.net)return;
+      var cur=t.twn||(typeof t.name==='string'&&t.name!=='Ты'?t.name:'');
+      if(cur&&!used[nk(cur)]){used[nk(cur)]=1;if(!t.twn)t.twn=cur}
+      else bots.push(t);
+    });
+    bots.forEach(function(t){
+      var n=null;
+      for(i=0;i<BOTN.length&&!n;i++)if(!used[nk(BOTN[i])])n=BOTN[i];
+      for(i=2;!n;i++)for(var j=0;j<BOTN.length&&!n;j++)if(!used[nk(BOTN[j]+' '+i)])n=BOTN[j]+' '+i;
+      used[nk(n)]=1;t.twn=n;
+      if(typeof t.name==='string'&&t.name!=='Ты')t.name=n;
+    });
   }
   function goMsg(){
     var sel={};
@@ -292,6 +315,7 @@
   function wait(on){
     if(!box){
       box=document.createElement('div');
+      box.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-tm]');if(!b)return;var v=b.getAttribute('data-tm');N.setTeam(v==='null'?null:+v);paint()});
       box.style.cssText='margin-top:10px;padding:10px 12px;border:3px dashed #b79b5c;border-radius:14px;background:#fffaf0;font:800 15px Arial;color:#2b3a2f;text-align:center';
       var card=document.querySelector('#menu .card')||document.getElementById('menu');
       if(card)card.appendChild(box);
@@ -308,8 +332,12 @@
   function paint(){
     if(!box)return;
     var P=N.players(),host=N.host();
+    var tm=N.myTeam(),tc=function(p){return TEAMG[G]?(p.host||p.tm===0?'🔵 ':p.tm===1?'🔴 ':''):''};
     box.innerHTML=(N.code()?'Комната <b>'+N.code()+'</b> · ':'')+(host?'Ты хост: выбери карту, режим и ботов и начинай':'Ждём, пока хост начнёт игру…')+
-      '<div style="font-weight:700;font-size:13px;margin-top:6px;opacity:.85">Игроки: '+P.map(function(p){return(p.host?'👑 ':'')+esc(p.name)}).join(', ')+'</div>';
+      '<div style="font-weight:800;font-size:14px;margin-top:6px">Игроков: '+P.length+' из '+N.max(G)+'</div>'+
+      '<div style="font-weight:700;font-size:13px;margin-top:4px;opacity:.85">'+P.map(function(p){return(p.host?'👑 ':'')+tc(p)+esc(twNick(p.name,p.id))}).join(', ')+'</div>'+
+      (TEAMG[G]&&!host?'<div style="margin-top:8px;font-size:13px">Твоя команда:</div><div style="margin-top:4px">'+
+        [[0,'Синие'],[1,'Красные'],[null,'Любая']].map(function(x){return'<button type="button" data-tm="'+x[0]+'" style="margin:0 3px;padding:6px 12px;border-radius:12px;border:3px solid '+(tm===x[0]||(x[0]===null&&tm==null)?'#2b3a2f':'#b79b5c')+';background:'+(x[0]===1?'#f8a79d':x[0]===0?'#9bd0f7':'#f6e9c2')+';font:800 13px Arial;color:#2b3a2f">'+x[1]+'</button>'}).join('')+'</div>':'');
   }
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 

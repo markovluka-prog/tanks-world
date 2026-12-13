@@ -431,7 +431,7 @@ function start(){
   comeback=false;bonusT=3;playT=0;winner=-1;
   stats={kills:0,shots:0,hits:0,barrels:0,bonus:0,place:8};
   const hp0=freeNear(WW/2,WH/2);hat={x:hp0.x,y:hp0.y,who:null};
-  for(let i=0;i<10;i++){const p=randomFree();if(p)addBonus(p[0],p[1])}
+  for(let i=0;i<1;i++){const p=randomFree();if(p)addBonus(p[0],p[1])}
   state='ready';stateT=0;
   cam.x=clamp(player.x-VW/2,0,WW-VW);cam.y=clamp(player.y-VH/2,0,WH-VH);
   ttl.textContent=TTL0;sub.innerHTML=SUB0;
@@ -439,8 +439,9 @@ function start(){
 }
 function banner(txt,col){banners.push({txt,col:col||'#ffd23f',t:1.8});if(banners.length>3)banners.shift()}
 function addBonus(x,y){
+  if(bonuses.length>=3)return;
   const q=Math.random();
-  bonuses.push({x,y,type:q<0.3?'heart':q<0.55?'ammo':q<0.8?'speed':'shield',ph:Math.random()*6});
+  bonuses.push({x,y,type:q<0.42?'ammo':q<0.72?'speed':q<0.92?'heart':'shield',ph:Math.random()*6});
 }
 function randomFree(){
   const sc=zone?safeCircle():{x:WW/2,y:WH/2,r:900};
@@ -471,14 +472,14 @@ function respawn(t){
 function finish(w){
   state='over';stateT=0;champ=w.id;winner=w===player?0:1;
   stats.place=1+tanks.filter(t=>t!==player&&RANK(t)>RANK(player)).length;
-  winMsg=w===player?'Победа!':'Шляпа досталась: '+w.name;
+  winMsg=twRel('tank',tanks.indexOf(w),'Победа!','Шляпа досталась: '+w.name);
   sfx(w===player?'win':'lose');
 }
 function updateHat(dt){
   if(hat.who&&!hat.who.alive){hat.x=hat.who.x;hat.y=hat.who.y;hat.who=null;banner('Шляпа упала!');sfx('alarm')}
   if(!hat.who){
     for(const t of tanks)if(t.alive&&Math.hypot(t.x-hat.x,t.y-hat.y)<30){
-      hat.who=t;t.shield=Math.max(t.shield,2);t.hp=t.maxhp;sfx('pickup',t.x,t.y);banner(t===player?'Шляпа у тебя!':'Шляпу взял '+t.name,t.pal.l);break}
+      hat.who=t;t.shield=Math.max(t.shield,2);t.hp=t.maxhp;sfx('pickup',t.x,t.y);banner(twRel('tank',tanks.indexOf(t),'Шляпа у тебя!','Шляпу взял '+t.name),t.pal.l);break}
   }
   const w=hat.who;
   if(!w)return;
@@ -522,7 +523,7 @@ function blast(x,y,R,owner,n,depth=0){
     if(tl&&tl.t==='crate'&&Math.hypot(c*TS+TS/2-x,r*TS+TS/2-y)<R+10){
       grid[r][c]=null;fieldCache.clear();
       if(tl.drum){if(owner===player)stats.barrels++;blast(c*TS+TS/2,r*TS+TS/2,R,owner,n,depth+1)}
-      else{chips(c*TS+TS/2,r*TS+TS/2);if(Math.random()<.4)addBonus(c*TS+TS/2,r*TS+TS/2)}
+      else{chips(c*TS+TS/2,r*TS+TS/2);if(Math.random()<.08)addBonus(c*TS+TS/2,r*TS+TS/2)}
     }
   }
 }
@@ -554,11 +555,12 @@ function checkComeback(){
   al.forEach(t=>{t.maxhp++;t.hp++;t.speed=Math.max(t.speed,10);sparks(t.x,t.y,'#fff');sparks(t.x,t.y,'#ffd23f')});
   banner('Финал! +1 жизнь и ускорение','#ffe066');sfx('pickup');
 }
+function winText(){const s=String(winMsg);return s||('Ты выбыл: '+(player.place||stats.place)+' место')}
 function endGame(won){
   state='over';stateT=0;winner=won?0:1;
   if(won)player.place=1;
   stats.place=player.place||stats.place;
-  winMsg=won?'Победа! Ты последний':'Ты выбыл: '+stats.place+' место';
+  {const lw=tanks.find(a=>a.alive);winMsg=twRel('tank',lw?tanks.indexOf(lw):-1,'Победа! Ты последний','')}
   sfx(won?'win':'lose');
 }
 function checkEnd(){
@@ -793,7 +795,7 @@ function showResults(){
   try{rec=Object.assign(rec,JSON.parse(localStorage.getItem('tankhats')||'{}'))}catch(e){}
   rec.games++;if(won)rec.wins++;rec.stars+=st;
   try{localStorage.setItem('tankhats',JSON.stringify(rec))}catch(e){}
-  ttl.textContent=winMsg;
+  ttl.textContent=winText();
   const row=(a,b)=>'<span>'+a+'<b>'+b+'</b></span>';
   sub.innerHTML='<div class="stars">'+'★'.repeat(st)+'<i>'+'★'.repeat(3-st)+'</i></div>'+
     '<div>'+'Место: '+place+' из 8'+'</div>'+
@@ -827,7 +829,7 @@ function updateBullets(dt){
           if(tl.drum){if(b.o===player)stats.barrels++;blast(c*TS+TS/2,r*TS+TS/2,95,b.o,2)}
           else{
             explode(c*TS+TS/2,r*TS+TS/2,false);chips(c*TS+TS/2,r*TS+TS/2);
-            if(Math.random()<0.6)addBonus(c*TS+TS/2,r*TS+TS/2);
+            if(Math.random()<0.12)addBonus(c*TS+TS/2,r*TS+TS/2);
           }
         }
       }else sparks(b.x,b.y,'#dfe6ee');
@@ -903,8 +905,8 @@ function update(dt){
     updateBullets(dt);
     bonusT-=dt;
     if(bonusT<=0){
-      bonusT=4+Math.random()*3;
-      if(bonuses.length<9){const p=randomFree();if(p)addBonus(p[0],p[1])}
+      bonusT=16+Math.random()*8;
+      if(bonuses.length<3){const p=randomFree();if(p)addBonus(p[0],p[1])}
     }
     updateHat(dt);
   }else if(state==='over'){
@@ -1208,7 +1210,7 @@ function draw(){
     bigText('Возрождение: '+Math.max(1,Math.ceil(player.rt)),VH/2-40,24);
   }
   if(state==='ready')bigText('Hat Holder!',VH/2);
-  if(state==='over')bigText(winMsg,VH/2,26);
+  if(state==='over')bigText(winText(),VH/2,26);
   if((state==='ready'||state==='play')&&playT<6&&player){
     bigText('Держишь: едешь прямо и стреляешь',VH/2+52,16);
     bigText('Держи шляпу и убегай',VH/2+76,14);
