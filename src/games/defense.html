@@ -44,6 +44,8 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
     <div id="menu"><div class="card">
       <div class="title" id="ttl">Оборона базы</div>
       <div id="sub">Ты и два союзника защищаете штаб от 8 волн врагов: быстрые, стрелки, тяжёлые, камикадзе и боссы. Между волнами 10 секунд: подбирай бонусы и ставь мины долгим удержанием. Взрывные бочки валят толпу цепью!</div>
+      <div class="lbl">Боты</div>
+      <div class="row" id="lvlRow"><button class="chip" data-lvl="0">Лёгкие</button><button class="chip" data-lvl="1">Средние</button><button class="chip" data-lvl="2">Сложные</button></div>
       <div class="lbl">Карта</div>
       <div class="row" id="mapRow">
         <button class="chip on" data-map="plain">Равнина<small>бочки и укрытия</small></button>
@@ -60,6 +62,7 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
 </div>
 
 <script>
+var botLv=1;try{var _lv=localStorage.getItem('tanklvl');if(_lv!==null&&+_lv>=0&&+_lv<=2)botLv=+_lv}catch(e){}
 const TS=40,COLS=24,ROWS=32,WW=COLS*TS,WH=ROWS*TS,VW=480,VH=640,HUD=54,H=VH+HUD,S=2;
 const FONT='"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif';
 const cv=document.getElementById('c');cv.width=VW*S;cv.height=H*S;
@@ -1555,6 +1558,14 @@ fit();
 sndLabel();
 requestAnimationFrame(loop);
 addEventListener('keydown',function(e){if(e.code==='Escape')parent.postMessage('home','*')});
+</script>
+<script>
+(function(){
+  const bs=document.querySelectorAll('[data-lvl]');
+  const mark=()=>bs.forEach(b=>b.classList.toggle('on',+b.dataset.lvl===botLv));
+  bs.forEach(b=>b.addEventListener('click',()=>{botLv=+b.dataset.lvl;try{localStorage.setItem('tanklvl',botLv)}catch(e){}mark()}));
+  mark();
+})();
 </script>
 </body>
 </html>
