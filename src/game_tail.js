@@ -336,7 +336,7 @@
     box.innerHTML=(N.code()?'Комната <b>'+N.code()+'</b> · ':'')+(host?'Ты хост: выбери карту, режим и ботов и начинай':'Ждём, пока хост начнёт игру…')+
       '<div style="font-weight:800;font-size:14px;margin-top:6px">Игроков: '+P.length+' из '+N.max(G)+'</div>'+
       '<div style="font-weight:700;font-size:13px;margin-top:4px;opacity:.85">'+P.map(function(p){return(p.host?'👑 ':'')+tc(p)+esc(twNick(p.name,p.id))}).join(', ')+'</div>'+
-      (TEAMG[G]&&!host?'<div style="margin-top:8px;font-size:13px">Твоя команда:</div><div style="margin-top:4px">'+
+      (TEAMG[G]&&!host?'<div style="margin-top:10px;font-size:13px;line-height:1.3">Твоя команда:</div><div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">'+
         [[0,'Синие'],[1,'Красные'],[null,'Любая']].map(function(x){return'<button type="button" data-tm="'+x[0]+'" style="margin:0 3px;padding:6px 12px;border-radius:12px;border:3px solid '+(tm===x[0]||(x[0]===null&&tm==null)?'#2b3a2f':'#b79b5c')+';background:'+(x[0]===1?'#f8a79d':x[0]===0?'#9bd0f7':'#f6e9c2')+';font:800 13px Arial;color:#2b3a2f">'+x[1]+'</button>'}).join('')+'</div>':'');
   }
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
