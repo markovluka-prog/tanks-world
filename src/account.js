@@ -516,8 +516,14 @@
         var nm=$('tw-nm').value.trim(),pw=$('tw-pw').value,rem=$('tw-rem').checked;
         if(!nm||!pw)return err('Введи имя и пароль');
         busy(btn,true);
-        api('/auth/v1/token?grant_type=password',{body:{email:email(nm),password:pw}})
-          .then(function(d){signedIn(d,rem)}).catch(function(e){busy(btn,false);err(authErr(e))});
+        /* прежние имена: если по новому английскому имени не пустило, пробуем старое русское (аккаунт ещё не переведён) */
+        var OLD={winnerall:'Лука'};
+        function tryLogin(n){return api('/auth/v1/token?grant_type=password',{body:{email:email(n),password:pw}})}
+        tryLogin(nm).catch(function(e){
+          var o=OLD[nm.toLowerCase()];
+          if(!o)throw e;
+          return tryLogin(o).catch(function(){throw e});
+        }).then(function(d){signedIn(d,rem)}).catch(function(e){busy(btn,false);err(authErr(e))});
         break;
       }
       case'register':{
