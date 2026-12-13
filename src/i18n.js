@@ -21,8 +21,8 @@
   var D=G.TW_I18N_DICT||{},NICK=G.TW_I18N_NICK||{adj:[],noun:[]};
   var CY=/[А-Яа-яЁё]/;
   var NOCY='[^А-Яа-яЁё]';
-  var lang='ru';
-  try{var sv=localStorage.getItem(KEY);if(sv&&(sv==='ru'||IDX[sv]!==undefined))lang=sv}catch(e){}
+  var lang='en';
+  try{var sv=localStorage.getItem(KEY);if(sv&&(sv==='ru'||IDX[sv]!==undefined))lang=sv;else{var nl=String(navigator.language||'en').slice(0,2).toLowerCase();lang=(nl==='ru'||IDX[nl]!==undefined)?nl:'en'}}catch(e){}
 
   function esc(s){return s.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&')}
 
