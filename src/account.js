@@ -211,17 +211,20 @@
     function attempt(n,left){
       var nn=englishName(old,u.id,n);
       return api('/auth/v1/user',{method:'PUT',auth:true,body:{email:email(nn),data:{name:nn,nm1:1,nmo:old}}})
+        .then(function(){return{nn:nn,login:true}})
         .catch(function(e){
           if(left>0&&/already|registered|exists|taken/i.test(String(e&&(e.message||e.msg||e))))return attempt(n+1,left-1);
-          /* смена входа не удалась: хотя бы имя; вход по старому имени остаётся рабочим */
-          return api('/auth/v1/user',{method:'PUT',auth:true,body:{data:{name:nn,nm1:1,nmo:old}}});
-        }).then(function(){return nn});
+          /* смена входа не удалась: меняем только отображаемое имя, вход остаётся по прежнему имени */
+          return api('/auth/v1/user',{method:'PUT',auth:true,body:{data:{name:nn,nm1:1,nmo:old}}}).then(function(){return{nn:nn,login:false}});
+        });
     }
-    attempt(0,3).then(function(nn){
+    attempt(0,3).then(function(r){
+      var nn=r.nn;
       if(S){S.name=nn;bar()}
       modal('<h2>Имя обновлено</h2><p>В связи с обновлением ваше имя переведено на английский:</p>'+
         '<div class="tw-hero"><div><div class="n">'+esc(old)+' &rarr; '+esc(nn)+'</div></div></div>'+
-        '<p>Это был последний вход под русским именем. Дальше входите с новым именем <b>'+esc(nn)+'</b> и прежним паролем.</p>'+
+        (r.login?'<p>Это был последний вход под русским именем. Дальше входите с новым именем <b>'+esc(nn)+'</b> и прежним паролем.</p>'
+                :'<p>В игре вы теперь <b>'+esc(nn)+'</b>, а входить пока можно по прежнему имени <b>'+esc(old)+'</b> и тем же паролем.</p>')+
         '<div class="tw-row"><button class="tw-btn pri" data-a="close">Понятно</button></div>');
     }).catch(function(){});
   }
