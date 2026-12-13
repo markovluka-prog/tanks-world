@@ -217,7 +217,7 @@ function botStep(t,dt){
 const SPD=125;
 function myControl(t,dt){
   const K=(a,b)=>down.has(a)||down.has(b)?1:0;
-  const dx=K('ArrowRight','KeyD')-K('ArrowLeft','KeyA'),dy=K('ArrowDown','KeyS')-K('ArrowUp','KeyW');
+  const fl=flip?-1:1,dx=fl*(K('ArrowRight','KeyD')-K('ArrowLeft','KeyA')),dy=fl*(K('ArrowDown','KeyS')-K('ArrowUp','KeyW'));
   const ox=t.x,oy=t.y;
   if(dx||dy){t.goal=null;const n=Math.hypot(dx,dy);t.x+=dx/n*SPD*dt;t.y+=dy/n*SPD*dt}
   else if(t.goal){const gx=t.goal.x-t.x,gy=t.goal.y-t.y,d=Math.hypot(gx,gy);if(d<4)t.goal=null;else{const s=Math.min(d,SPD*dt);t.x+=gx/d*s;t.y+=gy/d*s}}
