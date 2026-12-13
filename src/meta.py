@@ -217,7 +217,7 @@ def apply(t):
 
 
 if __name__ == '__main__':
-    p = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', 'tanks-all.html')
+    p = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', 'index.html')
     t = open(p, encoding='utf8').read()
     t = apply(t)
     open(p, 'w', encoding='utf8').write(t)

@@ -99,14 +99,14 @@ t=t.replace(old,"[['ctf','tankctf'],['hide','tankhide'],"+recs+"]")
 import i18n_build; i18n_build.main()  # словарь переводов i18n/d*.tsv -> i18n/dict.js
 from meta import apply as meta_apply  # аккаунт-число, монеты, скины
 t=meta_apply(t)
-open("/Users/free/Tanks World/tanks-all.html","w",encoding="utf8").write(t)
+open(os.path.join(os.path.dirname(os.getcwd()),"index.html"),"w",encoding="utf8").write(t)
 # проверка
 L2=t.split("\n");i2=[k for k,l in enumerate(L2) if l.startswith('<script id="data">')][0]
 d2=json.loads(L2[i2][len('<script id="data">window.GAMES='):-len(';</script>')])
 print('included',ok,'keys',list(d2.keys()))
 m=re.findall(r"<script>\n(.*?)</script>",t,re.S)
-open('/private/tmp/_home.js','w',encoding='utf8').write(m[-1])
-print(subprocess.run(['node','--check','/private/tmp/_home.js'],capture_output=True,text=True).returncode)
+open(os.path.join(__import__('tempfile').gettempdir(),'_home.js'),'w',encoding='utf8').write(m[-1])
+print(subprocess.run(['node','--check',os.path.join(__import__('tempfile').gettempdir(),'_home.js')],capture_output=True,text=True).returncode)
 
 os.makedirs('chk',exist_ok=True)
 bad=0
