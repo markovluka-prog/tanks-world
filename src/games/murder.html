@@ -32,6 +32,8 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
 .pill{background:#5fbf5a;color:#fff;border-radius:99px;padding:3px 9px;font-size:12px;text-shadow:0 1px 0 rgba(0,0,0,.25)}
 #sneakBtn{touch-action:manipulation;position:absolute;right:12px;bottom:12px;flex:none;z-index:2;min-width:132px;padding:10px 12px;font-size:14px;box-shadow:0 3px 0 #8a7340}
 #sneakBtn[hidden]{display:none}
+#pulseBtn{touch-action:manipulation;position:absolute;left:12px;bottom:12px;flex:none;z-index:2;min-width:110px;padding:10px 12px;font-size:14px;box-shadow:0 3px 0 #8a7340}
+#pulseBtn[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
 #menu .card{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 </style>
@@ -41,6 +43,7 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
   <div id="stage">
     <canvas id="c"></canvas>
     <button class="chip" id="sneakBtn" hidden>Красться: выкл</button>
+    <button class="chip" id="pulseBtn" hidden>Импульс</button>
     <div id="menu"><div class="card">
       <div class="title" id="ttl">Zero Alarm</div>
       <div id="sub">Проберись в хранилище, возьми ключ-карту и разминируй бомбу. Не попадайся камерам, лазерам и часовым.</div>
@@ -54,7 +57,7 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
       <button class="btn" id="go">Играть</button>
       <button class="chip" id="sndBtn">Звук: вкл</button>
       <button class="chip" id="homeBtn" onclick="parent.postMessage('home','*')">← Главное меню</button>
-      <div class="kh">Держи экран или Пробел: танк едет. Отпусти: крутится.<br>Красться: кнопка справа внизу (или C). Тихо, но медленно.<br>Двойной тап (или B): импульс глушит камеру и слепит часового.<br>Бомба: встань рядом и не жми.</div>
+      <div class="kh">Держи экран или Пробел: танк едет. Отпусти: крутится.<br>Красться: двойной тап (или кнопка справа внизу, или C). Тихо, но медленно.<br>Импульс: кнопка слева внизу (или B). Глушит камеру и слепит часового.<br>Бомба: встань рядом и не жми.</div>
     </div></div>
   </div>
 </div>
@@ -131,6 +134,8 @@ sndBtn.addEventListener('click',()=>{
 function sneakLabel(){sneakBtn.textContent='Красться: '+(selSneak?'вкл':'выкл');sneakBtn.classList.toggle('on',selSneak)}
 function toggleSneak(){selSneak=!selSneak;sneakLabel();sfx('click')}
 sneakBtn.addEventListener('click',toggleSneak);
+const pulseBtn=document.getElementById('pulseBtn');
+pulseBtn.addEventListener('click',()=>{if(state==='play')keyThrow=true});
 const sneakNow=()=>selSneak||down.has('ShiftLeft')||down.has('ShiftRight');
 function holdNow(){
   if(touchHold)return true;
@@ -627,7 +632,7 @@ function stepPlayer(t,dt){
   if(t.caught>0){t.mv=false;return}
   if(edge){
     t.dir=-t.dir;
-    if(time-t.lastPress<0.32){thr=true;t.lastPress=-9}else t.lastPress=time;
+    if(time-t.lastPress<0.32){if(t===player)toggleSneak();t.lastPress=-9}else t.lastPress=time;
   }
   if(thr&&human)fireGun(t);
   if(t===player)t.sneak=sneakNow();
@@ -839,7 +844,7 @@ function showResults(){
     '<div class="stats">'+row('Тебя заметили',stats.caught)+row('Заметили всех',caughtN)+row('Камер выключено',stats.cams)+row('Осталось, с',Math.ceil(timeLeft))+row('Попыток осталось',player.lives)+row('Импульсов',stats.shots)+'</div>'+
     (aw.length?'<div class="pills">'+aw.map(a=>'<span class="pill">'+a+'</span>').join('')+'</div>':'')+
     '<div class="kh" style="display:block">Всего побед: '+rec.wins+' из '+rec.games+', звёзд: '+rec.stars+'</div>';
-  sneakBtn.hidden=true;
+  sneakBtn.hidden=true;pulseBtn.hidden=true;
 }
 
 /* ---------- рисование ---------- */
@@ -1213,7 +1218,7 @@ let last=0;
 function loop(ts){
   const dt=Math.min(0.033,(ts-last)/1000||0);last=ts;
   update(dt);
-  sneakBtn.hidden=state==='menu'||state==='over';
+  sneakBtn.hidden=pulseBtn.hidden=state==='menu'||state==='over';
   draw();
   requestAnimationFrame(loop);
 }
