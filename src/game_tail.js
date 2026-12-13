@@ -59,7 +59,7 @@
 
   /* ---------- свои координаты и пули ---------- */
   var SHOTS=['bullets','balls','knives'],MOVE=['x','y','a','ta','vx','vy','dir','tread'];
-  var OWN=MOVE.concat(['prev','cd','ammo','ammoT','recoil','lastPress','holdT','minedThis','rolling','mv','fwd']);   /* это у своего танка снимок хоста не трогает */
+  var OWN=MOVE.concat(['prev','cd','ammo','ammoT','recoil','lastPress','holdT','minedThis','rolling','mv','fwd','sneak']);   /* это у своего танка снимок хоста не трогает */
   var outQ=[],goneQ=[],LIVE={},uid=0,seenId={},myWp=null;
   function gap(){var n=N.players().length;return n<=2?48:n<=4?64:88}
   var r2=function(v){return Math.round(v*100)/100};
@@ -140,6 +140,7 @@
     if(h===lastH&&now-inT<gap())return;
     lastH=h;inT=now;
     var p={};MOVE.forEach(function(k){if(typeof pl[k]==='number')p[k]=r2(pl[k])});
+    if(typeof pl.sneak==='boolean')p.sneak=pl.sneak?1:0;   /* «красться» нужно хосту: по нему охрана замечает танк */
     N.send('in',{id:me,h:h,p:p,w:myWp,s:takeShots(),x:takeGone()});
   }
 
