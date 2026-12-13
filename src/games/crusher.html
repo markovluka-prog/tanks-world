@@ -46,6 +46,8 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
     <div id="menu"><div class="card">
       <div class="title" id="ttl">Titan Rage</div>
       <div id="sub">Каждый сам за себя. Бей танки и бери бонусы: шкала ярости заполнится, и ты станешь Титаном на 15 секунд. Он стреляет мощным медленным снарядом, но слабеет, а удар в спину бьёт вдвое сильнее. Больше очков за 3 минуты — победа.</div>
+      <div class="lbl">Боты</div>
+      <div class="row" id="lvlRow"><button class="chip" data-lvl="0">Лёгкие</button><button class="chip" data-lvl="1">Средние</button><button class="chip" data-lvl="2">Сложные</button></div>
       <div class="lbl">Карта</div>
       <div class="row" id="mapRow">
         <button class="chip on" data-map="ruins">Руины</button>
@@ -62,6 +64,7 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
 </div>
 
 <script>
+var botLv=1;try{var _lv=localStorage.getItem('tanklvl');if(_lv!==null&&+_lv>=0&&+_lv<=2)botLv=+_lv}catch(e){}
 const TS=40,COLS=34,ROWS=40,WW=COLS*TS,WH=ROWS*TS,VW=480,VH=640,HUD=54,H=VH+HUD,S=2;
 const FONT='"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif';
 const cv=document.getElementById('c');cv.width=VW*S;cv.height=H*S;
@@ -1259,6 +1262,14 @@ fit();
 sndLabel();
 requestAnimationFrame(loop);
 addEventListener('keydown',function(e){if(e.code==='Escape')parent.postMessage('home','*')});
+</script>
+<script>
+(function(){
+  const bs=document.querySelectorAll('[data-lvl]');
+  const mark=()=>bs.forEach(b=>b.classList.toggle('on',+b.dataset.lvl===botLv));
+  bs.forEach(b=>b.addEventListener('click',()=>{botLv=+b.dataset.lvl;try{localStorage.setItem('tanklvl',botLv)}catch(e){}mark()}));
+  mark();
+})();
 </script>
 </body>
 </html>
