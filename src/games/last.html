@@ -1056,9 +1056,9 @@ function drawHUD(){
   rr(VW-10-100,6,100,38,10,'#fff7dc','#b79b5c',3);
   if(player){
     const n=player.maxhp,w=22,x0=VW-10-50-n*w/2+w/2;
-    for(let k=0;k<n;k++)heart(x0+k*w,26,k<player.hp?8:7,k<player.hp?'#e9645a':'#cfc4a6','#a8372f');
+    for(let k=0;k<n;k++)heart(x0+k*w,20,k<player.hp?8:7,k<player.hp?'#e9645a':'#cfc4a6','#a8372f');
   }
-  g.fillStyle='#2b3a2f';g.font='800 10px '+FONT;g.fillText('Жизни',VW-60,49);
+  g.fillStyle='#2b3a2f';g.font='800 10px '+FONT;g.fillText('Жизни',VW-60,36);
 }
 function drawArrow(){
   if(!player||!player.alive||!zone)return;
