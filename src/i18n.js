@@ -54,9 +54,7 @@
   }
 
   /* ---------- имена, которые не переводятся ---------- */
-  /* имена ботов никогда не переводятся (ни целиком, ни внутри фразы) */
-  var BOTNAMES=['Миша','Катя','Дима','Лиза','Артём','Соня','Гоша','Ваня','Маша','Петя','Саша','Оля','Вова','Нина','Лёша','Таня','Рыжик','Жёлудь','Зелёнка','Фиалка','Лисёнок','Пончик','Мятный'];
-  var extra=BOTNAMES.slice(),NAMERE=null;
+  var extra=[],NAMERE=null;
   function nameRe(){
     if(NAMERE===null){
       var p=[];
@@ -79,7 +77,6 @@
   }
   function compute(s){
     var li=IDX[lang],m=/^(\s*)([\s\S]*?)(\s*)$/.exec(s),core=m[2],norm=core.replace(/\s+/g,' ');
-    if(BOTNAMES.indexOf(norm)>=0)return s;
     var e=EX[norm];
     if(e&&e[li])return m[1]+e[li]+m[3];
     var held=[],t=core,nr=nameRe();

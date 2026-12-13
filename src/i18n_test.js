@@ -21,11 +21,11 @@ ok(zh.t('Раунд 2 из 3')==='第2回合 / 共3回合','template2 zh '+zh.t(
 ok(en.t('Волна 3/8')==='Wave 3/8','wave');
 ok(en.t('Место: 3 из 8')==='Place: 3 of 8','compose '+en.t('Место: 3 из 8'));
 ok(de.t('Время: 12 с')==='Zeit: 12 s','seconds '+de.t('Время: 12 с'));
-ok(en.t('Миша: подозреваю, это Катя')==='Миша: I suspect it\'s Катя','names '+en.t('Миша: подозреваю, это Катя'));
+ok(en.t('Миша: подозреваю, это Катя')==='Misha: I suspect it\'s Katya','names '+en.t('Миша: подозреваю, это Катя'));
 ok(en.t('Храбрый Барсук 12 теперь в друзьях')==='Храбрый Барсук 12 is now a friend','nick '+en.t('Храбрый Барсук 12 теперь в друзьях'));
 ok(en.t('Лис убегает')==='The fox is running','fox role vs nick');
 ok(en.t('  Победа!  ')==='  Victory!  ','whitespace');
-ok(en.t('Гонку выиграл Дима')==='Won the race: Дима','race '+en.t('Гонку выиграл Дима'));
+ok(en.t('Гонку выиграл Дима')==='Won the race: Dima','race '+en.t('Гонку выиграл Дима'));
 ok(en.t('Hello')==='Hello','latin');
 ok(en.t(5)===5,'non-string');
 // twRel-подобный объект: canvas получает объект, превращается в строку
