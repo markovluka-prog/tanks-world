@@ -20,7 +20,7 @@ FIXCSS = ('<style>.card .lbl{margin-bottom:0!important;line-height:1.25;overflow
           '.card .row{flex-wrap:wrap}'
           '.card .chip{min-width:0;overflow-wrap:anywhere;hyphens:auto;flex:1 1 auto}'
           '.card .row+.lbl,.card .btn+.lbl{margin-top:2px}'
-          '.card{box-sizing:border-box}</style>\n')
+          '.card{box-sizing:border-box;touch-action:pan-y;overscroll-behavior:contain}</style>\n')
 HEAD = FIXCSS + '<script>\n' + open(os.path.join(HERE, 'game_head.js'), encoding='utf8').read() + '</script>\n'
 # Конец матча: игра сообщает меню победу и число уничтоженных танков, меню начисляет монеты и опыт.
 RES = re.compile(r"rec\.games\+\+;if\(([^)]*)\)rec\.wins\+\+;rec\.stars\+=st;")
