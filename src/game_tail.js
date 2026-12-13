@@ -231,6 +231,8 @@
 
   /* ---------- остальные ---------- */
   var gotSnap=false,cache={},simulating=false;
+  /* как Object.assign, но поле только с геттером (например name у танка) не роняет разбор снимка */
+  function safeAssign(t,o){for(var k in o){try{t[k]=o[k]}catch(e){}}}
   function applyTanks(raw){
     var T=get('tanks');if(!Array.isArray(T)){T=[];set('tanks',T)}
     for(var i=0;i<raw.length;i++)if(!T[i]||typeof T[i]!=='object')T[i]={};
@@ -243,7 +245,7 @@
       if(my&&t._dk&&performance.now()<t._dk)keep.dis=t.dis;   /* своё превращение хост подтвердит чуть позже */
       if(!my&&t.x!==undefined)MOVE.forEach(function(k){if(k in t)keep[k]=t[k]});
       for(var k in t)if(!(k in r)&&k[0]!=='_')delete t[k];
-      Object.assign(t,dec(r),keep);
+      safeAssign(t,dec(r));safeAssign(t,keep);
       if(wasAlive&&gotSnap){
         if(t.alive===false)fx(t.x,t.y,true);
         else if(typeof hp0==='number'&&typeof t.hp==='number'&&t.hp<hp0)fx(t.x,t.y,false);

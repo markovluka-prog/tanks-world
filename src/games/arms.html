@@ -44,6 +44,8 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
     <div id="menu"><div class="card">
       <div class="title" id="ttl">Arms Race</div>
       <div id="sub">Каждый сам за себя. За каждый уничтоженный танк выдают следующее оружие: пушка, двустволка, дробовик, пулемёт, веер, снайперка, базука и рогатка. Кто первым уничтожит врага из рогатки, победил.</div>
+      <div class="lbl">Боты</div>
+      <div class="row" id="lvlRow"><button class="chip" data-lvl="0">Лёгкие</button><button class="chip" data-lvl="1">Средние</button><button class="chip" data-lvl="2">Сложные</button></div>
       <div class="lbl">Карта</div>
       <div class="row" id="mapRow">
         <button class="chip on" data-map="ruins">Руины</button>
@@ -111,6 +113,7 @@ addEventListener('touchcancel',syncTouches,{passive:true});
 document.addEventListener('visibilitychange',()=>{ptrs.clear();touchHold=false;down.clear()});
 stage.addEventListener('contextmenu',e=>e.preventDefault());
 stage.addEventListener('dragstart',e=>e.preventDefault());
+var botLv=1;try{var _lv=localStorage.getItem('tanklvl');if(_lv!==null&&+_lv>=0&&+_lv<=2)botLv=+_lv}catch(e){}
 document.getElementById('playBtn').addEventListener('click',()=>start());
 const chipGroup=(attr,fn)=>menu.querySelectorAll('['+attr+']').forEach(b=>b.addEventListener('click',()=>{
   menu.querySelectorAll('['+attr+']').forEach(x=>x.classList.toggle('on',x===b));
@@ -1178,6 +1181,14 @@ fit();
 sndLabel();
 requestAnimationFrame(loop);
 addEventListener('keydown',function(e){if(e.code==='Escape')parent.postMessage('home','*')});
+</script>
+<script>
+(function(){
+  const bs=document.querySelectorAll('[data-lvl]');
+  const mark=()=>bs.forEach(b=>b.classList.toggle('on',+b.dataset.lvl===botLv));
+  bs.forEach(b=>b.addEventListener('click',()=>{botLv=+b.dataset.lvl;try{localStorage.setItem('tanklvl',botLv)}catch(e){}mark()}));
+  mark();
+})();
 </script>
 </body>
 </html>
