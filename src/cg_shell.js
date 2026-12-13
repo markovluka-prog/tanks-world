@@ -50,6 +50,14 @@
     try{g.addJoinRoomListener(joinParams)}catch(e){}
     var ip=null;try{ip=g.inviteParams}catch(e){}
     if(ip){joinParams(ip);landed=true}
+    /* Instant Multiplayer: игрок заходит по кнопке «играть с друзьями» и сразу попадает в новую приватную комнату */
+    var im=false;try{im=!!g.isInstantMultiplayer}catch(e){}
+    if(im&&!ip){
+      landed=true;var k=0,t=setInterval(function(){
+        if(window.TWNET&&window.TW&&TW.me()){clearInterval(t);TWNET.create('ctf')}
+        else if(++k>60)clearInterval(t);
+      },500);
+    }
   });
 
   /* первый заход: сразу в игру (Танкобег, уровень 1), без меню */

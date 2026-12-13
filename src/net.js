@@ -270,6 +270,7 @@
     code:function(){return room?room.code:''},
     game:function(){return room?room.g:''},
     joinCode:joinCode,
+    create:create,
     send:function(ev,p){if(room)bcast(room.t,ev,p)},
     bind:function(h){handlers=h||{}},
     myType:function(){return myTy},
