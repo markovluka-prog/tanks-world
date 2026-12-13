@@ -171,6 +171,11 @@ function twPanel(){
   g.fillText('Карта',VW+TWP/2+2,HUD/2);
   g.restore();
 }
+/* В меню верхняя полоса без пустых плашек (очки/место появляются в матче) */
+function twBlankHUD(){
+  g.fillStyle='#f6e9c2';g.fillRect(0,0,VW,HUD);
+  g.fillStyle='#b79b5c';g.fillRect(0,HUD-4,VW,4);
+}
 /* Онлайн: танк человека из сети слушается его нажатий (их присылает меню), а не клавиатуры хоста. */
 function twHold(t){if(window.TWNH&&t&&t!==player)return!!(t.net&&TWNH[t.net.id]);return holdNow()}
 /* Скин любого танка: свой из TWSKIN, у других людей в сети из t.tw. */

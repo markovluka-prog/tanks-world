@@ -34,7 +34,6 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
 #sneakBtn[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
 #menu .card{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-#homeBtn{position:fixed;top:8px;left:8px;z-index:20;margin:0;padding:5px 10px;font-size:12px;flex:none}
 </style>
 </head>
 <body>
@@ -44,7 +43,7 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
     <button class="chip" id="sneakBtn" hidden>Красться: выкл</button>
     <div id="menu"><div class="card">
       <div class="title" id="ttl">Zero Alarm</div>
-      <div id="sub">Стелс-операция: проберитесь в хранилище, найдите ключ-карту и разминируйте бомбу до взрыва. Лазеры, камеры и часовые замечают шумных. Вы вчетвером (остальные танки боты) против охраны. Заметили танк: минус одна общая попытка и тревога.</div>
+      <div id="sub">Стелс-операция: проберитесь в хранилище, найдите ключ-карту и разминируйте бомбу до взрыва. Лазеры, камеры и часовые замечают шумных. Вы вчетвером (остальные танки боты) против охраны. Заметили танк: минус твоя попытка и тревога.</div>
       <div class="lbl">Уровень</div>
       <div class="row" id="mapRow">
         <button class="chip on" data-map="vault">Склад<small>легко</small></button>
@@ -1110,7 +1109,7 @@ function drawBrief(){
 function draw(){
   g.setTransform(S,0,0,S,0,0);
   g.clearRect(0,0,VW,H);
-  drawHUD();
+  if(state==='menu')twBlankHUD();else drawHUD();
   g.save();
   g.beginPath();g.rect(0,HUD,VW,VH);g.clip();
   g.translate(0,HUD);

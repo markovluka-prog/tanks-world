@@ -36,7 +36,6 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
 @media (pointer:coarse){.kh{display:none}}
 @media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
 #menu .card{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-#homeBtn{position:fixed;top:8px;left:8px;z-index:20;margin:0;padding:5px 10px;font-size:12px;flex:none}
 </style>
 </head>
 <body>
@@ -1190,7 +1189,7 @@ function drawMinimap(){
 function draw(){
   g.setTransform(S,0,0,S,0,0);
   g.clearRect(0,0,VW,H);
-  drawHUD();
+  if(state==='menu')twBlankHUD();else drawHUD();
   g.save();
   g.beginPath();g.rect(0,HUD,VW,VH);g.clip();
   g.translate(0,HUD);
@@ -1232,7 +1231,7 @@ function draw(){
   g.restore();
   if(state!=='menu'){
     drawMinimap();drawArrow();drawAmmo();
-  }
+  }else twPanel();
   banners.forEach((b,i)=>{
     g.globalAlpha=Math.min(1,b.t*2);
     bigText(b.txt,VH*0.16+i*30,18,b.col);
