@@ -37,7 +37,7 @@ for key in d:
     if not os.path.exists(src): print('skip',key);continue
     s=open(src,encoding='utf8').read()
     if key in('ctf','hide'): s,_=patch(key,s)
-    if key in('duel','pong','daily','tankanaut'):
+    if key in('duel','pong','daily'):
         d[key]=meta.patch_boom(s).replace('</head>',meta.HEAD+'</head>') if 'function twSkin(' not in s else s
     else: d[key]=meta.patch_game(key,s)
 L[k]=pre+json.dumps(d,ensure_ascii=False).replace('</','<\\/')+post

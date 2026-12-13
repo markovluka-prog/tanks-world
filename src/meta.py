@@ -138,7 +138,7 @@ def patch_boom(html):
 def patch_game(key, html):
     if 'function twSkin(' in html:
         return html
-    if key in ('tankrun', 'tankanaut'):  # своя физика и свой итог матча: нужен только скин
+    if key in ('tankrun',):  # своя физика и свой итог матча: нужен только скин
         return patch_boom(html).replace('</head>', HEAD + '</head>')
     for a, b in GAME.get(key, []) + (RACE if key == 'race' else []):
         assert html.count(a) == 1, (key, a)
