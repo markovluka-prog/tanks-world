@@ -21,6 +21,8 @@ canvas{border-radius:14px;box-shadow:0 5px 0 #3f7d34;display:block}
 .chip.on{background:#ffd23f;border-color:#a8761a}
 .lbl{font-size:12px;opacity:.7;text-align:left;margin-bottom:-6px}
 .kh{font-size:12px;line-height:1.5;opacity:.8}
+#menu .card{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#homeBtn{position:sticky;bottom:0;z-index:3;flex:none}
 </style>
 </head>
 <body>
@@ -42,7 +44,7 @@ canvas{border-radius:14px;box-shadow:0 5px 0 #3f7d34;display:block}
     </div>
     <button class="btn" id="go">Играть</button>
     <div class="kh">Тап или перетаскивание по своей половине: ехать. Тап по чужой половине (или по бочке): выстрел туда. Клавиатура: стрелки или WASD: ехать, Пробел: стрелять по лучшей бочке.</div>
-    <button class="chip" onclick="parent.postMessage('home','*')">← Главное меню</button>
+    <button class="chip" id="homeBtn" onclick="parent.postMessage('home','*')">← Главное меню</button>
   </div></div>
 </div>
 <script>
