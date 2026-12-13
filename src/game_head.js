@@ -220,3 +220,29 @@ function twTeamWin(w,win,lose,draw){
   if(w===2||w===-1)return draw===undefined?'Ничья':draw;
   return twRel('team',w,win===undefined?'Победа!':win,lose===undefined?'Поражение':lose);
 }
+
+/* ---------- CrazyGames (работает только в их сборке, где в окне меню есть TWCG) ---------- */
+(function(){
+  var P;try{P=parent;if(!P.TWCG)return}catch(e){return}
+  /* Escape закрывает у них полноэкранный режим: игре он не нужен */
+  addEventListener('keydown',function(e){if(e.code==='Escape')e.stopImmediatePropagation()},true);
+  /* настройка «выключить звук» от платформы важнее кнопки звука в игре */
+  var A=window.AudioContext||window.webkitAudioContext,all=[],cut=false;
+  if(A){
+    var W=function(o){var c=new A(o);all.push(c);return c};
+    W.prototype=A.prototype;window.AudioContext=W;window.webkitAudioContext=W;
+  }
+  setInterval(function(){
+    var m=false;try{m=!!P.TWMUTE}catch(e){}
+    if(m&&!cut){cut=true}
+    if(m)all.forEach(function(c){if(c.state==='running')try{c.suspend()}catch(e){}});
+    else if(cut){cut=false;all.forEach(function(c){if(c.state==='suspended')try{c.resume()}catch(e){}})}
+  },400);
+  /* идёт ли матч: сообщаем меню, оно вызывает gameplayStart/gameplayStop */
+  var last=null;
+  setInterval(function(){
+    var st;try{st=(0,eval)('state')}catch(e){return}
+    var on=typeof st==='string'&&st!=='menu'&&st!=='over'&&st!=='end'&&st!=='dead'&&st!=='win';
+    if(on!==last){last=on;try{P.postMessage({tw:'cgplay',on:on},'*')}catch(e){}}
+  },300);
+})();

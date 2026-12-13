@@ -268,6 +268,8 @@
     host:function(){var P=players(),m=me();return!room||!P.length||!m||P[0].id===m.id},
     players:players,
     code:function(){return room?room.code:''},
+    game:function(){return room?room.g:''},
+    joinCode:joinCode,
     send:function(ev,p){if(room)bcast(room.t,ev,p)},
     bind:function(h){handlers=h||{}},
     myType:function(){return myTy},

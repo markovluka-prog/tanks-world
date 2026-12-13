@@ -1442,6 +1442,77 @@ function drawBubbles(){
     circ(f.x,f.y,26,null,'#ffd23f',2.5);g.restore();
   }
 }
+/* ---------- индикаторы флагов: щит на взятом флаге врага, мечи на носителе, стрелки у края экрана ---------- */
+function iconShield(x,y,s){
+  g.save();g.translate(x,y);g.scale(s,s);
+  g.beginPath();g.moveTo(0,-9);g.lineTo(8,-5);g.lineTo(7,3);g.quadraticCurveTo(4,9,0,11);g.quadraticCurveTo(-4,9,-7,3);g.lineTo(-8,-5);g.closePath();
+  g.fillStyle='#8fdcff';g.fill();g.strokeStyle='#2f86b8';g.lineWidth=2.2/s;g.lineJoin='round';g.stroke();
+  g.restore();
+}
+function iconSwords(x,y,s){
+  g.save();g.translate(x,y);g.scale(s,s);g.lineCap='round';
+  for(const k of[-1,1]){
+    g.save();g.rotate(k*.785);
+    g.strokeStyle='#2b3a2f';g.lineWidth=5.2;g.beginPath();g.moveTo(0,-10);g.lineTo(0,8);g.moveTo(-5,5);g.lineTo(5,5);g.stroke();
+    g.strokeStyle='#e8eef2';g.lineWidth=2.6;g.beginPath();g.moveTo(0,-9);g.lineTo(0,7);g.stroke();
+    g.strokeStyle='#ffd23f';g.lineWidth=2.2;g.beginPath();g.moveTo(-4.5,5);g.lineTo(4.5,5);g.stroke();
+    g.restore();
+  }
+  g.restore();
+}
+/* маркер у края экрана для цели вне экрана; draw(x,y) рисует значок; false, если цель на экране */
+function edgeMark(wx,wy,col,dark,draw){
+  const sx=wx-cam.x,sy=wy-cam.y;
+  if(sx>=-6&&sx<=VW+6&&sy>=-6&&sy<=VH+6)return false;
+  const m=30,cx=VW/2,cy=VH/2,dx=sx-cx,dy=sy-cy;
+  const k=Math.min((cx-m)/Math.max(Math.abs(dx),1e-6),(cy-m)/Math.max(Math.abs(dy),1e-6));
+  const px=cx+dx*k,py=cy+dy*k,a=Math.atan2(dy,dx),ca=Math.cos(a),sa=Math.sin(a);
+  g.save();
+  g.globalAlpha=.78+Math.sin(time*6)*.2;
+  circ(px,py,17,'rgba(246,233,194,.92)',dark,2.5);
+  g.translate(px+ca*21,py+sa*21);g.rotate(a);
+  g.beginPath();g.moveTo(8,0);g.lineTo(-5,-8);g.lineTo(-5,8);g.closePath();
+  g.fillStyle=col;g.fill();g.strokeStyle=dark;g.lineWidth=2;g.lineJoin='round';g.stroke();
+  g.restore();
+  g.save();g.globalAlpha=1;draw(px,py);g.restore();
+  return true;
+}
+/* в мире: щит у флага врага, пока тот не на базе; мечи над вражеским носителем */
+function drawFlagMarksWorld(){
+  const pt=player?player.team:0;
+  for(const f of flags){
+    if(f.team===pt||f.state==='home')continue;
+    const x=(f.state==='carried'&&f.carrier?f.x-9:f.x)+30,y=f.y-26+Math.sin(time*5)*1.5;
+    iconShield(x,y,.8);
+  }
+  for(const t of tanks){
+    if(!t.alive||!t.carry||t===player||t.team===pt)continue;
+    if(t.bush&&!seen(t,pt))continue;
+    iconSwords(t.x,t.y-66+Math.sin(time*6)*2,1);
+  }
+}
+/* на экране (после снятия камеры): стрелки к цели вне экрана */
+function drawFlagMarksScreen(){
+  if(state!=='play'||!player)return;
+  const pt=player.team;
+  if(player.alive&&player.carry){
+    const b=flags[pt];
+    if(!edgeMark(b.hx,b.hy,TC[pt].b,TC[pt].d,(x,y)=>miniFlag(x-3,y,1-pt,'home'))){
+      /* база на экране: флаг со стрелкой вниз над базой (имя игрока не закрывается) */
+      const sx=b.hx-cam.x,sy=b.hy-cam.y-52+Math.sin(time*6)*3;
+      g.save();
+      miniFlag(sx-6,sy-8,1-pt,'home');
+      g.beginPath();g.moveTo(sx,sy+16);g.lineTo(sx-8,sy+4);g.lineTo(sx+8,sy+4);g.closePath();
+      g.fillStyle=TC[pt].b;g.fill();g.strokeStyle=TC[pt].d;g.lineWidth=2;g.lineJoin='round';g.stroke();
+      g.restore();
+    }
+  }
+  for(const t of tanks){
+    if(!t.alive||!t.carry||t===player||t.team===pt)continue;
+    if(t.bush&&!seen(t,pt))continue;
+    edgeMark(t.x,t.y,TC[t.team].b,TC[t.team].d,(x,y)=>iconSwords(x,y,.9));
+  }
+}
 function drawMinimap(){
   if(!grid||state==='menu')return;
   const k=3,mw=COLS*k,mh=ROWS*k,x0=8,y0=VH-mh-8;
@@ -1498,6 +1569,7 @@ function draw(){
   if(grid)for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const tl=grid[r][c];if(tl&&tl.t==='bush')drawBush(r,c)}
   tanks.forEach(t=>{if(t.alive&&t.bush&&seen(t,0))drawTank(t,t.team===0?.55:.8)});
   drawBubbles();
+  drawFlagMarksWorld();
   for(const b of bullets){
     const cl=b.team===2?['#ffe28a','#a8761a']:b.team?['#f8a79d','#a8372f']:['#9bd0f7','#2b6aa6'];
     g.save();g.translate(b.x,b.y);g.rotate(Math.atan2(b.vy,b.vx));
@@ -1517,6 +1589,7 @@ function draw(){
   }
   g.globalAlpha=1;
   g.restore();
+  drawFlagMarksScreen();
   drawMinimap();
   drawAmmo();drawMinesHud();
   banners.forEach((b,i)=>{

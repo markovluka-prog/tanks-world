@@ -241,6 +241,7 @@
   }
   function commit(){
     code=S?encode(S):'';bar();
+    if(window.TWCG&&S)cgSave(code);
     if(S&&SESSION){dirty=true;clearTimeout(pushT);pushT=setTimeout(push,1200)}
   }
   addEventListener('pagehide',function(){push(true)});
@@ -424,6 +425,7 @@
 
   function remBox(on){return '<label class="tw-chk"><input type="checkbox" id="tw-rem"'+(on?' checked':'')+'> Запомнить меня</label>'}
   function showWelcome(){
+    if(window.TWCG)return;
     modal('<h2>Вход</h2>'+
       '<label class="tw-lbl">Имя<input class="tw-in" id="tw-nm" maxlength="15" autocomplete="username"></label>'+
       '<label class="tw-lbl">Пароль<input class="tw-in" id="tw-pw" type="password" autocomplete="current-password"></label>'+
@@ -458,7 +460,21 @@
     modal('<h2>Готово!</h2>'+
       '<div class="tw-hero">'+tankSvg(SK[S.skin])+'<div><div class="n">'+esc(nameOf(S))+'</div><p>Добро пожаловать в Танчики.</p></div></div>'+
       '<p>Входи по имени и паролю с любого устройства: монеты и покупки хранятся на сервере.</p>'+
-      '<div class="tw-row"><button class="tw-btn pri" data-a="close">Играть!</button><button class="tw-btn" data-a="help">Как получить монеты</button></div>');
+      '<div class="tw-row"><button class="tw-btn pri" data-a="tut">Пройти обучение</button><button class="tw-btn" data-a="close">Пропустить</button></div>');
+  }
+  /* ---------- обучение: показывается после регистрации, потом доступно в окне аккаунта ---------- */
+  var TUT=[
+    ['Добро пожаловать!','Танчики: быстрые игры на танках. Покажем главное за минуту.'],
+    ['Одна кнопка','Держи экран или Пробел: танк едет прямо и стреляет. Отпусти: танк крутится. Тапни ещё раз, и он повернёт в другую сторону.'],
+    ['Выбери игру','Нажми на карточку игры. За матчи ты получаешь монеты и опыт, а с новыми уровнями открываются новые игры.'],
+    ['Попробуй','Начни с тренировки: там нет соперников, можно спокойно привыкнуть к управлению.']
+  ];
+  function showTutorial(i){
+    i=Math.max(0,Math.min(TUT.length-1,i|0));var last=i===TUT.length-1,dots='';
+    for(var k=0;k<TUT.length;k++)dots+='<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 3px;background:'+(k===i?'#5fbf5a':'#cfd8cf')+'"></span>';
+    modal('<h2>'+TUT[i][0]+'</h2><p>'+TUT[i][1]+'</p><p style="text-align:center">'+dots+'</p>'+
+      '<div class="tw-row">'+(last?'<button class="tw-btn pri" data-a="tut-go">Пройти тренировку</button>':'<button class="tw-btn pri" data-a="tut" data-i="'+(i+1)+'">Дальше</button>')+
+      '<button class="tw-btn" data-a="close">'+(last?'Закрыть':'Пропустить')+'</button></div>');
   }
   function questsHtml(){
     var day=today(),done=S.qday===day?S.qd:0;
@@ -478,12 +494,12 @@
       '<div class="tw-stats"><div><b>'+(S.dev?'&infin;':S.coins)+'</b>монет</div><div><b>'+S.games+'</b>игр</div><div><b>'+S.wins+'</b>побед</div><div><b>'+nown+'</b>покупок</div></div>'+
       '<h2 style="font-size:18px">Задания дня</h2>'+questsHtml()+
       '<div class="tw-row"><button class="tw-btn pri" data-a="daily"'+(daily?'':' disabled')+'><i class="coin"></i>'+(daily?'Ежедневный бонус +'+DAILY:'Бонус уже получен сегодня')+'</button>'+
-      '<button class="tw-btn blue" data-a="shop">Магазин</button><button class="tw-btn" data-a="help">Как получить монеты</button></div>'+
+      '<button class="tw-btn blue" data-a="shop">Магазин</button><button class="tw-btn" data-a="help">Как получить монеты</button><button class="tw-btn" data-a="tut">Обучение</button></div>'+
       (S.dev?'<p><b>Аккаунт разработчика:</b> бесконечные монеты, все игры открыты, всё в магазине бесплатно.</p>':'')+
       (window.TWNET?'<h2 style="font-size:18px">Друзья</h2><div class="tw-qs" id="tw-fr">'+TWNET.friendsHtml()+'</div>':'')+
       '<h2 style="font-size:18px">Вход</h2>'+
       '<p>Входи по имени <b>'+esc(S.name)+'</b> и паролю с любого устройства: прогресс хранится на сервере.</p>'+
-      '<div class="tw-row"><button class="tw-btn" data-a="chpwform">Сменить пароль</button><button class="tw-btn" data-a="lang">&#127760; Язык / Language</button><button class="tw-btn" data-a="logout">Выйти</button></div>');
+      '<div class="tw-row">'+(window.TWCG?'':'<button class="tw-btn" data-a="chpwform">Сменить пароль</button>')+'<button class="tw-btn" data-a="lang">&#127760; Язык / Language</button>'+(window.TWCG&&TWCG.canReward&&TWCG.canReward()?'<button class="tw-btn blue" data-a="cgreward">&#9654; Видео: +50 монет</button>':'')+(window.TWCG?'':'<button class="tw-btn" data-a="logout">Выйти</button>')+'</div>');
   }
   function showHelp(){
     var rows=[['Сыграть матч','+10'],['Победа','+25'],['Уничтоженный танк','+3 (до 15 за матч)'],['Задание дня','+30…80, три задания каждый день'],['Новый уровень','+50'],['Ежедневный бонус','+'+DAILY+' раз в день (в окне аккаунта)']];
@@ -511,6 +527,8 @@
   function act(a,id,btn){
     switch(a){
       case'close':mustPick=false;closeModal();break;
+      case'tut':showTutorial(+(btn.getAttribute('data-i')||0));break;
+      case'tut-go':{closeModal();var pc=document.querySelector('.game[data-g="practice"]');if(pc)pc.click();break}
       case'regform':showRegister();break;
       case'back':showWelcome();break;
       case'chpwform':pwForm();break;
@@ -559,6 +577,7 @@
       case'help':showHelp();break;
       case'shop':showShop();break;
       case'tab':shopTab=+id;showShop();break;
+      case'cgreward':TWCG.reward(function(){S.coins+=50;commit();toast('<i class="coin"></i>+50');showAccount()});break;
       case'daily':if(S.day!==today()){S.day=today();S.coins+=DAILY;commit();toast('<i class="coin"></i>+'+DAILY);showAccount()}break;
       case'buy':case'equip':{
         var i=+id,F=['owned','ob','ot','oe'][shopTab],E=['skin','bs','bt','bx'][shopTab],L=[SK,BS,BT,BX][shopTab];
@@ -588,7 +607,30 @@
 
   /* ---------- запуск ---------- */
   bar();
+  /* ---------- версия для CrazyGames: без своего входа, прогресс в Data-модуле SDK (или localStorage) ---------- */
+  function cgSave(c){
+    try{localStorage.setItem('tw_cg_save',c)}catch(e){}
+    try{if(TWCG.ok)CrazyGames.SDK.data.setItem('tw_save',c)}catch(e){}
+  }
+  function cgStart(){
+    modal('<h2>…</h2>',false,true);
+    (TWCG.ready||Promise.resolve()).then(function(){
+      var saved=null;
+      try{if(TWCG.ok)saved=CrazyGames.SDK.data.getItem('tw_save')}catch(e){}
+      if(!saved)try{saved=localStorage.getItem('tw_cg_save')}catch(e){}
+      var st=saved?decode(saved):null;
+      if(!st)st=newState(false);
+      var uid=null;try{uid=localStorage.getItem('tw_cg_uid')}catch(e){}
+      if(!uid){var r=new Uint32Array(3);crypto.getRandomValues(r);uid='cg'+Array.prototype.map.call(r,function(x){return x.toString(16)}).join('');try{localStorage.setItem('tw_cg_uid',uid)}catch(e){}}
+      var un=TWCG.user&&TWCG.user.username;
+      st.uid=uid;st.dev=0;
+      st.name=un&&window.TWNICK&&TWNICK.valid(un)?un:(window.TWNICK?TWNICK.fallback(uid):'Player');
+      S=st;code=encode(S);bar();mustPick=false;closeModal();
+      cgSave(code);
+    });
+  }
   (function(){
+    if(window.TWCG)return cgStart();
     if(!(window.crypto&&crypto.subtle)){
       modal('<h2>Открой игру через https или localhost</h2><p>Браузер не даёт этой странице нужные функции. Открой игру по адресу http://localhost или https.</p>',false,true);
       return;
