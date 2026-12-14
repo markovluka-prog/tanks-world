@@ -182,13 +182,16 @@ playBtn.addEventListener('click',()=>{
   else start(false);
 });
 /* меню: в комнате старт у хоста, без комнаты игра с ботами */
+const lvlRowEl=document.getElementById('lvlRow');
+function vis(el,on){el.style.display=on?'':'none';const q=el.previousElementSibling;if(q&&q.classList.contains('lbl'))q.style.display=on?'':'none'}
 function lobby(){
   if(state!=='menu')return;
   const room=NW&&NW.active('tankfight');
   stEl.hidden=!room;
-  if(!room){playBtn.disabled=false;playBtn.textContent='Играть';mapRowEl.hidden=false;return}
+  if(!room){playBtn.disabled=false;playBtn.textContent='Играть';vis(lvlRowEl,true);vis(mapRowEl,true);return}
   const Pl=NW.players(),host=NW.host();
-  mapRowEl.hidden=!host;
+  /* карту и силу ботов выбирает хост: гость их не видит */
+  vis(lvlRowEl,host);vis(mapRowEl,host);
   stEl.innerHTML='Комната <b>'+NW.code()+'</b>. В комнате: '+Pl.map(p=>String(p.name).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')).join(', ')+(Pl.length<2?'<br>Ждём игроков: позови друга или дай ему код.':'')+(Pl.length>8?'<br>Играют первые восемь.':'');
   playBtn.disabled=!host||Pl.length<2;
   playBtn.textContent=!host?'Ждём, пока хост начнёт':Pl.length<2?'Ждём игроков':'Начать матч';
@@ -360,7 +363,7 @@ function start(net){
   tanks=[];for(let i=0;i<8;i++)tanks.push(mkTank(i,i?'bot':'player'));
   player=tanks[0];
   NET=!!net&&!!NW;HOST=true;PEER={};sendT=0;
-  const ids=NET?NW.players().slice(0,8).map(p=>p.id):[],nm=ids.map(id=>{const p=NW.players().find(q=>q.id===id);return p?String(p.name).slice(0,10):''});
+  const ids=NET?NW.players().slice(0,8).map(p=>p.id):[],nm=ids.map(id=>{const p=NW.players().find(q=>q.id===id);return p?String(twNick(p.name,p.id)).slice(0,16):''});
   if(NET)applyHumans(ids,nm);
   tanks.forEach(t=>{t.x=t.y=0});
   tanks.forEach(t=>{const p=spawnSpot(t);t.x=p.x;t.y=p.y;t.a=t.ta=Math.atan2(WH/2-t.y,WW/2-t.x)});
@@ -377,10 +380,10 @@ function applyHumans(ids,nm){
   const P=NW.players(),me=NW.me();
   ids.forEach((id,i)=>{
     const t=tanks[i],pl=P.find(p=>p.id===id);if(!t)return;
-    t.name=nm&&nm[i]?nm[i]:(pl?String(pl.name).slice(0,10):t.name);
+    t.name=nm&&nm[i]?nm[i]:(pl?String(twNick(pl.name,pl.id)).slice(0,16):t.name);
     t.tw=pl&&pl.skin&&pl.skin.p?{p:pl.skin.p,rb:!!pl.skin.rb}:null;
     t.dir=1;
-    if(id===me){player=t;t.kind='player';t.name='Ты';t.net=null}
+    if(id===me){player=t;t.kind='player';t.net=null}
     else{t.kind='net';t.net={id}}
   });
 }
@@ -847,7 +850,7 @@ function drawTank(t,A=1){
   }
   const y0=t.y-31;
   g.font='800 10px '+FONT;g.textAlign='center';g.textBaseline='bottom';g.lineJoin='round';
-  const lab=t.name+' '+t.pts;
+  const lab=t.name; /* очки не пишем: они в таблице лидеров */
   g.lineWidth=3;g.strokeStyle='#2b3a2f';g.strokeText(lab,t.x,y0);
   g.fillStyle='#fff';g.fillText(lab,t.x,y0);
   g.globalAlpha=1;
