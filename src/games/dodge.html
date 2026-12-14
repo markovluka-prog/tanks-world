@@ -44,7 +44,7 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
     <canvas id="c"></canvas>
     <div id="menu"><div class="card">
       <div class="title" id="ttl">Вышибалы</div>
-      <div id="sub">Бегающие на корте посередине, вышибалы за забором на торцах: мяч летит поверх забора. Кого выбили, того сразу переносит за забор, и он сам становится вышибалой. Если выбитый тобой танк выбивает другого, ты получаешь полбалла. За место в раунде: последний оставшийся получает 7 баллов, выбитый перед ним 6, и так вниз. Выбил троих — возвращаешься на корт. Раунд выигрывает последний бегающий.</div>
+      <div id="sub">Бегающие на корте посередине, вышибалы за забором на торцах: мяч летит поверх забора. Кого выбили, того сразу переносит за забор, и он сам становится вышибалой. Если выбитый тобой танк выбивает другого, ты получаешь полбалла. За место в раунде: последний оставшийся получает 7 баллов, выбитый перед ним 6, и так вниз. Выбил двоих — возвращаешься на корт. Раунд выигрывает последний бегающий, а через 70 секунд побеждает тот, кто выбил больше. Корт постепенно сужается.</div>
       <div class="lbl">Боты</div>
       <div class="row" id="lvlRow"><button class="chip" data-lvl="0">Лёгкие</button><button class="chip" data-lvl="1">Средние</button><button class="chip" data-lvl="2">Сложные</button></div>
       <div class="lbl">Начать</div>
@@ -95,7 +95,7 @@ const myName=t=>t===player?'Ты':(t.twn||t.name);
 let player=null,selMap='corridor',selStart='run',theme=null;
 const cam={x:0,y:WH-VH};
 const fieldCache=new Map();
-const ROUNDS=3,KILLS=3,RES=['corridor','forest','warehouse'];
+const ROUNDS=2,KILLS=2,ROUNDT=70,RES=['corridor','forest','warehouse'];
 
 /* ---------- input ---------- */
 const down=new Set(),ptrs=new Set();
@@ -305,6 +305,7 @@ const zoneOf=t=>t.y<FR[0]*TS?0:t.y>(FR[1]+1)*TS?1:-1;
 const hzAt=(x,y)=>{const r=Math.floor(y/TS),c=Math.floor(x/TS);return hz[r]&&hz[r][c]};
 const mudK=t=>hzAt(t.x,t.y)==='m'?.55:1;
 function makeGrid(){
+  FR[0]=7;FR[1]=30;shrunk=0;
   const rows=MAPS[selMap]||MAPS.corridor;
   theme=THEMES[selMap]||THEMES.corridor;
   grid=[];hz=[];barrels=[];bonuses=[];
@@ -321,7 +322,7 @@ function makeGrid(){
       if(ch==='*'){bonuses.push({x:c*TS+TS/2,y:r*TS+TS/2,type:bi%3===1?'shield':'speed',on:true,cd:0});bi++}
     }
   }
-  bonuses.forEach((b,i)=>{if(i>=3){b.on=false;b.cd=25+i*15}});
+  bonuses.forEach((b,i)=>{if(i>=3){b.on=false;b.cd=12+i*8}});
   barrelsAll=barrels.slice();
   decor=[];
   for(let i=0;i<140;i++)decor.push({x:Math.random()*WW,y:Math.random()*WH,s:2+Math.random()*3});
@@ -399,7 +400,7 @@ function startRound(){
   cam.x=clamp(player.x-VW/2,0,WW-VW);cam.y=clamp(player.y-VH/2+(zoneOf(player)===0?170:zoneOf(player)===1?-170:0),0,WH-VH);
 }
 function setRoleMsg(){LOC.rt=3.2}
-const roleMsgText=()=>player.role==='thrower'?'Ты вышибала! Выбей троих':'Ты бегающий! Не попадись';
+const roleMsgText=()=>player.role==='thrower'?'Ты вышибала! Выбей двоих':'Ты бегающий! Не попадись';
 const roundMsgText=()=>state==='intro'?'Раунд '+round+' из '+ROUNDS:roundW?(roundW===player?'Ты победил в раунде!':'Раунд выиграл '+myName(roundW)):'Раунд без победителя';
 /* выбор роли: у гостя в онлайне он уходит хосту через TWNET.setType */
 function humanPicks(){
@@ -433,7 +434,7 @@ const runners=()=>tanks.filter(t=>t.role==='runner');
 let outSeq=0;
 function endRound(forced){
   const rs=runners();
-  const w=rs.length?rs[forced?Math.floor(Math.random()*rs.length):0]:null;
+  const w=rs.length?(forced?rs.slice().sort((a,b)=>(b.tk+b.bonus)-(a.tk+a.bonus)||Math.random()-.5)[0]:rs[0]):null;
   if(w)w.wins++;
   /* баллы за место: последний оставшийся получает игроков-1, выбитый перед ним на балл меньше, и так вниз */
   const key=t=>t===w?Infinity:t.role==='runner'?1e9:t.outAt;
@@ -447,11 +448,11 @@ function throwBall(t){
   if(t.ammo===undefined)t.ammo=5;
   if(t.ammo<1)return;
   t.ammo--;
-  const pw=t.power,sp=pw?520:400;
+  const pw=t.power,sp=pw?640:520;
   let sx=t.x+Math.cos(t.ta)*24,sy=t.y+Math.sin(t.ta)*24;
   if(bulletSolid(sx,sy)){sx=t.x;sy=t.y}
-  balls.push({x:sx,y:sy,vx:Math.cos(t.ta)*sp,vy:Math.sin(t.ta)*sp,o:t,rng:pw?1250:980,bn:0,mb:pw?2:1,pw,id:ballId++});
-  t.cd=t.kind==='bot'&&!t.net?[1.7,0.9,0.35][LV()]:0.9;t.recoil=1;
+  balls.push({x:sx,y:sy,vx:Math.cos(t.ta)*sp,vy:Math.sin(t.ta)*sp,o:t,rng:pw?1350:1100,bn:0,mb:pw?3:2,pw,id:ballId++});
+  t.cd=t.kind==='bot'&&!t.net?[1.2,0.6,0.3][LV()]:0.6;t.recoil=1;
   if(pw){t.power=false;t.dry=0}
   sfx('throw',t.x,t.y);
 }
@@ -480,6 +481,30 @@ function zoneSpot(z,o){
     if(md>bs){bs=md;best={x,y}}
   }
   return best||{x:WW/2,y:z===0?TS*3:WH-TS*3};
+}
+/* корт сужается: каждые 15 с забор на ряд ближе к центру */
+let shrunk=0;
+function shrinkCourt(){
+  const want=clamp(Math.floor((roundT-5)/15),0,3);
+  while(shrunk<want){
+    shrunk++;
+    const a=FR[0],b=FR[1];
+    for(let c=1;c<COLS-1;c++){
+      if(grid[a][c]&&grid[a][c].t==='fence')grid[a][c]=null;
+      if(grid[b][c]&&grid[b][c].t==='fence')grid[b][c]=null;
+      const n0=grid[a+1][c],n1=grid[b-1][c];
+      if(!n0||n0.t==='bush')grid[a+1][c]={t:'fence'};
+      if(!n1||n1.t==='bush')grid[b-1][c]={t:'fence'};
+    }
+    FR[0]=a+1;FR[1]=b-1;
+    for(const t of tanks){
+      if(t.role!=='runner')continue;
+      if(t.y<(FR[0]+1)*TS+10)t.y=(FR[0]+1)*TS+30;
+      else if(t.y>FR[1]*TS-10)t.y=FR[1]*TS-30;
+    }
+    fieldCache.clear();shake=Math.max(shake,6);sfx('whistle');
+    banner('Корт сужается!','#ffb02e');
+  }
 }
 function toRunner(o){
   o.role='runner';o.k=0;o.inv=2;o.power=false;o.dry=0;o.goal=null;o.thinkT=0;
@@ -566,7 +591,7 @@ function updateBonuses(dt){
       if(b.type==='shield'&&(t.role!=='runner'||t.sh))continue;
       if(b.type==='speed')t.spT=7;else t.sh=true;
       puff(t.x,t.y,BON[b.type].c);sfx('bonus',t.x,t.y);
-      b.on=false;b.cd=b.type==='shield'?70:45;break;
+      b.on=false;b.cd=b.type==='shield'?40:25;break;
     }
   }
 }
@@ -584,7 +609,7 @@ const LV=()=>typeof botLv==='undefined'?2:botLv;
 /* боты на средней и сложной ездят и крутятся быстрее игрока */
 const botK=t=>t.kind==='bot'&&!t.net?[.78,1,1.26][LV()]:1;
 function speedOf(t){
-  return botK(t)*(t.role==='runner'?158:150)*(t.spT>0?1.5:1)*mudK(t);
+  return botK(t)*(t.role==='runner'?175:160)*(t.spT>0?1.5:1)*mudK(t);
 }
 function stepPlayer(t,dt){
   const hold=(t.kind==='bot'&&!t.net?!!t.vh:holdNow()),edge=hold&&!t.prev;
@@ -721,7 +746,7 @@ function throwerBot(t,dt){
     const w=d+(r.sh?150:0)+(r.inv>0?600:0)+(clearLine(t.x,t.y,r.x,r.y)?0:400);
     if(canSeeRunner(t,r)&&w<(tg?tg.w:1e9)){tg=r;tg.w=w;bd=d}
   }
-  const sp=t.power?520:400,range=t.power?1100:940;
+  const sp=t.power?640:520,range=t.power?1250:1040;
   let aim=null,ready=false,gx=null,blind=false;
   let bar=null;
   for(const b of barrels){
@@ -812,7 +837,8 @@ function update(dt){
     pushApart();
     updateBonuses(dt);
     updateBalls(dt);
-    if(!isGuest()&&(runners().length<=1||roundT>180))endRound(roundT>180);
+    shrinkCourt();
+    if(!isGuest()&&(runners().length<=1||roundT>ROUNDT))endRound(roundT>ROUNDT);
   }else if(state==='roundEnd'){
     updateBalls(dt);
     if(!isGuest()&&stateT>3.4){
@@ -995,7 +1021,7 @@ function drawHUD(){
     }
     /* подпись роли и маленький индикатор */
     g.font='800 11px '+FONT;g.fillStyle='#fff';
-    g.fillText(th?'выбей троих':'не попадись',70,38);
+    g.fillText(th?'выбей двоих':'не попадись',70,38);
   }
 }
 function visibleToPlayer(t){
@@ -1018,7 +1044,7 @@ function drawBuffs(){
 }
 function drawAmmo(){
   if(!player||state==='menu'||player.role!=='thrower')return;
-  const y=VH-14,w=96,k=clamp(1-player.cd/0.9,0,1);
+  const y=VH-14,w=96,k=clamp(1-player.cd/0.6,0,1);
   rr(VW/2-w/2-6,y-9,w+12,18,8,'rgba(246,233,194,.9)','#b79b5c',2);
   rr(VW/2-w/2,y-5,w*k,10,4,player.power?'#ffb02e':'#f0793c');
   if(true){
