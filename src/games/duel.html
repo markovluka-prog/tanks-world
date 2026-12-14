@@ -33,6 +33,7 @@ canvas{border-radius:14px;box-shadow:0 5px 0 #3f7d34;display:block}
     <div class="title">Дуэль</div>
     <div id="res" hidden></div>
     <div class="kh">Дуэль один на один, у каждого 3 жизни. Побеждает тот, кто сохранит хотя бы одну.</div>
+    <div class="kh">Пули отскакивают от стены один раз. Потерял жизнь: получаешь перк (тройной выстрел, быстрая стрельба или щит). Через 20 секунд раунда арена сужается.</div>
     <div class="kh"><b>Управление.</b> Держишь экран (или Пробел): танк едет прямо. Отпустил: крутится. Новое нажатие разворачивает вращение в другую сторону и стреляет.</div>
     <div id="bots"><div class="lbl">Сложность бота</div>
     <div class="row"><button class="chip" data-bl="0">Легко</button><button class="chip on" data-bl="1">Средне</button><button class="chip" data-bl="2">Сложно</button></div></div>
@@ -58,7 +59,7 @@ const PAL=[{b:'#4f9fe0',d:'#2b6aa6',l:'#9bd0f7',tr:'#3d4650',bl:['#9bd0f7','#2b6
 const KEYS=['Space','Enter','KeyW','KeyA','ArrowUp'];
 const decor=[];for(let i=0;i<40;i++)decor.push({x:50+Math.random()*(W-100),y:50+Math.random()*(H-100),s:2+Math.random()*3});
 const N=window.TWON&&window.parent&&parent.TWNET?parent.TWNET:null;
-let NET=false,my=0,state='menu',time=0,P=[],bullets=[],parts=[],msg='',msgT=0,over=0,sendT=0,rp=null;
+let rt=0,rtw=false,NET=false,my=0,state='menu',time=0,P=[],bullets=[],parts=[],msg='',msgT=0,over=0,sendT=0,rp=null;
 const down=new Set(),ptrs=new Set();
 addEventListener('keydown',e=>{if(e.code==='Escape')parent.postMessage('home','*');if(state==='play'&&['Space','Enter','ArrowUp'].includes(e.code))e.preventDefault();down.add(e.code)});
 addEventListener('keyup',e=>down.delete(e.code));
@@ -76,7 +77,7 @@ function botHold(T,E,dt){
   if(B.mode==='tap'){if(B.t>0)return true;B.mode='drive';B.t=.2+Math.random()*.4}
   if(B.mode==='drive'){
     const nx=T.x+Math.cos(T.a)*50,ny=T.y+Math.sin(T.a)*50;
-    if(B.t>0&&nx>70&&nx<W-70&&ny>70&&ny<H-70&&!hitAny(nx,ny,30))return true;
+    const k=shr();if(B.t>0&&nx>70+k&&nx<W-70-k&&ny>70+k&&ny<H-70-k&&!hitAny(nx,ny,30))return true;
     B.mode='';
   }
   const dx=E.x-T.x,dy=E.y-T.y;let da=Math.atan2(dy,dx)-T.a;da=Math.atan2(Math.sin(da),Math.cos(da));
@@ -90,7 +91,7 @@ function botHold(T,E,dt){
   if(Math.abs(da)>1.3&&da*T.dir<0&&T.ammo>=1&&T.cd<=0){B.mode='tap';B.t=.08;return true} /* крутимся не туда: разворот */
   return false;
 }
-function mk(i){return{i,bot:null,mine:false,tx:W/2,ty:i?80:H-80,ta:i?Math.PI/2:-Math.PI/2,x:W/2,y:i?80:H-80,a:i?Math.PI/2:-Math.PI/2,dir:1,cd:0,inv:1.5,tread:0,recoil:0,ammo:5,ammoT:0,lives:LIVES,prev:true,flash:0}}
+function mk(i){return{i,bot:null,mine:false,tx:W/2,ty:i?80:H-80,ta:i?Math.PI/2:-Math.PI/2,x:W/2,y:i?80:H-80,a:i?Math.PI/2:-Math.PI/2,dir:1,cd:0,inv:1.5,tread:0,recoil:0,ammo:5,ammoT:0,lives:LIVES,prev:true,flash:0,perk:null,pn:0,pt:0}}
 const near=(x,y,r,bx,by,w,h)=>Math.hypot(x-clamp(x,bx,bx+w),y-clamp(y,by,by+h))<r;
 function boxAt(x,y,r){return BOXES.findIndex(b=>!b.dead&&near(x,y,r,b.x,b.y,b.s,b.s))}
 const hitBox=(x,y,r)=>boxAt(x,y,r)>=0;
@@ -101,11 +102,15 @@ function hurtBox(i,x,y){
   b.hp++;burst(x,y,['#d9a05c','#a8763a','#7d4f24'],b.hp<3?6:22);
   if(b.hp>=3)b.dead=true;
 }
+const shr=()=>clamp((rt-20)/20,0,1)*80;
+function newRound(){rt=0;rtw=false}
+const PERKS={tri:'Перк: тройной выстрел',fast:'Перк: быстрая стрельба',shield:'Перк: щит'};
+function givePerk(T){const k=['tri','fast','shield'][Math.floor(Math.random()*3)];T.perk=k;T.pn=k==='tri'?3:0;T.pt=k==='fast'?10:0;if(T.mine)say(PERKS[k])}
 function say(t){msg=t;msgT=1.4}
 function start(net){
   NET=!!net;my=NET&&!N.host()?1:0;
   BOXES=BOX0.map(([x,y,s])=>({x,y,s,hp:0,dead:false}));
-  state='play';menu.hidden=true;time=0;over=0;P=[mk(0),mk(1)];bullets=[];parts=[];msgT=0;say('Дуэль!');sendT=0;
+  state='play';menu.hidden=true;time=0;over=0;newRound();P=[mk(0),mk(1)];bullets=[];parts=[];msgT=0;say('Дуэль!');sendT=0;
   for(const T of P)T.mine=NET?T.i===my:T.i===0;
   if(!NET)P[1].bot={mode:'',t:0,react:.8};
   rp=null;if(NET){const o=N.players().find(p=>p.id!==N.me());if(o&&o.skin&&o.skin.p)rp=Object.assign({},PAL[1],o.skin.p)}
@@ -130,6 +135,7 @@ function finish(w,why){
 function update(dt){
   if(state==='menu')return;
   time+=dt;msgT-=dt;
+  if(state==='play'){rt+=dt;if(rt>20&&!rtw){rtw=true;say('Арена сужается!')}}
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt;if(p.life<=0)parts.splice(i,1)}
   if(state!=='play'){for(let i=bullets.length-1;i>=0;i--){bullets.splice(i,1)}return}
   for(const T of P){
@@ -139,15 +145,19 @@ function update(dt){
       T.tread+=Math.hypot(T.x-ox,T.y-oy)+1;continue;
     }
     T.cd-=dt;T.inv-=dt;T.flash-=dt;T.recoil=Math.max(0,T.recoil-dt*8);
-    T.ammoT+=dt;if(T.ammoT>=.8){T.ammoT=0;T.ammo=Math.min(5,T.ammo+1)}
+    if(T.pt>0){T.pt-=dt;if(T.pt<=0)T.perk=null}
+    T.ammoT+=dt;if(T.ammoT>=(T.perk==='fast'?.4:.8)){T.ammoT=0;T.ammo=Math.min(5,T.ammo+1)}
     const hold=T.bot?botHold(T,P[1-T.i],dt):myHold(),edge=hold&&!T.prev;T.prev=hold;
     if(edge){
       T.dir=-T.dir;
-      if(T.cd<=0&&T.ammo>=1){T.ammo--;T.cd=.25;T.recoil=1;{const sh={x:T.x+Math.cos(T.a)*28,y:T.y+Math.sin(T.a)*28,vx:Math.cos(T.a)*440,vy:Math.sin(T.a)*440,o:T.i};bullets.push(sh);send('sh',{x:sh.x,y:sh.y,vx:sh.vx,vy:sh.vy})}burst(T.x+Math.cos(T.a)*31,T.y+Math.sin(T.a)*31,['#fff3c4'],5)}
+      if(T.cd<=0&&T.ammo>=1){T.ammo--;T.cd=T.perk==='fast'?.12:.25;T.recoil=1;
+        const sp=T.perk==='tri'?[-.22,0,.22]:[0];
+        if(T.perk==='tri'&&--T.pn<=0)T.perk=null;
+        for(const da of sp){const aa=T.a+da,sh={x:T.x+Math.cos(T.a)*28,y:T.y+Math.sin(T.a)*28,vx:Math.cos(aa)*440,vy:Math.sin(aa)*440,o:T.i};bullets.push(sh);send('sh',{x:sh.x,y:sh.y,vx:sh.vx,vy:sh.vy})}burst(T.x+Math.cos(T.a)*31,T.y+Math.sin(T.a)*31,['#fff3c4'],5)}
     }
     const ox=T.x,oy=T.y;
     if(hold){T.x+=Math.cos(T.a)*160*dt;T.y+=Math.sin(T.a)*160*dt}else T.a+=3*T.dir*dt;
-    T.x=clamp(T.x,57,W-57);T.y=clamp(T.y,57,H-57);
+    {const k=shr();T.x=clamp(T.x,57+k,W-57-k);T.y=clamp(T.y,57+k,H-57-k)}
     for(const r of[...BOXES.filter(b=>!b.dead).map(b=>({x:b.x,y:b.y,w:b.s,h:b.s})),...FENCES]){const nx=clamp(T.x,r.x,r.x+r.w),ny=clamp(T.y,r.y,r.y+r.h),dx=T.x-nx,dy=T.y-ny,d=Math.hypot(dx,dy);if(d<17&&d>0){T.x+=dx/d*(17-d);T.y+=dy/d*(17-d)}}
     T.tread+=Math.hypot(T.x-ox,T.y-oy)+(hold?0:1.2);
   }
@@ -157,20 +167,29 @@ function update(dt){
     const b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;
     const bi=boxAt(b.x,b.y,3);
     if(bi>=0&&(!NET||b.o===my)){hurtBox(bi,b.x,b.y);send('bd',{i:bi,x:b.x,y:b.y})}
-    if(b.x<40||b.y<40||b.x>W-40||b.y>H-40||bi>=0){burst(b.x,b.y,['#dfe6ee'],5);bullets.splice(i,1);continue}
+    if(bi>=0){burst(b.x,b.y,['#dfe6ee'],5);bullets.splice(i,1);continue}
+    {const k=shr(),lo=40+k,hx=W-40-k,hy=H-40-k;
+    if(b.x<lo||b.x>hx||b.y<lo||b.y>hy){
+      if(b.rb){burst(b.x,b.y,['#dfe6ee'],5);bullets.splice(i,1);continue}
+      b.rb=1;
+      if(b.x<lo){b.x=2*lo-b.x;b.vx=Math.abs(b.vx)}else if(b.x>hx){b.x=2*hx-b.x;b.vx=-Math.abs(b.vx)}
+      if(b.y<lo){b.y=2*lo-b.y;b.vy=Math.abs(b.vy)}else if(b.y>hy){b.y=2*hy-b.y;b.vy=-Math.abs(b.vy)}
+      burst(b.x,b.y,['#dfe6ee'],3);
+    }}
     const T=P[1-b.o];
     if(NET&&T.i!==my)continue; /* попадание считает тот, в кого летит пуля */
     if(Math.hypot(T.x-b.x,T.y-b.y)<19){
       bullets.splice(i,1);
       if(T.inv>0){burst(b.x,b.y,['#dfe6ee'],4);continue}
+      if(T.perk==='shield'){T.perk=null;T.inv=.5;burst(T.x,T.y,['#9bd0f7','#fff'],16);if(NET)send('blk',{});say(T.mine?'Щит принял удар':'Щит соперника выдержал');continue}
       T.lives--;burst(T.x,T.y,['#ffb02e','#ff7a2e','#fff3c4','#ffd23f',colOf(T)],T.lives?26:50);
       if(NET)send('hit',{l:T.lives});
       if(T.lives<=0){if(NET)send('end',{w:1-T.i});finish(1-T.i);return}
-      T.inv=1.6;T.flash=.4;T.x=W/2;T.y=T.i?80:H-80;T.a=T.i?Math.PI/2:-Math.PI/2;T.dir=1;T.ammo=5;
+      T.inv=1.6;T.flash=.4;newRound();givePerk(T);T.x=W/2;T.y=T.i?80:H-80;T.a=T.i?Math.PI/2:-Math.PI/2;T.dir=1;T.ammo=5;
       say(T.mine?'Попали! Осталось жизней: '+T.lives:'Попал! У соперника жизней: '+T.lives);
     }
   }
-  if(NET){sendT-=dt;if(sendT<=0){sendT=.05;const M=P[my];send('st',{x:M.x,y:M.y,a:M.a,r:M.recoil,i:M.inv>0?1:0})}}
+  if(NET){sendT-=dt;if(sendT<=0){sendT=.05;const M=P[my];send('st',{x:M.x,y:M.y,a:M.a,r:M.recoil,i:M.inv>0?1:0,pk:M.perk||''})}}
 }
 const colOf=t=>t.mine?twSkin(PAL[0]).b:(rp||PAL[1]).b;
 function rr(x,y,w,h,r,fill,stroke,lw=2){
@@ -225,6 +244,8 @@ function drawTank(t){
   rr(22-rec,-4.5,5,9,2,pal.d);
   circ(-2,0,10,pal.b,pal.d,2.5);circ(-2,0,5,pal.l,pal.d,1.5);
   g.restore();g.globalAlpha=1;
+  if(t.perk==='shield'){g.strokeStyle='rgba(155,208,247,.9)';g.lineWidth=3;g.beginPath();g.arc(t.x,t.y,27,0,7);g.stroke()}
+  else if(t.perk){g.font='800 12px '+FONT;g.textAlign='center';g.textBaseline='middle';g.lineWidth=3;g.strokeStyle='#2b3a2f';const q=t.perk==='tri'?'×3 '+t.pn:'⚡';g.strokeText(q,t.x,t.y-28);g.fillStyle='#ffd23f';g.fillText(q,t.x,t.y-28)}
 }
 function heart(x,y,on,col){
   g.save();g.translate(x,y);g.beginPath();g.moveTo(0,5);g.bezierCurveTo(-13,-3,-7,-12,0,-5);g.bezierCurveTo(7,-12,13,-3,0,5);g.closePath();
@@ -251,6 +272,8 @@ function draw(){
   for(let r=0;r<16;r++)for(let c=0;c<12;c++){g.fillStyle=(r+c)&1?'#cfe3a4':'#c6dc9a';g.fillRect(c*TS,r*TS,TS,TS)}
   g.fillStyle='#b3cd84';for(const d of decor){g.beginPath();g.ellipse(d.x,d.y,d.s*1.4,d.s,0,0,7);g.fill()}
   for(let r=0;r<16;r++)for(let c=0;c<12;c++)if(r===0||c===0||r===15||c===11)drawWall(c*TS,r*TS);
+  if(state==='play'){const k=shr();if(k>0){g.fillStyle='rgba(63,125,52,.92)';g.fillRect(40,40,W-80,k);g.fillRect(40,H-40-k,W-80,k);g.fillRect(40,40+k,k,H-80-2*k);g.fillRect(W-40-k,40+k,k,H-80-2*k);g.strokeStyle='#2b3a2f';g.lineWidth=3;g.strokeRect(40+k,40+k,W-80-2*k,H-80-2*k)}
+    else if(rt>16&&Math.floor(time*6)%2){g.strokeStyle='rgba(233,100,90,.7)';g.lineWidth=4;g.strokeRect(42,42,W-84,H-84)}}
   if(state!=='menu'){
     for(const f of FENCES)drawFence(f.x,f.y-8);
     for(const b of BOXES)if(!b.dead)drawCrate(b.x,b.y,b.hp);
@@ -290,10 +313,11 @@ if(N)N.bind({
   players:()=>{lobby();if(NET&&state==='play'&&N.players().length<2)finish(my,'Соперник вышел: победа')},
   go:()=>{if(state!=='play'){resEl.hidden=true;start(true)}},
   sh:m=>{if(NET&&state==='play')bullets.push({x:m.x,y:m.y,vx:m.vx,vy:m.vy,o:1-my})},
-  st:m=>{if(!NET||state!=='play')return;const T=P[1-my];T.tx=m.x;T.ty=m.y;T.ta=m.a;T.recoil=m.r||0;T.inv=m.i?Math.max(T.inv,.2):Math.min(T.inv,0)},
+  st:m=>{if(!NET||state!=='play')return;const T=P[1-my];T.tx=m.x;T.ty=m.y;T.ta=m.a;T.recoil=m.r||0;T.perk=m.pk||null;T.inv=m.i?Math.max(T.inv,.2):Math.min(T.inv,0)},
   hit:m=>{if(!NET||state!=='play')return;const T=P[1-my];T.lives=m.l;burst(T.x,T.y,['#ffb02e','#ff7a2e','#fff3c4','#ffd23f',colOf(T)],T.lives?26:50);
     let bi=-1,bd=1e9;bullets.forEach((b,k)=>{if(b.o===my){const d=Math.hypot(b.x-T.x,b.y-T.y);if(d<bd){bd=d;bi=k}}});if(bi>=0)bullets.splice(bi,1);
-    if(m.l>0){say('Попал! У соперника жизней: '+m.l);T.inv=1.6}},
+    if(m.l>0){say('Попал! У соперника жизней: '+m.l);T.inv=1.6;newRound()}},
+  blk:()=>{if(!NET||state!=='play')return;const T=P[1-my];burst(T.x,T.y,['#9bd0f7','#fff'],16);T.inv=.5;T.perk=null;let bi=-1,bd=1e9;bullets.forEach((b,k)=>{if(b.o===my){const d=Math.hypot(b.x-T.x,b.y-T.y);if(d<bd){bd=d;bi=k}}});if(bi>=0)bullets.splice(bi,1)},
   bd:m=>{if(NET&&state==='play')hurtBox(m.i,m.x,m.y)},
   end:m=>{if(NET)finish(m.w)}
 });

@@ -381,7 +381,7 @@ function applyHumans(ids,nm){
   ids.forEach((id,i)=>{
     const t=tanks[i],pl=P.find(p=>p.id===id);if(!t)return;
     t.name=nm&&nm[i]?nm[i]:(pl?String(twNick(pl.name,pl.id)).slice(0,16):t.name);
-    t.tw=pl&&pl.skin&&pl.skin.p?{p:pl.skin.p,rb:!!pl.skin.rb}:null;
+    t.tw=pl&&pl.skin?{p:pl.skin.p||null,rb:!!pl.skin.rb,bs:pl.skin.bs|0,bt:pl.skin.bt|0,bx:pl.skin.bx|0}:null; /* и палитра, и форма пули, и след: по ним рисуются чужие пули */
     t.dir=1;
     if(id===me){player=t;t.kind='player';t.net=null}
     else{t.kind='net';t.net={id}}

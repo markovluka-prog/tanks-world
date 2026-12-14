@@ -32,7 +32,7 @@ canvas{border-radius:14px;box-shadow:0 5px 0 #3f7d34;display:block}
   <div id="menu"><div class="card">
     <div class="title">Пинг-понг</div>
     <div id="res" hidden></div>
-    <div class="kh">Ты бьёшь шайбу корпусом, как ракеткой. До 5 голов. Танк сам едет вдоль своей линии, а нажатие экрана или Пробела меняет направление. Чем дальше от центра танка попал, тем острее угол. С каждым ударом шайба быстрее.</div>
+    <div class="kh">Ты бьёшь шайбу корпусом, как ракеткой. До 5 голов. Танк сам едет вдоль своей линии, а нажатие экрана или Пробела меняет направление. Чем дальше от центра танка попал, тем острее угол. С каждым ударом шайба быстрее. На поле появляются бонусы (шире, уже, невидимая шайба), а после двух ударов подряд выезжает подвижная перекладина.</div>
     <div id="bots"><div class="lbl">Сложность бота</div>
     <div class="row"><button class="chip" data-bl="0">Легко</button><button class="chip on" data-bl="1">Средне</button><button class="chip" data-bl="2">Сложно</button></div></div>
     <div class="kh">Против бота или онлайн: позови друга либо выбери случайного игрока, каждый играет на своём устройстве.</div>
@@ -81,12 +81,12 @@ const N=window.TWON&&window.parent&&parent.TWNET?parent.TWNET:null;
 let NET=false,GUEST=false,sendT=0,remP=null,bT=null,ballAt=0,rp=null,oname='Бот';
 const send=(e,p)=>{if(NET)try{N.send(e,p||{})}catch(x){}};
 const oppName=()=>{const o=N&&N.players().find(p=>p.id!==N.me());return o?o.name:'Соперник'};
-let state='menu',botLv=1,time=0,sc=[0,0],me,bot,ball,msg='',msgT=0,parts=[],prev=true,hits=0;
+let bons=[],bonT=4,ob={x:W/2,on:0},ghost=0,state='menu',botLv=1,time=0,sc=[0,0],me,bot,ball,msg='',msgT=0,parts=[],prev=true,hits=0;
 document.querySelectorAll('[data-bl]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-bl]').forEach(x=>x.classList.toggle('on',x===b));botLv=+b.dataset.bl}));
-const mkP=(y,a)=>({x:W/2,y,a,dir:1,tread:0,vx:0,cd:0});
-function serve(to){ball={x:W/2,y:H/2,sp:250,vx:(Math.random()-.5)*160,vy:to*230,hold:.9};hits=0}
+const mkP=(y,a)=>({x:W/2,y,a,dir:1,tread:0,vx:0,cd:0,w:PW,wt:0});
+function serve(to){ball={x:W/2,y:H/2,sp:250,vx:(Math.random()-.5)*160,vy:to*230,hold:.9,last:-1};hits=0;bons=[]}
 function start(net){NET=!!net;GUEST=NET&&!N.host();remP=null;bT=null;sendT=0;oname=NET?oppName():'Бот';rp=null;skinT=0;oppSkin();
-  state='play';menu.hidden=true;resEl.hidden=true;sc=[0,0];me=mkP(H-78,-Math.PI/2);bot=mkP(78,Math.PI/2);parts=[];prev=true;msgT=1;msg='Играем до '+GOALS;if(!GUEST)serve(Math.random()<.5?1:-1);else ball={x:W/2,y:H/2,sp:250,vx:0,vy:0,hold:1}}
+  bons=[];bonT=4;ob={x:W/2,on:0};ghost=0;state='play';menu.hidden=true;resEl.hidden=true;sc=[0,0];me=mkP(H-78,-Math.PI/2);bot=mkP(78,Math.PI/2);parts=[];prev=true;msgT=1;msg='Играем до '+GOALS;if(!GUEST)serve(Math.random()<.5?1:-1);else ball={x:W/2,y:H/2,sp:250,vx:0,vy:0,hold:1,last:-1}}
 /* скин соперника берём из списка игроков и обновляем: у гостя он может прийти позже старта; радужный скин тоже */
 let skinT=0;
 function oppSkin(){
@@ -100,7 +100,7 @@ function oppPal(){
   return q;
 }
 function burst(x,y,cols,n){for(let i=0;i<n;i++){const a=Math.random()*7,v=40+Math.random()*130,l=.25+Math.random()*.3;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:2+Math.random()*3,life:l,max:l,col:cols[i%cols.length]})}}
-function paddle(P,t,dt){const nx=clamp(P.x+P.vx*dt,40+PW+4,W-40-PW-4);P.tread+=Math.abs(nx-P.x);P.x=nx}
+function paddle(P,t,dt){const nx=clamp(P.x+P.vx*dt,40+P.w+4,W-40-P.w-4);P.tread+=Math.abs(nx-P.x);P.x=nx}
 function update(dt){
   if(state==='menu')return;
   time+=dt;skinT-=dt;if(skinT<=0){skinT=1;oppSkin()}msgT-=dt;
@@ -118,14 +118,19 @@ function update(dt){
     if(bot.cd<=0&&(tx-bot.x)*bot.dir<-[34,20,10][botLv]){bot.dir=-bot.dir;bot.cd=[.45,.25,.12][botLv]}
     bot.vx=bot.dir*270;paddle(bot,0,dt)}}
   if(NET)hostSend(dt);
+  for(const P of[me,bot])if(P.wt>0){P.wt-=dt;if(P.wt<=0)P.w=PW}
+  ghost=Math.max(0,ghost-dt);ob.on=hits>=2?1:0;ob.x=W/2+Math.sin(time*1.3)*110;
   if(ball.hold>0){ball.hold-=dt;return}
+  bonT-=dt;if(bonT<=0){bonT=5;if(bons.length<3)bons.push({x:70+Math.random()*(W-140),y:170+Math.random()*300,k:['wide','shrink','ghost'][Math.floor(Math.random()*3)]})}
   ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
+  if(ob.on&&Math.abs(ball.x-ob.x)<38+R*.8&&Math.abs(ball.y-H/2)<8+R){const sg=ball.y>H/2?1:-1;ball.vy=Math.abs(ball.vy)*sg;ball.y=H/2+sg*(8+R+1);burst(ball.x,ball.y,['#dfe6ee'],5);send('fx',{t:'hit',x:ball.x,y:ball.y})}
+  if(ball.last>=0)for(let i=bons.length-1;i>=0;i--){const b=bons[i];if(Math.hypot(b.x-ball.x,b.y-ball.y)<R+14){bons.splice(i,1);takeBonus(b.k,ball.last)}}
   if(ball.x<40+R){ball.x=40+R;ball.vx=Math.abs(ball.vx)}
   if(ball.x>W-40-R){ball.x=W-40-R;ball.vx=-Math.abs(ball.vx)}
   for(const[P,dirY]of[[me,-1],[bot,1]]){
-    if(Math.sign(ball.vy)===-dirY&&Math.abs(ball.y-P.y)<PH+R+2&&Math.abs(ball.x-P.x)<PW+R){
-      const k=clamp((ball.x-P.x)/(PW+R),-1,1),ang=k*1.0;ball.sp=Math.min(520,ball.sp+20);
-      ball.vx=ball.sp*Math.sin(ang);ball.vy=dirY*ball.sp*Math.cos(ang);ball.y=P.y+dirY*(PH+R+2);hits++;
+    if(Math.sign(ball.vy)===-dirY&&Math.abs(ball.y-P.y)<PH+R+2&&Math.abs(ball.x-P.x)<P.w+R){
+      const k=clamp((ball.x-P.x)/(P.w+R),-1,1),ang=k*1.0;ball.sp=Math.min(520,ball.sp+20);ball.last=P===me?0:1;
+      ball.vx=ball.sp*Math.sin(ang)+P.vx*.25;ball.vy=dirY*ball.sp*Math.cos(ang);ball.y=P.y+dirY*(PH+R+2);hits++;
       burst(ball.x,ball.y,['#fff3c4','#ffd23f'],6);send('fx',{t:'hit',x:ball.x,y:ball.y});
     }
   }
@@ -137,6 +142,16 @@ function update(dt){
     serve(mine?-1:1);ball.hold=1;
   }
 }
+/* бонус достаётся тому, кто последним ударил шайбу (L: 0 хост, 1 верхний танк) */
+function takeBonus(k,L){
+  const A=L?bot:me,B=L?me:bot;
+  if(k==='wide'){A.w=PW*1.6;A.wt=9}else if(k==='shrink'){B.w=PW*.6;B.wt=9}else ghost=1.3;
+  bonusMsg(k,L===0);send('fx',{t:'bn',k,m:L===0?1:0,x:ball.x,y:ball.y});
+}
+function bonusMsg(k,mine){
+  msg=k==='ghost'?'Шайба невидима!':k==='wide'?(mine?'Ты стал шире':'Соперник стал шире'):(mine?'Соперник уменьшен':'Ты уменьшен');msgT=1.2;
+  burst(ball.x,ball.y,['#fff3c4','#7ed957'],10);
+}
 function end(){
   state='over';const a=GUEST?sc[1]:sc[0],b=GUEST?sc[0]:sc[1],w=a>b;
   resEl.hidden=false;resEl.style.color=w?'#2b6aa6':'#a8372f';resEl.textContent=(w?'Победа ':'Поражение ')+a+':'+b;
@@ -147,21 +162,21 @@ function end(){
 /* хост: танк гостя стоит там, где его прислал гость (с поправкой на задержку) */
 function hostPaddle(dt){
   if(!remP)return;
-  const age=Math.min(.2,(performance.now()-remP.at)/1000),tx=clamp(remP.x+remP.dir*270*age,40+PW+4,W-40-PW-4);
+  const age=Math.min(.2,(performance.now()-remP.at)/1000),tx=clamp(remP.x+remP.dir*270*age,40+bot.w+4,W-40-bot.w-4);
   bot.dir=remP.dir;bot.vx=bot.dir*270;
   const d=tx-bot.x;bot.tread+=Math.abs(d)*.5;
   bot.x=Math.abs(d)>90?tx:bot.x+d*Math.min(1,dt*22);
 }
 function hostSend(dt){
   sendT-=dt;if(sendT>0)return;sendT=.045;
-  send('pb',{x:me.x,d:me.dir,bx:ball.x,by:ball.y,vx:ball.vx,vy:ball.vy,h:ball.hold>0?ball.hold:0,sp:ball.sp,hits,sc,t:time});
+  send('pb',{x:me.x,d:me.dir,bx:ball.x,by:ball.y,vx:ball.vx,vy:ball.vy,h:ball.hold>0?ball.hold:0,sp:ball.sp,hits,sc,t:time,ob:ob.on?Math.round(ob.x):-1,bn:bons.map(b=>[Math.round(b.x),Math.round(b.y),b.k]),wm:me.w,wb:bot.w,gh:ghost});
 }
 /* гость: считает только свой танк (он «верхний» у хоста, но на экране гостя поле повёрнуто), шайбу берёт у хоста */
 function guestStep(dt,edge){
   if(edge)bot.dir=-bot.dir;
   bot.vx=bot.dir*270;paddle(bot,0,dt);
   if(bT){
-    const age=Math.min(.2,(performance.now()-bT.at)/1000),tx=clamp(bT.x+bT.d*270*age,40+PW+4,W-40-PW-4),d=tx-me.x;
+    const age=Math.min(.2,(performance.now()-bT.at)/1000),tx=clamp(bT.x+bT.d*270*age,40+me.w+4,W-40-me.w-4),d=tx-me.x;
     me.dir=bT.d;me.tread+=Math.abs(d)*.5;me.x=Math.abs(d)>90?tx:me.x+d*Math.min(1,dt*22);
   }
   if(ball.hold>0){ball.hold-=dt}
@@ -174,6 +189,7 @@ function guestStep(dt,edge){
     bT.fresh=0;const age=Math.min(.12,(performance.now()-bT.at)/1000),h=bT.h>0,tx=bT.bx+(h?0:bT.vx*age),ty=bT.by+(h?0:bT.vy*age);
     if(Math.hypot(tx-ball.x,ty-ball.y)>50)ball.x=tx,ball.y=ty;else{ball.x+=(tx-ball.x)*.6;ball.y+=(ty-ball.y)*.6}
     ball.vx=bT.vx;ball.vy=bT.vy;ball.sp=bT.sp;ball.hold=bT.h;hits=bT.hits;sc=bT.sc;
+    ob.on=bT.ob>=0?1:0;if(ob.on)ob.x=bT.ob;bons=(bT.bn||[]).map(a=>({x:a[0],y:a[1],k:a[2]}));me.w=bT.wm||PW;bot.w=bT.wb||PW;ghost=bT.gh||0;
   }
   sendT-=dt;if(sendT<=0){sendT=.045;send('pp',{x:bot.x,d:bot.dir})}
 }
@@ -187,12 +203,23 @@ function draw(){
   if(state!=='menu'){
     g.setLineDash([10,10]);g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=3;g.beginPath();g.moveTo(40,H/2);g.lineTo(W-40,H/2);g.stroke();g.setLineDash([]);
     circ(W/2,H/2,46,null,'rgba(255,255,255,.6)',3);
+    if(ob.on){rr(ob.x-38,H/2-8,76,16,5,'#8d9aa6','#59636e',3);for(const dx of[-24,0,24])circ(ob.x+dx,H/2,2.5,'#59636e')}
+    for(const b of bons){
+      const c=b.k==='wide'?'#7ed957':b.k==='shrink'?'#e9645a':'#b48cf0',pu=1+Math.sin(time*6)*.08;
+      circ(b.x,b.y,14*pu,c,'#2b3a2f',3);g.strokeStyle='#fff';g.lineWidth=2.5;g.lineCap='round';g.beginPath();
+      if(b.k==='wide'){g.moveTo(-8+b.x,b.y);g.lineTo(8+b.x,b.y);g.moveTo(-8+b.x,b.y);g.lineTo(-4+b.x,b.y-4);g.moveTo(-8+b.x,b.y);g.lineTo(-4+b.x,b.y+4);g.moveTo(8+b.x,b.y);g.lineTo(4+b.x,b.y-4);g.moveTo(8+b.x,b.y);g.lineTo(4+b.x,b.y+4)}
+      else if(b.k==='shrink'){g.moveTo(b.x-8,b.y);g.lineTo(b.x-2,b.y);g.moveTo(b.x+8,b.y);g.lineTo(b.x+2,b.y);g.moveTo(b.x-4,b.y-4);g.lineTo(b.x-1,b.y);g.lineTo(b.x-4,b.y+4);g.moveTo(b.x+4,b.y-4);g.lineTo(b.x+1,b.y);g.lineTo(b.x+4,b.y+4)}
+      else{g.arc(b.x,b.y,6,0,7)}
+      g.stroke();
+    }
+    for(const P of[me,bot])if(P.w!==PW)rr(P.x-P.w,P.y-PH-2,P.w*2,PH*2+4,7,'rgba(255,255,255,.22)',P.w>PW?'#7ed957':'#e9645a',2);
     /* свой танк: у хоста внизу (me), у гостя в его координатах это bot (на экране он внизу после поворота) */
     const mine=twSkin(Object.assign({},PAL[0])),opp=oppPal();
     if(GUEST){drawTank(me.x,me.y,me.a,me.tread,opp);drawTank(bot.x,bot.y,bot.a,bot.tread,mine)}
     else{drawTank(bot.x,bot.y,bot.a,bot.tread,opp);drawTank(me.x,me.y,me.a,me.tread,mine)}
     g.fillStyle='rgba(0,0,0,.16)';g.beginPath();g.ellipse(ball.x+4,ball.y+6,R,R*.8,0,0,7);g.fill();
-    circ(ball.x,ball.y,R,'#ffd23f','#a8761a',3);circ(ball.x-4.5,ball.y-4.5,4.5,'#fff3c4');
+    if(ghost>0)g.globalAlpha=.1;
+    circ(ball.x,ball.y,R,'#ffd23f','#a8761a',3);circ(ball.x-4.5,ball.y-4.5,4.5,'#fff3c4');g.globalAlpha=1;
     for(const p of parts){const k=Math.max(0,p.life/p.max);g.globalAlpha=Math.min(1,k*1.6);circ(p.x,p.y,p.r*(.4+.6*k),p.col)}g.globalAlpha=1;
     if(GUEST){g.restore();g.save();g.translate(0,HUD)}
     if(msgT>0)bigText(msg,H/2-70,28);
@@ -222,6 +249,7 @@ if(N)N.bind({
   pb:m=>{if(NET&&GUEST&&state==='play'){m.at=performance.now();m.fresh=1;bT=m}},
   fx:m=>{if(!NET||state!=='play')return;
     if(m.t==='hit')burst(m.x,m.y,['#fff3c4','#ffd23f'],6);
+    else if(m.t==='bn'){bonusMsg(m.k,GUEST?!m.m:!!m.m)}
     else if(m.t==='goal'){const mine=GUEST?!m.m:!!m.m;burst(m.x,m.y,mine?['#9bd0f7','#fff3c4']:['#f8a79d','#fff3c4'],22);msg=mine?'Гол!':'Пропустил';msgT=1.1;if(GUEST&&m.sc)sc=m.sc}},
   end:m=>{if(NET&&GUEST&&state==='play'){if(m.sc)sc=m.sc;end()}}
 });

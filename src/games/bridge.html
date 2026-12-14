@@ -27,7 +27,7 @@ canvas{border-radius:14px;box-shadow:0 5px 0 #3f7d34;display:block}
   <canvas id="c" width="960" height="1388"></canvas>
   <div id="menu"><div class="card">
     <div class="title" id="ttl">Стеклянный мост</div>
-    <div class="kh" id="sub">Гонка на скорость против трёх танков. В каждом ряду одно стекло крепкое, другое треснет. Перестраивайся на металлических балках. По мосту катятся бочки. Упал: назад на последнюю площадку, а дыра остаётся и подсказывает путь.</div>
+    <div class="kh" id="sub">Гонка на скорость против трёх танков. В каждом ряду одно стекло крепкое, другое треснет. Перестраивайся на металлических балках. По мосту катятся бочки. Упал: назад на последнюю площадку, а дыра остаётся и подсказывает путь. Танки толкаются: столкни соперника на другое стекло. Время от времени стекло впереди лидера перемешивается, и чужие подсказки перестают работать.</div>
     <div class="lbl">Мост</div>
     <div class="row"><button class="chip on" data-len="12">Короткий</button><button class="chip" data-len="18">Средний</button><button class="chip" data-len="24">Длинный</button></div>
     <div class="lbl">Боты</div>
@@ -44,7 +44,7 @@ const cv=document.getElementById('c'),g=cv.getContext('2d'),menu=document.getEle
 function fit(){const k=Math.min((stage.clientWidth-12)/W,(stage.clientHeight-12)/(H+HUD));if(k>0){cv.style.width=Math.floor(W*k)+'px';cv.style.height=Math.floor((H+HUD)*k)+'px'}}
 addEventListener('resize',fit);
 let len=12,botLv=1;try{const v=localStorage.getItem('tanklvl');if(v!==null&&+v>=0&&+v<3)botLv=+v}catch(e){}
-let state='menu',time=0,playT=0,stateT=0,rows=[],plats=[],barrels=[],tanks=[],parts=[],player,finishY=0,cam=0,place=0,falls=0,msg='',msgT=0;
+let shT=12,state='menu',time=0,playT=0,stateT=0,rows=[],plats=[],barrels=[],tanks=[],parts=[],player,finishY=0,cam=0,place=0,falls=0,msg='',msgT=0;
 const down=new Set(),ptrs=new Set();
 addEventListener('keydown',e=>{if(e.code==='Escape')parent.postMessage('home','*');if(state!=='menu'&&['Space','Enter','ArrowUp'].includes(e.code))e.preventDefault();down.add(e.code)});
 addEventListener('keyup',e=>down.delete(e.code));
@@ -67,7 +67,7 @@ function build(){
   const plat=()=>{plats.push({y0:y-SOLID,y1:y});y-=SOLID};
   plat();
   for(let i=0;i<len;i++){
-    rows.push({y0:y-RH,y1:y,safe:Math.random()<.5?0:1,broken:false,known:false});y-=RH;
+    rows.push({y0:y-RH,y1:y,safe:Math.random()<.5?0:1,broken:false,known:false,flash:0});y-=RH;
     if((i+1)%4!==0&&i!==len-1)y-=BEAM;
     if((i+1)%4===0||i===len-1){
       plat();
@@ -88,7 +88,7 @@ function mkTank(i){
 }
 function start(){
   try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();else AC.resume()}catch(e){AC=null}
-  build();parts=[];tanks=[0,1,2,3].map(mkTank);player=tanks[0];
+  build();shT=12;parts=[];tanks=[0,1,2,3].map(mkTank);player=tanks[0];
   cam=player.y-H*.72;place=0;falls=0;msgT=0;playT=0;stateT=0;state='ready';menu.hidden=true;
 }
 const rowAt=y=>rows.findIndex(r=>y>=r.y0&&y<r.y1);
@@ -173,6 +173,25 @@ function results(){
   sub.textContent='Твоё время: '+player.done.toFixed(1)+' с. Падений: '+falls+'. Лучшее на этом мосту: '+rec.best[len].toFixed(1)+' с.';
   state='menu';menu.hidden=false;
 }
+/* танки толкаются: сильнее вбок, так что можно столкнуть соперника на чужое стекло */
+function shove(){
+  for(let i=0;i<tanks.length;i++)for(let j=i+1;j<tanks.length;j++){
+    const a=tanks[i],b=tanks[j];if(a.done||b.done||a.fall||b.fall)continue;
+    const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+    if(d<32&&d>.01){const k=(32-d)/2;a.x-=dx/d*k*1.6;a.y-=dy/d*k;b.x+=dx/d*k*1.6;b.y+=dy/d*k;a.x=clamp(a.x,L+17,R-17);b.x=clamp(b.x,L+17,R-17);a.y=Math.min(a.y,-20);b.y=Math.min(b.y,-20)}
+  }
+}
+/* раз в 12-16 секунд в ряду впереди лидера, который уже кто-то проверил, стекло меняется: чужая подсказка устаревает */
+function shuffle(dt){
+  shT-=dt;if(shT>0)return;
+  const act=tanks.filter(t=>!t.done);if(!act.length){shT=5;return}
+  const lead=Math.min(...act.map(t=>t.y));
+  const c=rows.filter(r=>r.known&&r.y1<lead-30);
+  if(!c.length){shT=3;return}
+  const r=c[Math.floor(Math.random()*c.length)];
+  r.known=false;r.broken=false;r.safe=Math.random()<.5?0:1;r.flash=1;shT=12+Math.random()*4;
+  say('Стекло перемешалось!');sfx('step');
+}
 function update(dt){
   time+=dt;msgT-=dt;
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)parts.splice(i,1)}
@@ -180,7 +199,8 @@ function update(dt){
   for(const b of barrels){b.x+=b.v*dt;b.a+=b.v*dt/18;if(b.x<L+18){b.x=L+18;b.v=Math.abs(b.v)}if(b.x>R-18){b.x=R-18;b.v=-Math.abs(b.v)}}
   stateT+=dt;
   if(state==='ready'){if(stateT>2){state='play';stateT=0}}
-  else if(state==='play'){playT+=dt;for(const t of tanks)stepTank(t,dt)}
+  else if(state==='play'){playT+=dt;for(const t of tanks)stepTank(t,dt);shove();shuffle(dt)}
+  for(const r of rows)if(r.flash>0)r.flash=Math.max(0,r.flash-dt)
   else if(state==='over'&&stateT>2){results();return}
   cam+=(player.y-H*.68-cam)*Math.min(1,dt*7);
 }
@@ -235,7 +255,7 @@ function draw(){
         for(let k=0;k<6;k++){const px=x+10+k*22;g.moveTo(px,r.y0+2);g.lineTo(px+6,r.y0+14+(k%3)*5);g.lineTo(px+13,r.y0+2);g.moveTo(px,r.y1-2);g.lineTo(px+7,r.y1-13-(k%2)*6);g.lineTo(px+13,r.y1-2)}
         g.stroke();continue;
       }
-      rr(x+4,r.y0+4,PW-8,RH-8,8,r.known&&s===r.safe?'rgba(150,235,170,.7)':'rgba(170,225,250,.55)','#bfe9fb',3);
+      rr(x+4,r.y0+4,PW-8,RH-8,8,r.flash>0&&Math.floor(time*12)%2?'rgba(255,240,150,.85)':r.known&&s===r.safe?'rgba(150,235,170,.7)':'rgba(170,225,250,.55)',r.flash>0?'#ffd23f':'#bfe9fb',3);
       g.strokeStyle='rgba(255,255,255,.75)';g.lineWidth=4;g.beginPath();g.moveTo(x+18,r.y0+34);g.lineTo(x+40,r.y0+14);g.moveTo(x+30,r.y0+46);g.lineTo(x+64,r.y0+15);g.stroke();
     }
     g.strokeStyle='#8a7340';g.lineWidth=8;g.beginPath();g.moveTo(L-8,60);g.lineTo(L-8,plats[plats.length-1].y0);g.moveTo(R+8,60);g.lineTo(R+8,plats[plats.length-1].y0);g.stroke();

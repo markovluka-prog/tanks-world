@@ -43,7 +43,7 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
     <canvas id="c"></canvas>
     <div id="menu"><div class="card">
       <div class="title" id="ttl">Контрольные точки</div>
-      <div id="sub">Три на три. Встань у радиомачты, пока рядом нет врагов, и заполни кольцо цветом команды. Каждая точка даёт очко раз в 2 секунды, а 3 из 5 дают «доминирование»: очки вдвое быстрее. Играем до 120 очков, без таймера.</div>
+      <div id="sub">Три на три. Встань у радиомачты, пока рядом нет врагов, и заполни кольцо цветом команды. Каждая точка даёт очко раз в 2 секунды, а 3 из 5 дают «доминирование»: очки вдвое быстрее. Играем до 120 очков, без таймера. Время от времени одна точка становится золотой: очки с неё втрое больше. Две захваченные точки подряд дают бонус цепочки.</div>
       <div class="lbl">Боты</div>
       <div class="row" id="lvlRow"><button class="chip" data-lvl="0">Лёгкие</button><button class="chip" data-lvl="1">Средние</button><button class="chip" data-lvl="2">Сложные</button></div>
       <div class="lbl">Карта</div>
@@ -85,7 +85,7 @@ new ResizeObserver(fit).observe(stage);
 let grid,hz=[],tanks=[],bullets=[],bonuses=[],parts=[],decor=[],banners=[],bubbles=[];
 let state='menu',stateT=0,shake=0,time=0,playT=0,score=[0,0],winMsg='',N=3,winner=-1;
 let player=null,turrets=[],movers=[],pts=[];
-let selMap='plain';
+let selMap='plain',gold=-1,goldT=25,lastCap=[-99,-99],chainN=[0,0];
 const WIN=120,PR=68,CAPT=4.5;
 let stats={kills:0,deaths:0,caps:0,shots:0,hits:0,bonus:0,dom:0};
 let playerHitT=-9,acc=[0,0],domOn=[false,false],domBanT=0;
@@ -365,7 +365,7 @@ function start(n){
   ['rusher','sniper','guard'].forEach((r,i)=>tanks.push(mkTank(1,i,'bot',r)));
   bullets=[];bonuses=[];parts=[];banners=[];fieldCache.clear();bubbles=[];
   stats={kills:0,deaths:0,caps:0,shots:0,hits:0,bonus:0,dom:0};
-  playerHitT=-9;bonusT=5;playT=0;state='ready';stateT=0;
+  playerHitT=-9;bonusT=5;playT=0;state='ready';stateT=0;gold=-1;goldT=25;lastCap=[-99,-99];chainN=[0,0];
   cam.x=clamp(player.x-VW/2,0,WW-VW);cam.y=clamp(player.y-VH/2,0,WH-VH);
   menu.hidden=true;
 }
@@ -472,6 +472,11 @@ function checkWin(){
 
 /* ---------- control points ---------- */
 function updatePoints(dt){
+  goldT-=dt;
+  if(goldT<=0){
+    if(gold<0){gold=Math.floor(Math.random()*pts.length);goldT=22;banner('Золотая точка '+(gold+1)+': очки ×3!',2);sfx('flag')}
+    else{gold=-1;goldT=30}
+  }
   for(const p of pts){
     const n=[0,0];
     for(const t of tanks)if(t.alive&&Math.hypot(t.x-p.x,t.y-p.y)<PR)n[t.team]++;
@@ -492,6 +497,8 @@ function updatePoints(dt){
         banner('Точка '+(p.i+1)+(tm?' у красных':' у синих'),tm);
         sfx('capture',p.x,p.y);sparks(p.x,p.y,'#fff');sparks(p.x,p.y,TC[tm].b);
         if(tm===0&&player&&player.alive&&Math.hypot(player.x-p.x,player.y-p.y)<PR)stats.caps++;
+        chainN[tm]=time-lastCap[tm]<12?chainN[tm]+1:1;lastCap[tm]=time;
+        if(chainN[tm]>=2){const bn=Math.min(20,5*(chainN[tm]-1));score[tm]+=bn;banner('Цепочка ×'+chainN[tm]+': +'+bn+' очков',tm)}
       }
     }else{
       p.prog=Math.max(0,p.prog-rate);if(p.prog<=0)p.capTeam=-1;
@@ -504,7 +511,7 @@ function updatePoints(dt){
     if(dom&&!domOn[tm]){banner('Доминирование: очки вдвое быстрее!',tm);sfx('flag')}
     domOn[tm]=dom;
     if(dom&&tm===0)stats.dom+=dt;
-    acc[tm]+=held[tm]*(dom?2:1)/2*dt;
+    acc[tm]+=wsum(tm)*(dom?2:1)/2*dt;
     while(acc[tm]>=1){acc[tm]-=1;score[tm]++}
   }
   checkWin();
@@ -569,7 +576,7 @@ function coordinate(team){
     const pool=targets.length?targets:own;
     for(const p of pool){
       const prev=b.prevOrder&&b.prevOrder.pt===p.i;
-      const c=dist(b,p)+450*load[p.i]-(prev?220:0);
+      const c=dist(b,p)+450*load[p.i]-(prev?220:0)-(p.i===gold?500:0);
       if(c<bc){bc=c;best=p.i}
     }
     if(best>=0)give(b,targets.length?'cap':'guard',best);
@@ -1063,6 +1070,8 @@ const NEUT={b:'#aab4bf',d:'#59636e',l:'#e3e8ee'};
 function drawPoint(p){
   const col=p.owner<0?NEUT:TC[p.owner];
   g.save();
+  if(p.i===gold){const pu=1+Math.sin(time*5)*.06;circ(p.x,p.y,(PR+10)*pu,'rgba(255,210,63,.22)','#ffd23f',5);
+    g.font='800 15px '+FONT;g.textAlign='center';g.textBaseline='middle';g.lineWidth=4;g.strokeStyle='#2b3a2f';g.strokeText('×3',p.x,p.y-PR-18);g.fillStyle='#ffd23f';g.fillText('×3',p.x,p.y-PR-18)}
   circ(p.x,p.y,PR,p.owner<0?'rgba(255,255,255,.16)':(p.owner?'rgba(233,100,90,.2)':'rgba(79,159,224,.22)'));
   g.setLineDash([7,6]);g.lineDashOffset=-time*10;
   circ(p.x,p.y,PR,null,p.cont?(Math.floor(time*5)%2?'#ffd23f':'#fff'):col.b,3);
@@ -1119,6 +1128,7 @@ function drawAmmo(){
     rr(x0+k*w+1.5,y-5.5,w-3,11,2,on?(player.inf>0?'#f3b61f':'#ffe066'):'#d6c8a0',on?'#a8761a':'#b9a97a',1.4);
   }
 }
+function wsum(tm){let n=0;for(const p of pts)if(p.owner===tm)n+=p.i===gold?3:1;return n}
 function heldCount(tm){let n=0;for(const p of pts)if(p.owner===tm)n++;return n}
 function drawHUD(){
   g.fillStyle='#f6e9c2';g.fillRect(0,0,VW,HUD);
@@ -1129,7 +1139,7 @@ function drawHUD(){
     g.font='800 26px '+FONT;g.textAlign='center';g.textBaseline='middle';
     g.fillStyle='#fff';g.lineWidth=4;g.strokeStyle=TC[i].d;g.lineJoin='round';
     g.strokeText(score[i],x+42,19);g.fillText(score[i],x+42,19);
-    const h=pts.length?heldCount(i):0,r=h*(h>=3?2:1);
+    const h=pts.length?heldCount(i):0,r=wsum(i)*(h>=3?2:1);
     g.font='800 10px '+FONT;g.fillStyle='#fff';g.fillText('+'+r+' / 2 с',x+42,37);
   }
   for(let k=0;k<5;k++){
@@ -1141,6 +1151,7 @@ function drawHUD(){
       g.strokeStyle=TC[p.capTeam].b;g.lineWidth=3.5;g.lineCap='round';g.stroke();
     }
     if(p&&p.cont)circ(x,y,16,null,Math.floor(time*5)%2?'#ffd23f':'#fff',2.5);
+    if(p&&p.i===gold)circ(x,y,17.5,null,'#ffd23f',2.5);
     g.font='800 13px '+FONT;g.textAlign='center';g.textBaseline='middle';
     g.fillStyle='#fff';g.fillText(String(k+1),x,y+1);
   }
