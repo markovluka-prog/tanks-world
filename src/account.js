@@ -275,11 +275,12 @@
     inject:function(html,k){
       curGame=k||null;
       if(window.TWNET)TWNET.opened(curGame);
-      if(!S)return html;
+      var FH='<style>'+(window.TWFONT||'')+'</style>';
+      if(!S)return html.replace('<head>','<head>'+FH);
       var s=SK[S.skin],c={bs:S.bs,bt:S.bt,bx:S.bx|0};
       if(S.skin){c.p=s.p;c.rb=!!s.rb}
       var on=window.TWNET&&TWNET.active(k)?'var TWON='+JSON.stringify({g:k})+';':'';
-      return html.replace('<head>','<head><script>var TWSKIN='+JSON.stringify(c)+';'+on+'<\/script>');
+      return html.replace('<head>','<head>'+FH+'<script>var TWSKIN='+JSON.stringify(c)+';'+on+'<\/script>');
     },
     /* для онлайна (net.js) */
     me:function(){

@@ -178,7 +178,7 @@
     try{
       var d=win.document,mo=new win.MutationObserver(onMut);
       var css=d.createElement('style');
-      css.textContent='html[lang="zh"] body,html[lang="zh"] button,html[lang="zh"] input,html[lang="zh"] select{font-family:"Arial Rounded MT Bold","Nunito","Trebuchet MS",'+CJK.replace('sans-serif','system-ui,sans-serif')+'}';
+      css.textContent='html[lang="zh"] body,html[lang="zh"] button,html[lang="zh"] input,html[lang="zh"] select{font-family:"Nunito","Arial Rounded MT Bold","Trebuchet MS",'+CJK.replace('sans-serif','system-ui,sans-serif')+'}';
       (d.head||d.documentElement).appendChild(css);
       mo.observe(d.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTRS});
       d.documentElement.lang=lang;

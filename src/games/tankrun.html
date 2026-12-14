@@ -6,7 +6,7 @@
 <title>Танчики: танкобег</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#a9d27f;font-family:"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif;font-weight:800;color:#2b3a2f;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#a9d27f;font-family:"Nunito","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;font-weight:800;color:#2b3a2f;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 #stage{position:relative;height:100dvh;display:flex;align-items:center;justify-content:center}
 canvas{border-radius:12px;box-shadow:0 5px 0 #3f7d34;display:block}
 #menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
@@ -106,7 +106,7 @@ function botFlip(L,p,tanks){
 <script>
 const cv=document.getElementById('c'),g=cv.getContext('2d'),menu=document.getElementById('menu'),exit=document.getElementById('exit'),stage=document.getElementById('stage');
 let race=true,tanks=[],count=0,flips=new Set(),place=0,finished=0,VW=800,state='menu',L,tiles=null,age=0,p,tries=1,wait=0,acc=0,camY=0;
-const done=new Set(),FONT='"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif';
+const done=new Set(),FONT='"Nunito","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
 function fit(){
   const w=stage.clientWidth-8,h=stage.clientHeight-8;if(!(w>0&&h>0))return;
   VW=Math.max(380,Math.min(720,Math.round(w/h*H)));

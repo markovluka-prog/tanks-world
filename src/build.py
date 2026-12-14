@@ -26,7 +26,7 @@ a=meta.MARK+'\n<script>\n'
 i=t.index(a)
 shell='</script>\n<script>\n(function(){\n  var home='
 j=t.index(shell,i)
-js=rd('i18n/dict.js')+rd('i18n.js')+rd('nickwords.js')+rd('nickcheck.js')+rd('account.js')+rd('net.js')
+js=rd('font.js')+rd('i18n/dict.js')+rd('i18n.js')+rd('nickwords.js')+rd('nickcheck.js')+rd('account.js')+rd('net.js')
 t=t[:i]+a+js+t[j:]
 L=t.split('\n')
 k=[n for n,l in enumerate(L) if l.startswith('<script id="data">')][0]

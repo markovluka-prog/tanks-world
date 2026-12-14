@@ -7,7 +7,7 @@
 <style>
 :root{--ink:#2b3a2f;--blue:#4f9fe0;--blue-d:#2b6aa6}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#a9d27f;font-family:"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif;font-weight:800;color:var(--ink);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#a9d27f;font-family:"Nunito","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;font-weight:800;color:var(--ink);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
 #stage{position:relative;height:100dvh;display:flex;align-items:center;justify-content:center;padding:6px}
 canvas{border-radius:14px;box-shadow:0 5px 0 #3f7d34;display:block}
 #menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
@@ -39,7 +39,7 @@ canvas{border-radius:14px;box-shadow:0 5px 0 #3f7d34;display:block}
 </div>
 <script>
 const W=480,H=640,HUD=54,PW=130,RH=80,BEAM=42,L=W/2-PW,R=W/2+PW,SOLID=150;
-const FONT='"Arial Rounded MT Bold","Nunito","Trebuchet MS",system-ui,sans-serif';
+const FONT='"Nunito","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
 const cv=document.getElementById('c'),g=cv.getContext('2d'),menu=document.getElementById('menu'),stage=document.getElementById('stage'),ttl=document.getElementById('ttl'),sub=document.getElementById('sub');
 function fit(){const k=Math.min((stage.clientWidth-12)/W,(stage.clientHeight-12)/(H+HUD));if(k>0){cv.style.width=Math.floor(W*k)+'px';cv.style.height=Math.floor((H+HUD)*k)+'px'}}
 addEventListener('resize',fit);
