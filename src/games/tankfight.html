@@ -439,7 +439,9 @@ function onSnap(m){
     }
     t.got0=1;
   });
-  bullets=m.bl.map(a=>({x:a[0],y:a[1],vx:a[2],vy:a[3],r:a[4]/10,o:tanks[a[5]]||tanks[0],life:a[6]/10}));
+  /* свои пули гостя уже нарисованы им самим: хостовые копии (они приходят позже) пропускаем, чтобы не двоились */
+  const mine=bullets.filter(b=>b.loc);
+  bullets=m.bl.filter(a=>tanks[a[5]]!==player).map(a=>({x:a[0],y:a[1],vx:a[2],vy:a[3],r:a[4]/10,o:tanks[a[5]]||tanks[0],life:a[6]/10})).concat(mine);
   boxes=m.bx.map(a=>({x:a[0],y:a[1],rare:a[2],hp:a[3],mhp:a[2]?8:3,flash:0}));
   items=m.it.map(a=>({x:a[0],y:a[1],ty:a[2],life:a[3]/10}));
   if(m.st===2&&state!=='over')finish();
@@ -455,7 +457,8 @@ function guestSim(dt){
     t.tread+=Math.hypot(t.x-ox,t.y-oy);
   }
   for(const i of items)i.life-=dt;
-  for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(b.life<=0)bullets.splice(i,1)}
+  if(player)player.lcd=Math.max(0,(player.lcd||0)-dt);
+  for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(b.life<=0||(b.loc&&solid(Math.floor(b.x/TS),Math.floor(b.y/TS))))bullets.splice(i,1)}
   inT-=dt;const h=holdNow();
   if(state==='play'&&(h!==lastHold||inT<=0)){inT=.05;lastHold=h;nsend('in',{id:NW.me(),h:h?1:0,x:Math.round(player.x),y:Math.round(player.y),a:Math.round(player.a*100)/100,d:player.dir})}
 }
@@ -512,7 +515,17 @@ function hurt(t,by){
 
 /* ---------- combat ---------- */
 function fire(t){
-  if(NET&&!HOST)return; /* выстрелы считает хост */
+  if(NET&&!HOST){
+    /* попадания и урон считает хост, а свою пулю гость рисует сразу, не дожидаясь снимка (иначе задержка сети) */
+    if(t!==player||(t.lcd||0)>0||t.stun>0)return;
+    const offs=t.fx[2]>0?[-7,7]:[0];
+    for(const o of offs){
+      const ox=Math.cos(t.ta)*22-Math.sin(t.ta)*o,oy=Math.sin(t.ta)*22+Math.cos(t.ta)*o;
+      bullets.push({x:t.x+ox,y:t.y+oy,vx:Math.cos(t.ta)*400,vy:Math.sin(t.ta)*400,life:1,r:5,o:t,loc:1});
+    }
+    t.lcd=reload(t);t.recoil=1;sfx('shoot',t.x,t.y);
+    return;
+  }
   if(t.cd>0||t.stun>0)return;
   const offs=t.fx[2]>0?[-7,7]:[0];
   for(const o of offs){
