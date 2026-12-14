@@ -43,7 +43,7 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
     <canvas id="c"></canvas>
     <div id="menu"><div class="card">
       <div class="title" id="ttl">Arms Race</div>
-      <div id="sub">Каждый сам за себя. За каждый уничтоженный танк выдают следующее оружие: пушка, двустволка, дробовик, пулемёт, веер, снайперка, базука и рогатка. Кто первым уничтожит врага из рогатки, победил.</div>
+      <div id="sub">Каждый сам за себя. За каждый уничтоженный танк выдают следующее оружие: пушка, двустволка, дробовик, пулемёт, веер, снайперка, базука и рогатка. Кто первым уничтожит врага из рогатки, победил. Первые четыре оружия требуют двух убийств. Убийство врага на две ступени слабее прогресса не даёт, а если тебя убил тот, у кого оружие слабее, ты откатываешься на ступень. После повышения 1,5 с неуязвимости, но стрелять нельзя. Лидера с четвёртой ступени видно стрелкой.</div>
       <div class="lbl">Боты</div>
       <div class="row" id="lvlRow"><button class="chip" data-lvl="0">Лёгкие</button><button class="chip" data-lvl="1">Средние</button><button class="chip" data-lvl="2">Сложные</button></div>
       <div class="lbl">Карта</div>
@@ -488,8 +488,16 @@ function finish(w){
   winMsg=twRel('tank',tanks.indexOf(w),'Победа!','Гонку выиграл '+w.name);
   sfx(w===player?'win':'lose');
 }
+function gain(by,vic){
+  /* ранние ступени: два убийства; жертва на 2+ ступени ниже прогресс не даёт */
+  if((vic.lvl||0)<=(by.lvl||0)-2){if(by===player)banner('Слабый враг: оружие не растёт','#f8a79d');return}
+  const need=(by.lvl||0)<4?2:1;
+  by.pr=(by.pr||0)+1;
+  if(by.pr<need){if(by===player)banner('Нужно ещё одно убийство','#ffe066');sfx('pickup',by.x,by.y);return}
+  by.pr=0;levelUp(by);
+}
 function levelUp(t){
-  t.lvl=(t.lvl||0)+1;
+  t.lvl=(t.lvl||0)+1;t.inv=Math.max(t.inv,1.6);t.mute=1.6;
   if(t.lvl>=GUNS.length){t.lvl=GUNS.length-1;finish(t);return}
   t.ammo=5;sfx('pickup',t.x,t.y);sparks(t.x,t.y,'#ffd23f');
   if(t===player)banner('Новое оружие: '+GUNS[t.lvl].nm);
@@ -530,9 +538,13 @@ function blast(x,y,R,owner,n,depth=0){
   }
 }
 function die(t,by){
-  t.alive=false;t.rt=3;
+  t.alive=false;t.rt=5;
   sfx('boom',t.x,t.y);shake=Math.max(shake,7);explode(t.x,t.y,true);
-  if(by&&by!==t){by.kills++;if(by===player)stats.kills++;if(state==='play')levelUp(by)}
+  if(by&&by!==t){
+    by.kills++;if(by===player)stats.kills++;
+    if((by.lvl||0)<(t.lvl||0)&&t.lvl>0){t.lvl--;t.pr=0;if(t===player)banner('Откат оружия!','#f8a79d')}
+    if(state==='play')gain(by,t);
+  }
 }
 function damage(t,b){
   if(!t.alive||t.inv>0)return;
@@ -584,7 +596,7 @@ function stepPlayer(t,dt){
   const fast=t.speed>0,rot=(fast?4.2:3.0),sp=(fast?195:150)*mudK(t);
   const ox=t.x,oy=t.y,bk=t.kind==='bot'&&!t.net?[1,1.12,1.22][typeof botLv==='undefined'?2:botLv]:1;
   if(hold){
-    if(!t.prev){if(t.ammo>=1||t.inf>0){fireT(t);t.cd=Math.max(t.cd,0.14)}t.dir=-t.dir}
+    if(!t.prev){if((t.ammo>=1||t.inf>0)&&!(t.mute>0)){fireT(t);t.cd=Math.max(t.cd,0.14)}t.dir=-t.dir}
     t.x+=Math.cos(t.a)*sp*bk*dt;t.y+=Math.sin(t.a)*sp*bk*dt;
   }else t.a+=rot*bk*bk*t.dir*dt;
   t.prev=hold;t.ta=t.a;
@@ -845,7 +857,7 @@ function update(dt){
       if(!t.alive){t.rt-=dt;if(t.rt<=0)respawn(t);continue}
       t.cd-=dt;t.inf=Math.max(0,t.inf-dt);t.speed=Math.max(0,t.speed-dt);t.shield=Math.max(0,t.shield-dt);
       t.ammoT+=dt;if(t.ammoT>=(GUNS[t.lvl||0].reload||0.8)){t.ammoT=0;t.ammo=Math.min(5,t.ammo+1)}
-      t.flash=Math.max(0,t.flash-dt);t.inv=Math.max(0,t.inv-dt);t.recoil=Math.max(0,t.recoil-dt*8);
+      t.flash=Math.max(0,t.flash-dt);t.mute=Math.max(0,(t.mute||0)-dt);t.inv=Math.max(0,t.inv-dt);t.recoil=Math.max(0,t.recoil-dt*8);
       if(t.kind==='player')stepPlayer(t,dt);else stepBot(t,dt);
       for(let i=bonuses.length-1;i>=0;i--){
         const b=bonuses[i];
@@ -1087,7 +1099,23 @@ function drawHUD(){
   }
   g.fillStyle='#2b3a2f';g.font='800 10px '+FONT;g.fillText('Жизни',VW-60,36);
 }
-function drawArrow(){}
+function drawArrow(){
+  /* лидер виден всем: стрелка к нему, когда он вне экрана */
+  if(state!=='play'||!tanks.length)return;
+  let L=null;for(const t of tanks)if(t.alive&&(!L||RANK(t)>RANK(L)))L=t;
+  if(!L||L===player||(L.lvl||0)<3)return;
+  const sx=L.x-cam.x,sy=L.y-cam.y;
+  if(sx>30&&sx<VW-30&&sy>30&&sy<VH-30)return;
+  const cx=VW/2,cy=VH/2,dx=sx-cx,dy=sy-cy;
+  const k=Math.min((VW/2-26)/Math.abs(dx||1e-6),(VH/2-26)/Math.abs(dy||1e-6));
+  const px=cx+dx*k,py=cy+dy*k,a=Math.atan2(dy,dx);
+  g.save();g.translate(px,py);
+  circ(0,0,17,'rgba(246,233,194,.92)','#d99a1a',3);
+  g.font='800 15px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#2b3a2f';g.fillText((L.lvl||0)+1,0,1);
+  g.rotate(a);g.beginPath();g.moveTo(25,0);g.lineTo(17,-6);g.lineTo(17,6);g.closePath();
+  g.fillStyle='#ffd23f';g.fill();g.strokeStyle='#2b3a2f';g.lineWidth=2;g.stroke();
+  g.restore();
+}
 function drawMinimap(){
   if(!grid||state==='menu'||!zone)return;
   const k=3,mw=COLS*k,mh=ROWS*k,x0=8,y0=VH-mh-8;

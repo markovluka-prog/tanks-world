@@ -46,6 +46,8 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
       <div id="sub">Два раунда, роли меняются. Охрана ведёт бронегрузовик по дороге: он едет, только пока рядом свой живой танк. Нападающие должны его взорвать. Чекпойнты чинят грузовик, на обочинах шипы, грязь, огонь и бочки.</div>
       <div class="lbl">Боты</div>
       <div class="row" id="lvlRow"><button class="chip" data-lvl="0">Лёгкие</button><button class="chip" data-lvl="1">Средние</button><button class="chip" data-lvl="2">Сложные</button></div>
+      <div class="lbl">Груз</div>
+      <div class="row" id="cgRow"><button class="chip on" data-cg="rand">Случайный</button><button class="chip" data-cg="armor">Броня</button><button class="chip" data-cg="fast">Скоростной</button><button class="chip" data-cg="frag">Хрупкий</button><button class="chip" data-cg="fuel">Горючее</button><button class="chip" data-cg="ammo">Боеприпасы</button></div>
       <div class="lbl">Карта</div>
       <div class="row" id="mapRow">
         <button class="chip on" data-map="highway">Шоссе</button>
@@ -56,6 +58,7 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
       <button class="btn" id="playBtn">Играть</button>
       <button class="chip" id="sndBtn">Звук: вкл</button>
       <button class="chip" id="homeBtn" onclick="parent.postMessage('home','*')">← Главное меню</button>
+      <div class="kh" style="display:block;margin-bottom:6px">Двое охранников рядом ускоряют грузовик. На нём есть турель, она бьёт ближайшего врага. Попадание в мотор глушит его, в колёса замедляет, в бак бьёт сильнее. На дороге лежат бонусы: мина для нападающих и ремкомплект для охраны. Раз в полминуты по дороге бьёт удар с неба. Нападающие видят грузовик только вблизи или после попадания.</div>
       <div class="kh">Держишь Пробел или экран: едешь прямо и стреляешь.<br>Отпустил: танк крутится, после тапа в другую сторону.</div>
     </div></div>
   </div>
@@ -88,6 +91,15 @@ let player=null,hz=[];
 let selMap='highway',allBots=false;
 let winner=-1,round=1,guardTeam=0,hpG=[0,0],roundMsg='',roundSub='',bonusT=8,roundWins=[0,0];
 let stats={kills:0,deaths:0,shots:0,hits:0,bonus:0,truckDmg:0,guardWin:false,breakWin:false};
+let cargoSel='rand',mines=[],flames=[],strikes=[],pops=[],evT=14,rbT=8,rbK=0,rushT=-9,prog=[0,0];
+const CG={
+  armor:{nm:'Броня',hp:1.5,spd:.85,dm:1,msg:'Груз: броня. Прочнее, но медленнее'},
+  fast:{nm:'Скоростной',hp:.7,spd:1.25,dm:1,msg:'Груз: скоростной. Быстрее, но хрупкий'},
+  frag:{nm:'Хрупкий',hp:1,spd:1,dm:2,msg:'Груз: хрупкий. Двойной урон, чекпойнт чинит полностью'},
+  fuel:{nm:'Горючее',hp:1,spd:1,dm:1,msg:'Груз: горючее. За ним огненный след'},
+  ammo:{nm:'Боеприпасы',hp:1,spd:1,dm:1,msg:'Груз: боеприпасы. Охрана рядом стреляет без перезарядки'}
+};
+const EVN={highway:['Бомбардировка!',3],serp:['Камнепад!',2],bridge:['Обрушение!',1],canyon:['Лавина!',2]};
 let truck=null,route=[],routeLen=0,cps=[],routeTot=0,truckSpd=34,boardT=0;
 const ESC_R=130,TRUCK_HP=54;
 let playerHitT=-9;
@@ -124,6 +136,7 @@ const chipGroup=(attr,fn)=>menu.querySelectorAll('['+attr+']').forEach(b=>b.addE
   menu.querySelectorAll('['+attr+']').forEach(x=>x.classList.toggle('on',x===b));
   fn(b.getAttribute(attr));audioInit();sfx('click');
 }));
+chipGroup('data-cg',v=>{cargoSel=v});
 chipGroup('data-map',v=>{selMap=v;theme=THEMES[v]||THEMES.highway;makeGrid()});
 const sndBtn=document.getElementById('sndBtn');
 function sndLabel(){sndBtn.textContent='Звук: '+(soundOn?'вкл':'выкл')}
@@ -377,6 +390,7 @@ function start(n){
   N=n;score=[0,0];roundWins=[0,0];hpG=[0,0];round=1;winner=-1;
   theme=THEMES[selMap]||THEMES.highway;
   stats={kills:0,deaths:0,shots:0,hits:0,bonus:0,truckDmg:0,guardWin:false,breakWin:false};
+  prog=[0,0];
   audioInit();music(true);
   makeGrid();
   startRound(1);
@@ -386,7 +400,12 @@ function startRound(r){
   round=r;guardTeam=r===1?0:1;
   makeGrid2();
   const p0=route[0];
-  truck={x:p0[0],y:p0[1],s:0,hp:TRUCK_HP,maxhp:TRUCK_HP,a:Math.atan2(routeAt(0).ty,routeAt(0).tx),alive:true,team:guardTeam,r:28,moving:false,flash:0,zoneT:0};
+  const cgKey=cargoSel==='rand'?['armor','fast','frag','fuel','ammo'][Math.floor(Math.random()*5)]:cargoSel,cgk=CG[cgKey];
+  const mhp=Math.round(TRUCK_HP*cgk.hp);
+  truck={x:p0[0],y:p0[1],s:0,hp:mhp,maxhp:mhp,a:Math.atan2(routeAt(0).ty,routeAt(0).tx),alive:true,team:guardTeam,r:28,moving:false,near:false,flash:0,zoneT:0,
+    cg:cgKey,cgk:cgk,stall:0,slow:0,tcd:2.5,ta:0,hitE:0,hitW:0,hitF:0,fT:0,revealT:0};
+  truck.ta=truck.a;
+  mines=[];flames=[];strikes=[];pops=[];evT=14+Math.random()*8;rbT=7;rbK=0;rushT=-9;
   tanks=[];
   const gp=['guardA','guardB','guardC'],ap=['rusher','flanker','sniper'];
   for(const team of[0,1]){
@@ -399,6 +418,7 @@ function startRound(r){
   bullets=[];bonuses=[];parts=[];banners=[];fieldCache.clear();
   playerHitT=-9;bonusT=5;playT=0;state='ready';stateT=0;boardT=0;
   cps.forEach(c=>c.done=false);
+  banner(cgk.msg,2);
   cam.x=clamp(player.x-VW/2,0,WW-VW);cam.y=clamp(player.y-VH/2,0,WH-VH);
 }
 /* карта восстанавливается заново в начале каждого раунда (бочки и ящики) */
@@ -460,8 +480,18 @@ function fireT(t){
 }
 function hitTruck(n,owner,x,y){
   if(!truck||!truck.alive||state!=='play')return;
+  const T=truck;
+  if(x!==undefined&&n===1){
+    const dx=x-T.x,dy=y-T.y,lx=dx*Math.cos(T.a)+dy*Math.sin(T.a),ly=-dx*Math.sin(T.a)+dy*Math.cos(T.a);
+    const pop=t=>pops.push({x:T.x,y:T.y-50,txt:t,t:1.2});
+    if(lx>14){if(++T.hitE%3===0){T.stall=1.6;pop('Мотор!')}}
+    else if(Math.abs(ly)>12){if(++T.hitW%3===0){T.slow=4;pop('Колёса!')}}
+    else if(lx<-12){if(++T.hitF%4===0){n+=2;pop('Бак!')}}
+    T.revealT=time+3;
+  }
+  n*=T.cgk.dm;
   truck.hp-=n;truck.flash=.12;
-  if(owner===player){stats.truckDmg+=n;stats.hits++}
+  if(owner===player){stats.truckDmg+=Math.round(n);stats.hits++}
   sparks(x,y,'#ffe28a');sfx('clang',x,y);
   if(truck.hp<=0){
     truck.hp=0;truck.alive=false;
@@ -494,7 +524,7 @@ function damage(t,b){
   if(t===player){shake=Math.max(shake,5);playerHitT=time}
   explode(t.x,t.y,false);
   if(t.hp<=0){
-    t.alive=false;t.rt=6;sfx('boom',t.x,t.y);
+    t.deaths=(t.deaths||0)+1;t.rtM=t.team===guardTeam?Math.min(12,4+t.deaths*2):6;t.alive=false;t.rt=t.rtM;sfx('boom',t.x,t.y);
     if(t===player)stats.deaths++;
     if(b&&b.o===player&&t!==player)stats.kills++;
     shake=Math.max(shake,7);explode(t.x,t.y,true);
@@ -510,7 +540,7 @@ function endRound(guardsWon){
   if(state!=='play')return;
   const gt=guardTeam,at=1-gt,win=guardsWon?gt:at;
   score[win]++;roundWins[win]++;
-  hpG[gt]=guardsWon?truck.hp:0;
+  hpG[gt]=guardsWon?truck.hp:0;prog[gt]=guardsWon?1:clamp(truck.s/routeTot,0,1);
   if(gt===0)stats.guardWin=guardsWon;else stats.breakWin=!guardsWon;
   const tn=['Синие','Красные'];
   roundMsg=guardsWon?'Грузовик доехал!':'Грузовик взорван!';
@@ -520,6 +550,7 @@ function endRound(guardsWon){
   if(state==='over'){
     let w;
     if(score[0]!==score[1])w=score[0]>score[1]?0:1;
+    else if(Math.abs(prog[0]-prog[1])>.001)w=prog[0]>prog[1]?0:1;
     else if(hpG[0]!==hpG[1])w=hpG[0]>hpG[1]?0:1;
     else w=2;
     winner=w;winMsg=w===2?'Ничья':(w?'Красные победили':'Синие победили');
@@ -529,7 +560,8 @@ function endRound(guardsWon){
 function checkpoint(c){
   c.done=true;
   const had=truck.hp;
-  truck.hp=Math.min(truck.maxhp,truck.hp+8);
+  truck.hp=truck.cg==='frag'?truck.maxhp:Math.min(truck.maxhp,truck.hp+8);
+  truck.revealT=time+3;
   banner('Чекпойнт! Грузовик починен',guardTeam);
   sfx('check');
   for(const t of tanks)if(t.alive&&t.team===guardTeam)t.shield=Math.max(t.shield,4);
@@ -621,7 +653,7 @@ function coordinate(team){
 }
 function guardStation(e){
   const T=truck,p=routeAt(T.s);
-  const offs=[[88,0],[-6,58],[-6,-58],[-78,0]][e.idx%4];
+  const offs=[[112,0],[-6,58],[-6,-58],[-100,0]][e.idx%4];
   const x=T.x+p.tx*offs[0]-p.ty*offs[1],y=T.y+p.ty*offs[0]+p.tx*offs[1];
   const tl=solidAt(x,y);
   if((tl&&tl.t!=='bush')||hzAt(x,y)==='f')return freeNear(x,y);
@@ -632,7 +664,8 @@ function pickAttackPos(e){
   const sd=e.idx===0?-1:e.idx===1?1:(Math.random()<.5?-1:1);
   let best=null;
   for(let n=0;n<12;n++){
-    const ah=90+Math.random()*(n<8?260:120),p=routeAt(T.s+ah),lat=sd*(100+Math.random()*130);
+    const rush=time<rushT,sn=e.pers===PERS.sniper&&!rush;
+    const ah=rush?50+Math.random()*140:(sn?190:90)+Math.random()*(n<8?260:120),p=routeAt(T.s+ah),lat=sd*(rush?70+Math.random()*80:sn?170+Math.random()*110:100+Math.random()*130);
     const x=p.x-p.ty*lat,y=p.y+p.tx*lat;
     if(x<TS*1.5||x>WW-TS*1.5||y<TS*1.5||y>WH-TS*1.5)continue;
     const tl=solidAt(x,y),h=hzAt(x,y);
@@ -663,6 +696,7 @@ function stepBot(e,dt){
   if(!guard&&T.alive){
     dT=Math.hypot(T.x-e.x,T.y-e.y);
     seeT=dT<440&&clearLine(e.x,e.y,T.x,T.y);
+    if(seeT&&dT<280&&e.pers===PERS.rusher&&time>rushT){rushT=time+4;for(const a of tanks)if(a.team===e.team&&a.kind==='bot'&&a!==e)a.apT=0}
     const foeClose=nearFoe&&nd<140&&clearLine(e.x,e.y,nearFoe.x,nearFoe.y);
     if(seeT&&!foeClose){tg=T;bd=dT}
     else if(foeClose){tg=nearFoe;bd=nd}
@@ -698,7 +732,7 @@ function stepBot(e,dt){
       else{
         /* по пути подбираем бонусы рядом */
         let goal=e.ap,bdist=130;
-        for(const b of bonuses){const d=Math.hypot(b.x-e.x,b.y-e.y);if(d<bdist){bdist=d;goal=b}}
+        for(const b of bonuses){if(b.type==='repair')continue;const d=Math.hypot(b.x-e.x,b.y-e.y);if(d<bdist){bdist=d;goal=b}}
         wp=nextWP(e,getField(goal.x,goal.y),goal);D=Math.atan2(wp.y-e.y,wp.x-e.x);
         if(wp.crate&&Math.hypot(wp.x-e.x,wp.y-e.y)<62)hold=true;
       }
@@ -757,7 +791,7 @@ function showResults(){
   const row=(a,b)=>'<span>'+a+'<b>'+b+'</b></span>';
   sub.innerHTML='<div class="stars">'+'★'.repeat(st)+'<i>'+'★'.repeat(3-st)+'</i></div>'+
     '<div>Счёт '+score[0]+' : '+score[1]+'</div>'+
-    '<div class="stats">'+row('Убийств',stats.kills)+row('Смертей',stats.deaths)+row('Урон грузовику',stats.truckDmg)+row('Меткость',acc+'%')+row('Бонусов',stats.bonus)+row('Прочность',Math.max(hpG[0],0)+' : '+Math.max(hpG[1],0))+'</div>'+
+    '<div class="stats">'+row('Убийств',stats.kills)+row('Смертей',stats.deaths)+row('Урон грузовику',stats.truckDmg)+row('Меткость',acc+'%')+row('Бонусов',stats.bonus)+row('Путь',Math.round(prog[0]*100)+'% : '+Math.round(prog[1]*100)+'%')+row('Прочность',Math.max(hpG[0],0)+' : '+Math.max(hpG[1],0))+'</div>'+
     (aw.length?'<div class="pills">'+aw.map(a=>'<span class="pill">'+a+'</span>').join('')+'</div>':'')+
     '<div class="kh" style="display:block">Всего побед: '+rec.wins+' из '+rec.games+', звёзд: '+rec.stars+'</div>';
 }
@@ -792,6 +826,11 @@ function updateBullets(dt){
       }else sparks(b.x,b.y,'#dfe6ee');
       bullets.splice(i,1);continue;
     }
+    if(mines.length&&b.team===guardTeam){
+      let df=false;
+      for(let m=mines.length-1;m>=0;m--)if(Math.hypot(mines[m].x-b.x,mines[m].y-b.y)<18){sparks(mines[m].x,mines[m].y,'#ffd23f');sfx('clang',b.x,b.y);mines.splice(m,1);df=true}
+      if(df){bullets.splice(i,1);continue}
+    }
     let hit=false;
     if(truck&&truck.alive&&b.team!==truck.team&&Math.hypot(truck.x-b.x,truck.y-b.y)<truck.r){
       hitTruck(1,b.o,b.x,b.y);hit=true;
@@ -819,19 +858,86 @@ function updateBullets(dt){
 function updateTruck(dt){
   const T=truck;
   if(!T.alive)return;
-  T.flash=Math.max(0,T.flash-dt);
-  let near=false;
-  for(const t of tanks)if(t.alive&&t.team===guardTeam&&Math.hypot(t.x-T.x,t.y-T.y)<ESC_R){near=true;break}
-  T.moving=near;
-  if(near)T.s=Math.min(routeTot,T.s+truckSpd*dt);
+  T.flash=Math.max(0,T.flash-dt);T.stall=Math.max(0,T.stall-dt);T.slow=Math.max(0,T.slow-dt);T.tcd-=dt;
+  let near=false,gn=0;
+  for(const t of tanks)if(t.alive&&t.team===guardTeam&&Math.hypot(t.x-T.x,t.y-T.y)<ESC_R){
+    near=true;gn++;
+    if(T.cg==='ammo'){t.inf=Math.max(t.inf,.3);t.ammo=5}
+  }
+  T.near=near;T.moving=near&&T.stall<=0;
+  if(T.moving)T.s=Math.min(routeTot,T.s+truckSpd*T.cgk.spd*(gn>=2?1.25:1)*(T.slow>0?.6:1)*dt);
   const p=routeAt(T.s);
   T.x=p.x;T.y=p.y;
   T.a+=wrap(Math.atan2(p.ty,p.tx)-T.a)*Math.min(1,dt*4);
+  if(T.cg==='fuel'&&T.moving){T.fT-=dt;if(T.fT<=0){T.fT=.4;flames.push({x:T.x-Math.cos(T.a)*40,y:T.y-Math.sin(T.a)*40,t:4})}}
+  if(T.tcd<=0){
+    let best=null,bd=300;
+    for(const o of tanks){
+      if(!o.alive||o.team===T.team||!seen(o,T.team))continue;
+      const d=Math.hypot(o.x-T.x,o.y-T.y);
+      if(d<bd&&clearLine(T.x,T.y,o.x,o.y)){bd=d;best=o}
+    }
+    if(best){
+      T.ta=Math.atan2(best.y-T.y,best.x-T.x);
+      const cx=Math.cos(T.ta),cy=Math.sin(T.ta);
+      bullets.push({x:T.x+cx*30,y:T.y+cy*30,vx:cx*380,vy:cy*380,team:T.team,o:null,life:1});
+      T.tcd=2.4;T.revealT=time+2;sfx('shoot',T.x,T.y);
+    }else T.tcd=.3;
+  }
   for(const c of cps)if(!c.done&&T.s>=c.s)checkpoint(c);
   if(T.s>=routeTot-1&&state==='play'){
     T.s=routeTot;
     for(let i=0;i<5;i++)sparks(T.x+(Math.random()-.5)*60,T.y+(Math.random()-.5)*40,'#ffd23f');
     endRound(true);
+  }
+}
+/* мины, огонь, удары с неба, бонусы на дороге */
+function updateExtras(dt){
+  const T=truck;
+  for(let i=pops.length-1;i>=0;i--){pops[i].t-=dt;pops[i].y-=18*dt;if(pops[i].t<=0)pops.splice(i,1)}
+  for(let i=flames.length-1;i>=0;i--){flames[i].t-=dt;if(flames[i].t<=0)flames.splice(i,1)}
+  for(const t of tanks){
+    if(!t.alive||t.team===guardTeam)continue;
+    let inF=false;
+    for(const f of flames)if(Math.hypot(f.x-t.x,f.y-t.y)<24){inF=true;break}
+    if(inF){t.flT=(t.flT||0)-dt;if(t.flT<=0){t.flT=1;damage(t,null);sparks(t.x,t.y,'#ff7a2e')}}else t.flT=.4;
+  }
+  for(let i=mines.length-1;i>=0;i--){
+    const m=mines[i];
+    if(T.alive&&T.s>=m.s-6){
+      mines.splice(i,1);
+      explode(m.x,m.y,true);sfx('boom',m.x,m.y);shake=Math.max(shake,8);
+      hitTruck(6,m.o);
+      if(state!=='play')return;
+    }
+  }
+  for(let i=strikes.length-1;i>=0;i--){
+    const z=strikes[i];z.t-=dt;
+    if(z.t>0)continue;
+    strikes.splice(i,1);
+    explode(z.x,z.y,true);sfx('boom',z.x,z.y);shake=Math.max(shake,8);
+    for(const t of tanks)if(t.alive&&Math.hypot(t.x-z.x,t.y-z.y)<z.R)damage(t,null);
+    if(T.alive&&Math.hypot(T.x-z.x,T.y-z.y)<z.R+22){hitTruck(3,null);if(state!=='play')return}
+  }
+  evT-=dt;
+  if(evT<=0&&T.alive&&T.s<routeTot-300){
+    evT=30+Math.random()*10;
+    const ev=EVN[selMap]||EVN.highway,s0=T.s+120+Math.random()*40;
+    for(let k=0;k<ev[1];k++){
+      const p=routeAt(Math.min(routeTot-10,s0+k*75)),lat=(Math.random()*2-1)*30;
+      strikes.push({x:p.x-p.ty*lat,y:p.y+p.tx*lat,R:ev[1]===1?85:62,t:4.5,m:4.5});
+    }
+    banner(ev[0],2);
+  }
+  rbT-=dt;
+  if(rbT<=0&&T.alive){
+    rbT=12+Math.random()*6;
+    if(bonuses.length<5){
+      const p=routeAt(Math.min(routeTot-60,T.s+170+Math.random()*200)),lat=(Math.random()<.5?-1:1)*(50+Math.random()*30);
+      const q=freeNear(p.x-p.ty*lat,p.y+p.tx*lat);
+      rbK^=1;
+      bonuses.push({x:q.x,y:q.y,type:rbK?'mine':'repair',ph:Math.random()*6});
+    }
   }
 }
 function update(dt){
@@ -863,8 +969,10 @@ function update(dt){
       if(t.kind==='player')stepPlayer(t,dt);else stepBot(t,dt);
       for(let i=bonuses.length-1;i>=0;i--){
         const b=bonuses[i];
-        if(Math.hypot(b.x-t.x,b.y-t.y)<26){
-          if(b.type==='heart')t.hp=Math.min(t.maxhp,t.hp+1);
+        if(Math.hypot(b.x-t.x,b.y-t.y)<26&&!((b.type==='mine'&&t.team===guardTeam)||(b.type==='repair'&&t.team!==guardTeam))){
+          if(b.type==='mine'){const ms=Math.min(routeTot-40,truck.s+130+Math.random()*80),mp=routeAt(ms);mines.push({s:ms,x:mp.x,y:mp.y,o:t});if(t===player)banner('Мина на дороге!',t.team)}
+          else if(b.type==='repair'){truck.hp=Math.min(truck.maxhp,truck.hp+10);if(t===player)banner('Грузовик подлатан',t.team)}
+          else if(b.type==='heart')t.hp=Math.min(t.maxhp,t.hp+1);
           else if(b.type==='ammo'){t.inf=8;t.ammo=5}
           else if(b.type==='shield')t.shield=7;
           else t.speed=8;
@@ -888,7 +996,7 @@ function update(dt){
     }
     pushApart();
     updateBullets(dt);
-    if(state==='play')updateTruck(dt);
+    if(state==='play'){updateTruck(dt);if(state==='play')updateExtras(dt)}
     bonusT-=dt;
     if(state==='play'&&bonusT<=0){
       bonusT=24+Math.random()*10;
@@ -1114,19 +1222,53 @@ function drawTruck(){
   rr(10,-12,18,24,5,'#7b8794','#59636e',2.5);
   circ(19,0,6,'#5a6672','#2b3a2f',2);
   rr(-31,-5,3,10,1,'#ffd23f');
+  g.save();g.translate(19,0);g.rotate(T.ta-T.a);rr(0,-2.5,17,5,2,'#3d4650','#22282e',1.5);g.restore();
+  const cgc={armor:'#8c97a3',fast:'#ffd23f',frag:'#e9a0d0',fuel:'#ff7a2e',ammo:'#f3b61f'}[T.cg];
+  circ(-11,0,6,cgc,'#2b3a2f',2);
   g.restore();
+  if(T.stall>0){for(let k=0;k<3;k++){g.globalAlpha=.5;circ(T.x+Math.cos(T.a)*20+(k-1)*8,T.y-16-((time*30+k*12)%24),5+k,'#555');}g.globalAlpha=1}
   const w=60,x0=T.x-w/2,y0=T.y-40;
   rr(x0-2,y0-2,w+4,9,4,'#2b3a2f');
   const k=clamp(T.hp/T.maxhp,0,1);
   rr(x0,y0,w*k,5,2.5,k>.5?'#5fbf5a':k>.25?'#f3b61f':'#e9645a');
+  g.font='800 10px '+FONT;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=3;g.strokeStyle='#fff7dc';g.strokeText(T.cgk.nm,T.x,y0-8);g.fillStyle='#2b3a2f';g.fillText(T.cgk.nm,T.x,y0-8);
+}
+function drawExtras(){
+  for(const f of flames){
+    const k=Math.min(1,f.t/1.5);
+    g.globalAlpha=.75*k;circ(f.x,f.y,15,'#ff7a2e');circ(f.x,f.y+Math.sin(time*12+f.x)*2,8,'#ffd23f');
+  }
+  g.globalAlpha=1;
+  for(const m of mines){
+    circ(m.x,m.y,10,'#59636e','#2b3a2f',2.5);circ(m.x,m.y,3,Math.floor(time*4)%2?'#e0302a':'#7a2a24');
+  }
+  for(const z of strikes){
+    const k=1-z.t/z.m,pl=.5+.5*Math.sin(time*14);
+    g.globalAlpha=.16+.14*pl;circ(z.x,z.y,z.R,'#e0302a');
+    g.globalAlpha=1;g.save();g.setLineDash([8,6]);g.lineDashOffset=-time*30;circ(z.x,z.y,z.R,null,'#e0302a',3);g.restore();
+    circ(z.x,z.y,z.R*k,null,'rgba(224,48,42,.8)',2);
+    g.font='800 20px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#8a1a14';g.fillText(Math.ceil(z.t),z.x,z.y);
+  }
+  for(const p of pops){
+    g.globalAlpha=Math.min(1,p.t*2);
+    g.font='800 16px '+FONT;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=4;
+    g.strokeStyle='#2b3a2f';g.strokeText(p.txt,p.x,p.y);g.fillStyle='#ffd23f';g.fillText(p.txt,p.x,p.y);
+  }
+  g.globalAlpha=1;
+}
+function truckVisible(){
+  if(guardTeam===0||!player||!truck)return true;
+  return !player.alive||truck.revealT>time||Math.hypot(truck.x-player.x,truck.y-player.y)<750;
 }
 function drawBonus(b){
   const y=b.y+Math.sin(time*4+b.ph)*2;
-  const col={heart:'#e9645a',ammo:'#f3b61f',speed:'#4fb36a',shield:'#5ec8ff'}[b.type];
+  const col={heart:'#e9645a',ammo:'#f3b61f',speed:'#4fb36a',shield:'#5ec8ff',mine:'#59636e',repair:'#4f9fe0'}[b.type];
   g.save();g.translate(b.x,y);
   g.fillStyle='rgba(0,0,0,.16)';g.beginPath();g.ellipse(2,13,10,4,0,0,7);g.fill();
   circ(0,0,14,'#fff7dc',col,3.5);
-  if(b.type==='heart')heart(0,1,9,'#e9645a','#a8372f');
+  if(b.type==='mine'){circ(0,1,7,'#59636e','#2b3a2f',2);circ(0,1,2.5,'#e0302a');g.strokeStyle='#2b3a2f';g.lineWidth=2;g.lineCap='round';for(let k=0;k<8;k++){const a=k*.785;g.beginPath();g.moveTo(Math.cos(a)*7,1+Math.sin(a)*7);g.lineTo(Math.cos(a)*10,1+Math.sin(a)*10);g.stroke()}}
+  else if(b.type==='repair'){g.fillStyle='#4f9fe0';g.strokeStyle='#2b6aa6';g.lineWidth=2;g.beginPath();g.rect(-3.5,-9,7,18);g.rect(-9,-3.5,18,7);g.fill();g.stroke()}
+  else if(b.type==='heart')heart(0,1,9,'#e9645a','#a8372f');
   else if(b.type==='ammo'){
     for(const dx of[-5,0,5]){rr(dx-2,-9,4,13,2,'#f3b61f','#a8761a',1.4)}
     g.font='800 11px '+FONT;g.textAlign='center';g.textBaseline='middle';
@@ -1214,14 +1356,14 @@ function drawMinimap(){
     if(t.team!==0&&!tanks.some(a=>a.alive&&a.team===0&&Math.hypot(a.x-t.x,a.y-t.y)<520))continue;
     circ(x0+t.x/TS*k,y0+t.y/TS*k,t===player?3.2:2.4,TC[t.team].b,t===player?'#fff':'#2b3a2f',t===player?1.6:1);
   }
-  if(truck&&truck.alive){
+  if(truck&&truck.alive&&truckVisible()){
     const x=x0+truck.x/TS*k,y=y0+truck.y/TS*k;
     g.fillStyle=TC[truck.team].b;g.strokeStyle='#2b3a2f';g.lineWidth=1.4;
     g.fillRect(x-4,y-3,8,6);g.strokeRect(x-4,y-3,8,6);
   }
 }
 function drawArrow(){
-  if(!truck||!truck.alive||state!=='play')return;
+  if(!truck||!truck.alive||state!=='play'||!truckVisible())return;
   const sx=truck.x-cam.x,sy=truck.y-cam.y;
   if(sx>30&&sx<VW-30&&sy>30&&sy<VH-30)return;
   const cx=VW/2,cy=VH/2,dx=sx-cx,dy=sy-cy;
@@ -1258,6 +1400,7 @@ function draw(){
   drawCheckpoints();
   bonuses.forEach(drawBonus);
   drawTruck();
+  drawExtras();
   tanks.forEach(t=>t.alive&&!t.bush&&drawTank(t));
   if(grid)for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const tl=grid[r][c];if(tl&&tl.t==='bush')drawBush(r,c)}
   tanks.forEach(t=>{if(t.alive&&t.bush&&seen(t,0))drawTank(t,t.team===0?.55:.8)});
@@ -1305,14 +1448,14 @@ function draw(){
   }
   if(state==='play'&&player&&!player.alive){
     g.fillStyle='rgba(43,58,47,.35)';g.fillRect(0,0,VW,VH);
-    const k=clamp(player.rt/6,0,1);
+    const k=clamp(player.rt/(player.rtM||6),0,1);
     g.beginPath();g.arc(VW/2,VH/2-50,34,-Math.PI/2,-Math.PI/2+Math.PI*2*k);
     g.strokeStyle='#ffd23f';g.lineWidth=7;g.lineCap='round';g.stroke();
     bigText(String(Math.ceil(player.rt)),VH/2-50,34);
     bigText('Возрождение',VH/2+4,22);
   }
   if(state==='play'&&player&&player.alive&&truck&&truck.alive){
-    if(guardTeam===0&&!truck.moving)bigText('Вернись к грузовику!',VH-44,18,'#ffd2cd');
+    if(guardTeam===0&&!truck.near)bigText('Вернись к грузовику!',VH-44,18,'#ffd2cd');
     else if(guardTeam===0&&playT<7)bigText('Держись рядом: грузовик едет',VH-44,16,'#d9f7c9');
     else if(guardTeam===1&&playT<7)bigText('Бей по грузовику и бочкам!',VH-44,16,'#ffd2cd');
   }
