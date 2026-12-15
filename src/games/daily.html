@@ -111,7 +111,7 @@ function end(){
 function draw(){
   g.setTransform(2,0,0,2,0,0);hudBar();
   g.fillStyle='#2b3a2f';g.textBaseline='middle';g.textAlign='center';
-  if(state!=='menu'){g.font='800 22px '+FONT;g.fillText('Колец: '+score+'  Время: '+Math.max(0,Math.ceil(left)),W/2,20);g.font='800 12px '+FONT;g.fillText('Жизни: '+'\u2665'.repeat(Math.max(0,lives))+'   цель '+NEED+', рекорд дня '+best,W/2,42)}
+  if(state!=='menu'){g.font='800 22px '+FONT;g.fillText('Колец: '+score+'  Время: '+Math.max(0,Math.ceil(left)),W/2,20);g.font='800 14px '+FONT;g.fillText('Жизни: '+'\u2665'.repeat(Math.max(0,lives))+'   цель '+NEED+', рекорд дня '+best,W/2,42)}
   g.save();g.translate(0,HUD);drawField();
   if(state!=='menu'){
     circ(ring.x,ring.y,26,'rgba(255,210,63,.3)','#a8761a',6);g.setLineDash([7,6]);circ(ring.x,ring.y,26,null,'#ffd23f',3);g.setLineDash([]);

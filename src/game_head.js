@@ -156,8 +156,15 @@ function twBullet(b,l,d){
 /* Под экран: ширина поля подбирается под пропорции окна (не шире карты и 1280),
    на широком экране справа полоса TWP под мини-карту, чтобы она не закрывала игру. */
 var TWP=0;
+/* Высота поля (без полосы HUD 54): на низком окне поле крупнее, масштаб не меньше 0,8,
+   чтобы мелкий текст читался (800x450: 494 вместо 640). От ~606 px по высоте окна - как раньше, 640. */
+function twVH(){
+  var h=innerHeight-12;
+  if(!(h>0))return 640;
+  return Math.max(460,Math.min(640,Math.round(h/0.8)-54));
+}
 function twView(ww){
-  var w=innerWidth-12,h=innerHeight-12,H=694;
+  var w=innerWidth-12,h=innerHeight-12,H=twVH()+54;
   if(!(w>0&&h>0))return 480;
   var a=w/h;TWP=a>=1.05?130:0;
   return Math.max(480,Math.min(Math.round(a*H-TWP),ww,1280));
@@ -224,25 +231,46 @@ function twTeamWin(w,win,lose,draw){
 /* ---------- CrazyGames (работает только в их сборке, где в окне меню есть TWCG) ---------- */
 (function(){
   var P;try{P=parent;if(!P.TWCG)return}catch(e){return}
+  function muted(){try{return!!P.TWMUTE}catch(e){return false}}
   /* Escape закрывает у них полноэкранный режим: игре он не нужен */
   addEventListener('keydown',function(e){if(e.code==='Escape')e.stopImmediatePropagation()},true);
-  /* настройка «выключить звук» от платформы важнее кнопки звука в игре */
+  /* настройка «выключить звук» от платформы и реклама важнее кнопки звука в игре */
   var A=window.AudioContext||window.webkitAudioContext,all=[],cut=false;
   if(A){
-    var W=function(o){var c=new A(o);all.push(c);return c};
+    var W=function(o){
+      var c=o===undefined?new A():new A(o);all.push(c);
+      var res=c.resume;
+      c.resume=function(){return muted()?Promise.resolve():res.call(c)};
+      if(muted())try{c.suspend()}catch(e){}
+      return c;
+    };
     W.prototype=A.prototype;window.AudioContext=W;window.webkitAudioContext=W;
   }
-  setInterval(function(){
-    var m=false;try{m=!!P.TWMUTE}catch(e){}
-    if(m&&!cut){cut=true}
-    if(m)all.forEach(function(c){if(c.state==='running')try{c.suspend()}catch(e){}});
-    else if(cut){cut=false;all.forEach(function(c){if(c.state==='suspended')try{c.resume()}catch(e){}})}
-  },400);
-  /* идёт ли матч: сообщаем меню, оно вызывает gameplayStart/gameplayStop */
+  function apply(){
+    var m=muted();
+    if(m){cut=true;all.forEach(function(c){if(c.state==='running')try{c.suspend()}catch(e){}})}
+    else if(cut){cut=false;all.forEach(function(c){if(c.state!=='running'&&c.state!=='closed')try{c.resume()}catch(e){}})}
+  }
+  setInterval(apply,150);
+  /* iOS: после сворачивания или звонка звук возвращается только из нажатия */
+  function wake(){if(!muted())all.forEach(function(c){if(c.state==='suspended'||c.state==='interrupted')try{c.resume()}catch(e){}})}
+  addEventListener('touchend',wake,true);addEventListener('click',wake,true);
+  /* подсказки клавиатуры: по типу устройства из SDK, а не по сенсорному экрану (.kh со своим display:block - статистика, она остаётся) */
+  try{
+    var cl=P.document.documentElement.classList,h=document.documentElement;
+    ['cg-desktop','cg-tablet','cg-mobile'].forEach(function(k){if(cl.contains(k))h.classList.add(k)});
+    var st=document.createElement('style');
+    st.textContent='html.cg-mobile .kh,html.cg-tablet .kh{display:none}@media (pointer:coarse){html.cg-desktop .kh:not([hidden]){display:block}}';
+    (document.head||h).appendChild(st);
+  }catch(e){}
+  /* идёт ли матч: сообщаем меню, оно вызывает gameplayStart/gameplayStop; end - матч закончился (экран итогов) */
   var last=null;
   setInterval(function(){
     var st;try{st=(0,eval)('state')}catch(e){return}
     var on=typeof st==='string'&&st!=='menu'&&st!=='over'&&st!=='end'&&st!=='dead'&&st!=='win';
-    if(on!==last){last=on;try{P.postMessage({tw:'cgplay',on:on},'*')}catch(e){}}
+    if(on!==last){
+      var end=last===true&&(st==='over'||st==='end'||st==='win');
+      last=on;try{P.postMessage({tw:'cgplay',on:on,end:end},'*')}catch(e){}
+    }
   },300);
 })();

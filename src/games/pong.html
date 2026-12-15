@@ -198,7 +198,7 @@ function guestStep(dt,edge){
 function draw(){
   g.setTransform(2,0,0,2,0,0);hudBar();
   g.fillStyle='#2b3a2f';g.font='800 22px '+FONT;g.textAlign='center';g.textBaseline='middle';
-  g.fillText('Ты '+(GUEST?sc[1]:sc[0])+' : '+(GUEST?sc[0]:sc[1])+' '+oname,W/2,20);g.font='800 12px '+FONT;g.fillText('Ударов в розыгрыше: '+hits,W/2,42);
+  g.fillText('Ты '+(GUEST?sc[1]:sc[0])+' : '+(GUEST?sc[0]:sc[1])+' '+oname,W/2,20);g.font='800 15px '+FONT;g.fillText('Ударов в розыгрыше: '+hits,W/2,42);
   g.save();g.translate(0,HUD);if(GUEST){g.translate(W,H);g.rotate(Math.PI)}drawField();
   if(state!=='menu'){
     g.setLineDash([10,10]);g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=3;g.beginPath();g.moveTo(40,H/2);g.lineTo(W-40,H/2);g.stroke();g.setLineDash([]);

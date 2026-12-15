@@ -71,7 +71,10 @@
   /* чужие ники: недопустимый ник от другого клиента заменяется на Player+номер */
   function sn(n,id){return window.TWNICK?TWNICK.safe(n,id):String(n==null?'':n)}
   function lobbyMeta(){var m=me();return{n:m.name,g:room?room.g:'',r:room?room.code:''}}
+  /* приложение CrazyGames без сети (скачанная игра): онлайна нет, к серверу не подключаемся */
+  function offline(){return!!(window.TWCG&&TWCG.offline)}
   function syncLobby(){
+    if(offline())return;
     var m=me();
     if(!m){if(lobbyT){leaveCh(lobbyT);lobbyT=null;lobbyFor=null}return}
     if(lobbyFor!==m.id){
@@ -211,7 +214,7 @@
   var picks=null; /* что было выбрано в меню: комната открывает игру заново */
   function menuButtons(f){
     var g=f.contentWindow&&curG,d=f.contentDocument;
-    if(!g||!MAX[g]||!d)return;
+    if(!g||!MAX[g]||!d||offline())return;
     var lv=d.querySelector('#menu [data-lvl],#menu [data-net]');if(!lv)return;
     if(picks&&picks.g===g&&room){
       picks.sel.forEach(function(s){var b=d.querySelector(s);if(b)b.click()});

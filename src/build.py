@@ -12,16 +12,22 @@ css='body{user-select:none;-webkit-user-select:none}\ninput,textarea{user-select
 if css not in t:
     assert t.count('</style>\n</head>')==1
     t=t.replace('</style>\n</head>',css+'</style>\n</head>')
+css2='#tw-toast:not(.on){visibility:hidden}\n'  # пустое уведомление не торчит сверху
+if css2 not in t:
+    assert t.count('</style>\n</head>')==1
+    t=t.replace('</style>\n</head>',css2+'</style>\n</head>')
 # оболочка: заменить блок аккаунта/сети
 btn='    <button class="tw-btn" id="tw-lang" aria-label="Язык"></button>\n'
 if 'id="tw-lang"' not in t:
     m='    <div id="tw-coins" title="Монеты"></div>\n'
     assert t.count(m)==1
     t=t.replace(m,btn+m)
-if 'id="tw-splash"' not in t:
-    h='<div id="home">\n  <div id="tw-bar">'
-    assert t.count(h)==1
-    t=t.replace(h,rd('splash.html')+h)
+h='<div id="home">\n  <div id="tw-bar">'
+assert t.count(h)==1
+if 'id="tw-splash"' in t:  # заменить старую заставку (логотип мог поменяться)
+    i=t.index('<!-- tw-splash -->');j=t.index(h)
+    t=t[:i]+t[j:]
+t=t.replace(h,rd('splash.html')+h)
 a=meta.MARK+'\n<script>\n'
 i=t.index(a)
 shell='</script>\n<script>\n(function(){\n  var home='

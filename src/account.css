@@ -77,3 +77,5 @@
 
 body{user-select:none;-webkit-user-select:none}
 input,textarea{user-select:text;-webkit-user-select:text}
+/* пустое уведомление ниже по высоте: без этого его край торчит сверху */
+#tw-toast:not(.on){visibility:hidden}

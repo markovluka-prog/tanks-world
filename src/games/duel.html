@@ -245,7 +245,7 @@ function drawTank(t){
   circ(-2,0,10,pal.b,pal.d,2.5);circ(-2,0,5,pal.l,pal.d,1.5);
   g.restore();g.globalAlpha=1;
   if(t.perk==='shield'){g.strokeStyle='rgba(155,208,247,.9)';g.lineWidth=3;g.beginPath();g.arc(t.x,t.y,27,0,7);g.stroke()}
-  else if(t.perk){g.font='800 12px '+FONT;g.textAlign='center';g.textBaseline='middle';g.lineWidth=3;g.strokeStyle='#2b3a2f';const q=t.perk==='tri'?'×3 '+t.pn:'⚡';g.strokeText(q,t.x,t.y-28);g.fillStyle='#ffd23f';g.fillText(q,t.x,t.y-28)}
+  else if(t.perk){g.font='800 14px '+FONT;g.textAlign='center';g.textBaseline='middle';g.lineWidth=3;g.strokeStyle='#2b3a2f';const q=t.perk==='tri'?'×3 '+t.pn:'⚡';g.strokeText(q,t.x,t.y-28);g.fillStyle='#ffd23f';g.fillText(q,t.x,t.y-28)}
 }
 function heart(x,y,on,col){
   g.save();g.translate(x,y);g.beginPath();g.moveTo(0,5);g.bezierCurveTo(-13,-3,-7,-12,0,-5);g.bezierCurveTo(7,-12,13,-3,0,5);g.closePath();
@@ -258,7 +258,7 @@ function drawHUD(){
   const ord=NET?[P[my],P[1-my]]:P;
   ord.forEach((T,n)=>{
     const left=n===0,x0=left?14:W-14-LIVES*28,c=colOf(T);
-    g.font='800 13px '+FONT;g.textAlign=left?'left':'right';g.textBaseline='middle';g.fillStyle='#2b3a2f';
+    g.font='800 15px '+FONT;g.textAlign=left?'left':'right';g.textBaseline='middle';g.fillStyle='#2b3a2f';
     g.fillText(left?'Ты':NET?oppName():'Бот',left?14:W-14,14);
     for(let k=0;k<LIVES;k++)heart(x0+14+k*28,35,k<T.lives,c);
   });

@@ -228,10 +228,11 @@
 
   /* ---------- выбор языка ---------- */
   var subs=[];
-  function setLang(l){
+  /* tmp: язык выбран автоматически (по locale платформы) и не запоминается */
+  function setLang(l,tmp){
     if(l!=='ru'&&IDX[l]===undefined)return;
     lang=l;
-    try{localStorage.setItem(KEY,l)}catch(e){}
+    if(!tmp)try{localStorage.setItem(KEY,l)}catch(e){}
     wins=wins.filter(function(w){
       try{if(w.closed||!w.document||!w.document.documentElement)return false;w.document.documentElement.lang=l;walk(w.document);return true}
       catch(e){return false}

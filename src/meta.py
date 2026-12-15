@@ -31,6 +31,7 @@ STARS = [("'<div class=\"stars\">'+'\u2605'.repeat(st)+'<i>'+'\u2605'.repeat(3-s
 
 FIT = [
     (',VW=480,', ',VW=twView(WW),'),
+    (',VH=640,HUD=54,', ',VH=twVH(),HUD=54,'),  # на низком окне поле крупнее (twVH в game_head.js)
     ('cv.width=VW*S;', 'cv.width=(VW+TWP)*S;'),
     ('Math.min(stage.clientWidth/VW,', 'Math.min(stage.clientWidth/(VW+TWP),'),
     ("cv.style.width=Math.floor(VW*k)+'px'", "cv.style.width=Math.floor((VW+TWP)*k)+'px'"),

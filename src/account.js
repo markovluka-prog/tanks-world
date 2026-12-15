@@ -292,11 +292,12 @@
     gname:function(k){return GNAME[k]||k},
     modal:function(h,w){modal(h,w)},closeModal:closeModal,toast:toast,login:function(){showWelcome()},
     friends:function(){return FR.slice()},account:showAccount,
-    addFriend:function(id,n){if(FR.some(function(f){return f.id===id}))return;FR.push({id:id,n:String(n).slice(0,15)});saveFR();toast(esc(n)+' теперь в друзьях')},
+    addFriend:function(id,n){if(FR.some(function(f){return f.id===id}))return;FR.push({id:id,n:String(n).slice(0,20)});saveFR();toast(esc(n)+' теперь в друзьях')},
     delFriend:function(id){FR=FR.filter(function(f){return f.id!==id});saveFR()}
   };
   var FR=[];
   function saveFR(){
+    if(window.TWCG){cgSet('fr',JSON.stringify(FR));return}
     if(!SESSION)return;
     api('/auth/v1/user',{method:'PUT',auth:true,body:{data:{fr:FR}}}).catch(function(e){
       if(e.status===401)refresh().then(saveFR).catch(function(){});
@@ -334,6 +335,7 @@
       var bonus=50*(lv1-lv0);S.coins+=bonus;
       var opened=GORD.filter(function(g){return UNL[g]>lv0&&UNL[g]<=lv1}).map(function(g){return GNAME[g]});
       toast('Уровень '+lv1+'! <i class="coin"></i>+'+bonus+(opened.length?' <small>Открыто: '+opened.join(', ')+'</small>':''));
+      if(window.TWCG){TWCG.happy();cgPct()}
     }
     commit();
   }
@@ -389,7 +391,8 @@
     return '<svg viewBox="-24 -16 48 32" aria-hidden="true">'+t+'</svg>';
   }
   function bar(){
-    $('tw-acc').innerHTML=tankSvg(SK[S?S.skin:0])+'<span class="nm">'+(S?esc(nameOf(S)):'Войти')+'</span>';
+    var av=window.TWCG&&TWCG.user&&TWCG.user.profilePictureUrl;
+    $('tw-acc').innerHTML=(av?'<img class="tw-cgav" alt="" src="'+esc(av)+'" onerror="this.remove()">':tankSvg(SK[S?S.skin:0]))+'<span class="nm">'+(S?esc(nameOf(S)):'Войти')+'</span>';
     $('tw-coins').innerHTML='<i class="coin"></i>'+(S?(S.dev?'&infin;':S.coins):0);
     var lv=S?level(S):1,x=S?xp(S):0,a=need(lv),b=need(lv+1);
     if(S&&S.dev){$('tw-lvl').innerHTML='DEV';locks();return}
@@ -497,9 +500,13 @@
       '<div class="tw-row"><button class="tw-btn pri" data-a="daily"'+(daily?'':' disabled')+'><i class="coin"></i>'+(daily?'Ежедневный бонус +'+DAILY:'Бонус уже получен сегодня')+'</button>'+
       '<button class="tw-btn blue" data-a="shop">Магазин</button><button class="tw-btn" data-a="help">Как получить монеты</button><button class="tw-btn" data-a="tut">Обучение</button></div>'+
       (S.dev?'<p><b>Аккаунт разработчика:</b> бесконечные монеты, все игры открыты, всё в магазине бесплатно.</p>':'')+
-      (window.TWNET?'<h2 style="font-size:18px">Друзья</h2><div class="tw-qs" id="tw-fr">'+TWNET.friendsHtml()+'</div>':'')+
+      (window.TWNET&&!(window.TWCG&&TWCG.offline)?'<h2 style="font-size:18px">Друзья</h2><div class="tw-qs" id="tw-fr">'+TWNET.friendsHtml()+'</div>':'')+
       '<h2 style="font-size:18px">Вход</h2>'+
-      '<p>Входи по имени <b>'+esc(S.name)+'</b> и паролю с любого устройства: прогресс хранится на сервере.</p>'+
+      (!window.TWCG?'<p>Входи по имени <b>'+esc(S.name)+'</b> и паролю с любого устройства: прогресс хранится на сервере.</p>':
+        TWCG.user?'<p>Аккаунт CrazyGames: <b>'+esc(TWCG.user.username||'')+'</b></p><p>Прогресс сохраняется в аккаунте CrazyGames.</p>':
+        '<p>Ты играешь как гость: прогресс сохраняется в этом браузере. Войди в CrazyGames, чтобы он был в аккаунте на любом устройстве.</p>'+
+        (TWCG.acct?'<div class="tw-row"><button class="tw-btn" data-a="cglogin">Войти через CrazyGames</button></div>':''))+
+      (window.TWCG&&!TWCG.offline?'<p style="font-size:13px;opacity:.75">Для онлайн-игры твой ник и случайный номер игрока передаются другим игрокам через сервер Supabase. Мы их не храним.</p>':'')+
       '<div class="tw-row">'+(window.TWCG?'':'<button class="tw-btn" data-a="chpwform">Сменить пароль</button>')+'<button class="tw-btn" data-a="lang">&#127760; Язык / Language</button>'+(window.TWCG&&TWCG.canReward&&TWCG.canReward()?'<button class="tw-btn blue" data-a="cgreward">&#9654; Видео: +50 монет</button>':'')+(window.TWCG?'':'<button class="tw-btn" data-a="logout">Выйти</button>')+'</div>');
   }
   function showHelp(){
@@ -578,7 +585,8 @@
       case'help':showHelp();break;
       case'shop':showShop();break;
       case'tab':shopTab=+id;showShop();break;
-      case'cgreward':TWCG.reward(function(){S.coins+=50;commit();toast('<i class="coin"></i>+50');showAccount()});break;
+      case'cgreward':TWCG.reward(function(){S.coins+=50;commit();toast('<i class="coin"></i>+50');showAccount()},function(){toast('Видео сейчас недоступно, попробуй позже')});break;
+      case'cglogin':closeModal();TWCG.login();break;
       case'daily':if(S.day!==today()){S.day=today();S.coins+=DAILY;commit();toast('<i class="coin"></i>+'+DAILY);showAccount()}break;
       case'buy':case'equip':{
         var i=+id,F=['owned','ob','ot','oe'][shopTab],E=['skin','bs','bt','bx'][shopTab],L=[SK,BS,BT,BX][shopTab];
@@ -608,26 +616,39 @@
 
   /* ---------- запуск ---------- */
   bar();
-  /* ---------- версия для CrazyGames: без своего входа, прогресс в Data-модуле SDK (или localStorage) ---------- */
-  function cgSave(c){
-    try{localStorage.setItem('tw_cg_save',c)}catch(e){}
-    try{if(TWCG.ok)CrazyGames.SDK.data.setItem('tw_save',c)}catch(e){}
+  /* ---------- версия для CrazyGames: без своего входа, прогресс в Data-модуле SDK ----------
+     Гость: Data-модуль хранит у себя в браузере; вошёл в CrazyGames: в аккаунте, на всех устройствах.
+     После входа платформа сама перезагружает игру. localStorage только без SDK (локальная проверка). */
+  /* ключи в Data-модуле tw_save, tw_uid, tw_fr (tw_save - как в прошлых версиях), запасные в localStorage tw_cg_* */
+  function cgGet(k){
+    try{if(TWCG.ok)return CrazyGames.SDK.data.getItem('tw_'+k)}catch(e){} /* Data-модуль выключен: запасной вариант ниже */
+    try{return localStorage.getItem('tw_cg_'+k)}catch(e){return null}
   }
+  function cgSet(k,v){
+    try{if(TWCG.ok){CrazyGames.SDK.data.setItem('tw_'+k,v);return}}catch(e){}
+    try{localStorage.setItem('tw_cg_'+k,v)}catch(e){}
+  }
+  function cgSave(c){cgSet('save',c)}
+  function cgPct(){if(S&&TWCG.progress)TWCG.progress(Math.min(100,100*(level(S)-1)/11))}
   function cgStart(){
     modal('<h2>…</h2>',false,true);
     (TWCG.ready||Promise.resolve()).then(function(){
-      var saved=null;
-      try{if(TWCG.ok)saved=CrazyGames.SDK.data.getItem('tw_save')}catch(e){}
-      if(!saved)try{saved=localStorage.getItem('tw_cg_save')}catch(e){}
+      var saved=cgGet('save'),uid=cgGet('uid');
+      /* прошлые версии этой сборки писали ещё и в localStorage: переносим, только если игрок гость */
+      if(!saved&&TWCG.ok&&!TWCG.user)try{saved=localStorage.getItem('tw_cg_save');if(saved)cgSet('save',saved)}catch(e){}
       var st=saved?decode(saved):null;
+      TWCG.fresh=!st;
       if(!st)st=newState(false);
-      var uid=null;try{uid=localStorage.getItem('tw_cg_uid')}catch(e){}
-      if(!uid){var r=new Uint32Array(3);crypto.getRandomValues(r);uid='cg'+Array.prototype.map.call(r,function(x){return x.toString(16)}).join('');try{localStorage.setItem('tw_cg_uid',uid)}catch(e){}}
+      if(!uid&&TWCG.ok&&!TWCG.user)try{uid=localStorage.getItem('tw_cg_uid')}catch(e){}
+      if(!uid){var r=new Uint32Array(3);crypto.getRandomValues(r);uid='cg'+Array.prototype.map.call(r,function(x){return x.toString(16)}).join('')}
+      cgSet('uid',uid);
+      try{var fr=JSON.parse(cgGet('fr')||'[]');FR=Array.isArray(fr)?fr.filter(function(f){return f&&typeof f.id==='string'}).slice(0,100):[]}catch(e){FR=[]}
+      /* ник = имя в CrazyGames (друзья узнают друг друга); гостю - Player+номер */
       var un=TWCG.user&&TWCG.user.username;
       st.uid=uid;st.dev=0;
       st.name=un&&window.TWNICK&&TWNICK.valid(un)?un:(window.TWNICK?TWNICK.fallback(uid):'Player');
       S=st;code=encode(S);bar();mustPick=false;closeModal();
-      cgSave(code);
+      cgSave(code);cgPct();
     });
   }
   (function(){

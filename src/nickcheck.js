@@ -11,6 +11,9 @@
 
   var MSG='Ник недопустим. Только английские буквы, цифры, _ и -; без неприличных слов';
   var MIN=3,MAX=16;
+  /* версия для CrazyGames: ники берутся из аккаунта CrazyGames (6-20 символов, буквы, цифры, точка, _),
+     их надо показывать как есть, чтобы друзья узнавали друг друга */
+  var CG=!!g.TWCG;if(CG)MAX=20;
 
   /* ---- нормализация ---- */
   var HOMO={'а':'a','в':'b','е':'e','ё':'e','к':'k','м':'m','н':'h','о':'o','р':'p','с':'c','т':'t','у':'y','х':'x','і':'i','ј':'j','ѕ':'s','ү':'y','ь':'b',
@@ -119,7 +122,7 @@
   /* '' — формат верный; иначе 'len' | 'chars' */
   function fmt(s){
     if(typeof s!=='string')return'chars';
-    if(!/^[A-Za-z0-9 _-]*$/.test(s))return'chars';
+    if(!(CG?/^[A-Za-z0-9 ._-]*$/:/^[A-Za-z0-9 _-]*$/).test(s))return'chars';
     if(s.length<MIN||s.length>MAX)return'len';
     if(!/[A-Za-z]/.test(s)||/^ | $|  /.test(s))return'chars';
     return'';

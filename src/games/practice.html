@@ -212,7 +212,7 @@ function drawHUD(){
   else{a='Держишься: '+Math.floor(score)+' с';b='Уклонений: '+dodged+' из 100, задели '+hits}
   g.textAlign='center';g.textBaseline='middle';g.fillStyle='#2b3a2f';
   g.font='800 22px '+FONT;g.fillText(a,W/2,19);
-  g.font='800 12px '+FONT;g.fillText(b,W/2,40);
+  g.font='800 15px '+FONT;g.fillText(b,W/2,41);
   if(mode==='shoot')for(let k=0;k<5;k++){g.fillStyle=k<T.ammo?'#e0a800':'#d6c8a0';g.fillRect(W-62+k*11,34,8,12)}
 }
 function draw(){
