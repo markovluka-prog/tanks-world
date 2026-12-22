@@ -133,7 +133,7 @@
       '<div class="adm-list" id="adm-l">'+(PL.length?PL.map(function(p){
         var lv=live(p.uid),on=!!lv;
         return'<button class="adm-p" data-adm="open" data-id="'+p.uid+'" data-n="'+esc(p.name.toLowerCase())+'"><span class="adm-on'+(on?' y':'')+'"></span><b>'+esc(p.name||'—')+'</b>'+
-          (p.banned?'<span class="adm-tag r">бан</span>':'')+(p.unlock?'<span class="adm-tag g">всё открыто</span>':'')+
+          (p.banned?'<span class="adm-tag r">бан</span>':'')+(p.unlock?'<span class="adm-tag g">всё открыто</span>':'')+(p.unread?'<span class="adm-tag" title="Есть непрочитанные сообщения">&#9993; '+p.unread+'</span>':'')+
           '<small><i class="coin"></i>'+(p.synced?p.coins:'—')+' · '+(lv||ago(p.seen))+'</small></button>'}).join(''):'<p>Игроков в базе пока нет: они появятся после следующего входа в игру.</p>')+'</div>';
   }
   function filter(){
@@ -152,10 +152,21 @@
         '<button class="tw-btn '+(p.unlock?'red':'green')+'" data-adm="unl" data-s="'+(p.unlock?0:1)+'">'+(p.unlock?'Закрыть':'Открыть всё')+'</button></div></div>'+
       '<div class="adm-card"><h3>&#127873; Подарок из магазина</h3>'+picker('p')+'<div class="tw-row" style="margin-top:8px"><button class="tw-btn blue" data-adm="gift">Подарить</button></div></div>'+
       '<div class="adm-card"><h3>&#9993; Личное сообщение</h3><textarea id="adm-m" maxlength="1000" placeholder="Текст сообщения…"></textarea>'+
-        '<div class="tw-row" style="margin-top:6px"><button class="tw-btn pri" data-adm="dm">Отправить</button></div></div>'+
+        '<div class="tw-row" style="margin-top:6px"><button class="tw-btn pri" data-adm="dm">Отправить</button></div>'+msgsHtml(p)+'</div>'+
       '<div class="adm-card"><h3>&#128683; '+(p.banned?'Бан':'Блокировка')+'</h3>'+(p.banned?
         '<p>Причина: '+esc(p.reason||'не указана')+'</p><button class="tw-btn green" data-adm="ban" data-s="0">Разбанить</button>':
         '<div class="tw-row"><input id="adm-r" maxlength="200" placeholder="Причина (увидит игрок)" style="flex:1;min-width:140px"><button class="tw-btn red" data-adm="ban" data-s="1">Забанить</button></div>')+'</div>';
+  }
+  /* отправленные сообщения: одна галочка = доставлено, две зелёные = игрок прочитал */
+  function msgsHtml(p){
+    if(!p.msgs||!p.msgs.length)return'';
+    return'<div class="adm-h" style="font-size:14px">Отправленное</div>'+p.msgs.map(function(m){
+      return'<div class="adm-msg'+(m.read?'':' new')+'" style="margin:4px 0"><p>'+esc(m.body)+'</p><div class="t">'+when(m.at)+' · '+
+        (m.read?'<b style="color:#3fa34d">&#10003;&#10003; прочитано</b>':'<b>&#10003; не прочитано</b>')+'</div></div>'}).join('');
+  }
+  function showPlayer(p){
+    cur=p;G.i=-1;
+    return TW.rpc('admin_inbox',{p_uid:p.uid}).catch(function(){return[]}).then(function(r){p.msgs=r||[];if(cur===p){renderAdmin()}});
   }
   /* выбор подарка как в магазине: вкладки и карточки с картинками. Выбранное хранится в G */
   var G={k:'skin',i:-1},KT=[['skin','Скины'],['bullet','Пули'],['trail','Следы'],['boom','Взрывы']],LAB={coins:'монеты',skin:'скин',bullet:'форма пули',trail:'след',boom:'взрыв'};
@@ -190,7 +201,7 @@
   function after(){
     return Promise.all([loadPl(),TW.rpc('me_sync',{p_name:TW.S().name,p_coins:TW.S().coins|0,p_games:TW.S().games|0,p_wins:TW.S().wins|0})]).then(function(r){
       D.news=r[1].news||D.news;
-      if(cur)cur=PL.filter(function(p){return p.uid===cur.uid})[0]||null;
+      if(cur){var np=PL.filter(function(p){return p.uid===cur.uid})[0]||null;if(np)return showPlayer(np);cur=null}
       renderAdmin();
     });
   }
@@ -199,7 +210,7 @@
     if(!b||!$('tw-m').contains(b)||!isAdmin())return;
     e.preventDefault();var a=b.dataset.adm,id=b.dataset.id,v=function(x){return $(x)?$(x).value:''};
     if(a==='tab'){tab=id;cur=null;openAdmin(id)}
-    else if(a==='open'){cur=PL.filter(function(p){return p.uid===id})[0];G.i=-1;renderAdmin()}
+    else if(a==='open'){showPlayer(PL.filter(function(p){return p.uid===id})[0])}
     else if(a==='back'){cur=null;renderAdmin()}
     else if(a==='imp'){
       if(BUSY)return;BUSY=true;b.disabled=true;

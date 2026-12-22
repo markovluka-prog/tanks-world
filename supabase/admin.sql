@@ -71,9 +71,17 @@ begin
   return coalesce((select jsonb_agg(x order by (x->>'seen') desc) from (
     select jsonb_build_object('uid',u.id,'name',coalesce(nullif(p.name,''),u.raw_user_meta_data->>'name',''),'coins',coalesce(p.coins,0),
       'games',coalesce(p.games,0),'wins',coalesce(p.wins,0),'seen',greatest(p.last_seen,u.updated_at,u.last_sign_in_at,u.created_at),'tw',u.raw_user_meta_data->>'tw',
-      'synced',p.uid is not null,'unlock',coalesce(p.unlock_all,false),'banned',coalesce(p.banned,false),'reason',coalesce(p.ban_reason,'')) as x
+      'synced',p.uid is not null,'unread',(select count(*) from public.inbox i where i.uid=u.id and not i.read),'unlock',coalesce(p.unlock_all,false),'banned',coalesce(p.banned,false),'reason',coalesce(p.ban_reason,'')) as x
     from auth.users u left join public.players p on p.uid=u.id
     where u.email like '%@players.tanks.game') t),'[]');
+end $$;
+
+-- сообщения игроку и прочитал ли он их
+create or replace function public.admin_inbox(p_uid uuid) returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id',id,'body',body,'at',created,'read',read) order by id desc)
+    from (select * from public.inbox where uid=p_uid order by id desc limit 15) x),'[]');
 end $$;
 
 create or replace function public.admin_give(p_uid uuid, p_kind text, p_val int, p_note text default '')
@@ -162,6 +170,6 @@ end $$;
 
 revoke all on function public.ensure_player(uuid) from public, anon, authenticated;
 revoke all on function public.me_sync(text,int,int,int), public.inbox_read(), public.admin_players(), public.admin_give(uuid,text,int,text), public.admin_give_all(text,int,text),
-  public.admin_unlock(uuid,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint), public.admin_restore(), public.admin_impersonate(uuid) from public, anon;
+  public.admin_unlock(uuid,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint), public.admin_restore(), public.admin_impersonate(uuid), public.admin_inbox(uuid) from public, anon;
 grant execute on function public.me_sync(text,int,int,int), public.inbox_read(), public.admin_players(), public.admin_give(uuid,text,int,text), public.admin_give_all(text,int,text),
-  public.admin_unlock(uuid,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint), public.admin_restore(), public.admin_impersonate(uuid) to authenticated;
+  public.admin_unlock(uuid,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint), public.admin_restore(), public.admin_impersonate(uuid), public.admin_inbox(uuid) to authenticated;
