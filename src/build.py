@@ -39,7 +39,7 @@ try:
     nv=subprocess.run(['git','rev-list','--count','HEAD'],cwd=R,capture_output=True,text=True).stdout.strip() or '0'
 except Exception: nv='0'
 VER='v1.'+nv
-css3='#tw-ver{position:fixed;right:3px;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;font:800 13px/1 system-ui,sans-serif;color:#fff;background:rgba(43,58,47,.75);padding:8px 3px;border-radius:6px;letter-spacing:1px;pointer-events:none;z-index:99999}\n'
+css3='#tw-ver{position:fixed;right:3px;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;font:700 9px/1 system-ui,sans-serif;color:#000;opacity:.18;letter-spacing:1px;pointer-events:none;z-index:99999}\n'
 t=re.sub(r'#tw-ver\{[^\n]*\}\n','',t)
 t=t.replace('</style>\n</head>',css3+'</style>\n</head>',1)
 t=re.sub(r'<div id="tw-ver">[^<]*</div>\n','',t)
