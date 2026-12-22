@@ -131,7 +131,7 @@
   function xp(s){return s.games*20+s.wins*30}
   function need(n){return 15*n*(n-1)} /* опыт, нужный для уровня n */
   function level(s){var n=1;while(xp(s)>=need(n+1))n++;return n}
-  function lvl(s){return s.dev?99:level(s)} /* для открытия игр */
+  function lvl(s){return s.dev||s.ua?99:level(s)} /* для открытия игр */
 
   /* ---------- задания дня ---------- */
   function quests(s,day){
@@ -228,7 +228,7 @@
         '<div class="tw-row"><button class="tw-btn pri" data-a="close">Понятно</button></div>');
     }).catch(function(){});
   }
-  function signedIn(d,rem){setSession(d,rem);S=fromUser(d.user);code=encode(S);bar();mustPick=false;closeModal();migrateName(d.user)}
+  function signedIn(d,rem){setSession(d,rem);S=fromUser(d.user);code=encode(S);bar();mustPick=false;closeModal();migrateName(d.user);if(window.TWADM)TWADM.login()}
   function push(keepalive){
     clearTimeout(pushT);pushT=null;
     if(!S||!SESSION||!dirty)return;
@@ -291,6 +291,12 @@
     canPlay:function(k){return!!S&&k!=='practice'&&lvl(S)>=(UNL[k]||1)},
     gname:function(k){return GNAME[k]||k},
     modal:function(h,w){modal(h,w)},closeModal:closeModal,toast:toast,login:function(){showWelcome()},
+    /* для админ-окна и новостей (admin.js) */
+    S:function(){return S},esc:esc,refresh:function(){bar()},commit:commit,logout:function(){act('logout')},
+    rpc:function(fn,body){return SESSION?api('/rest/v1/rpc/'+fn,{auth:true,body:body||{}}).catch(function(e){if(e.status===401)return refresh().then(function(){return api('/rest/v1/rpc/'+fn,{auth:true,body:body||{}})});throw e}):Promise.reject(new Error('нет сессии'))},
+    items:function(){var n=function(L){return L.map(function(x){return x.n})};return{skin:n(SK),bullet:n(BS),trail:n(BT),boom:n(BX)}},
+    own:function(kind,i){var F={skin:'owned',bullet:'ob',trail:'ot',boom:'oe'}[kind];if(F&&i>=0)S[F]|=1<<i},
+    allOwned:function(){S.owned=(1<<SK.length)-1;S.ob=(1<<BS.length)-1;S.ot=(1<<BT.length)-1;S.oe=(1<<BX.length)-1},
     friends:function(){return FR.slice()},account:showAccount,
     addFriend:function(id,n){if(FR.some(function(f){return f.id===id}))return;FR.push({id:id,n:String(n).slice(0,20)});saveFR();toast(esc(n)+' теперь в друзьях')},
     delFriend:function(id){FR=FR.filter(function(f){return f.id!==id});saveFR()}
@@ -575,7 +581,7 @@
         break;
       }
       case'logout':
-        push(true);
+        push(true);if(window.TWADM)TWADM.logout();
         if(SESSION)api('/auth/v1/logout',{method:'POST',auth:true}).catch(function(){});
         SESSION=null;S=null;clearTimeout(refreshT);setCk('tw_rt',null);setCk('tw_rm',null);bar();showWelcome();
         if(window.TWNET)TWNET.leave();
@@ -661,7 +667,7 @@
     document.cookie.split(/;\s*/).map(function(c){return c.split('=')[0]}).forEach(function(n){if(/^tw_(a_[0-9a-f]+|save|key|code)$/.test(n))setCk(n,null)});
     if(!ck('tw_rt'))return showWelcome();
     modal('<h2>Вход…</h2><p>Подключаемся к серверу.</p>',false,true);
-    refresh().then(function(d){S=fromUser(d.user);code=encode(S);bar();mustPick=false;closeModal();migrateName(d.user)})
+    refresh().then(function(d){S=fromUser(d.user);code=encode(S);bar();mustPick=false;closeModal();migrateName(d.user);if(window.TWADM)TWADM.login()})
       .catch(function(e){
         if(e instanceof TypeError){
           modal('<h2>Нет связи</h2><p>Не удалось подключиться к серверу. Проверь интернет.</p><div class="tw-row"><button class="tw-btn pri" data-a="reload">Повторить</button></div>',false,true);

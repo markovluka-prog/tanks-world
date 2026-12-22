@@ -1,0 +1,111 @@
+-- Админка Mini Tanks. Выполнить ОДИН РАЗ: Supabase → SQL Editor → вставить всё → Run.
+-- Админ = аккаунт с app_metadata.dev = true (WinnerAll). Остальные игроки напрямую в таблицы не пишут,
+-- только через функции ниже (security definer).
+
+create table if not exists public.players(
+  uid uuid primary key references auth.users(id) on delete cascade,
+  name text not null default '',
+  coins int not null default 0, games int not null default 0, wins int not null default 0,
+  last_seen timestamptz not null default now(),
+  unlock_all boolean not null default false,
+  banned boolean not null default false, ban_reason text not null default ''
+);
+create table if not exists public.grants(
+  id bigserial primary key,
+  uid uuid not null references public.players(uid) on delete cascade,
+  kind text not null check (kind in ('coins','skin','bullet','trail','boom')),
+  val int not null, created timestamptz not null default now(), claimed boolean not null default false
+);
+create table if not exists public.inbox(
+  id bigserial primary key,
+  uid uuid not null references public.players(uid) on delete cascade,
+  body text not null, created timestamptz not null default now(), read boolean not null default false
+);
+create table if not exists public.news(
+  id bigserial primary key, title text not null, body text not null default '', created timestamptz not null default now()
+);
+alter table public.players enable row level security;
+alter table public.grants enable row level security;
+alter table public.inbox enable row level security;
+alter table public.news enable row level security;
+drop policy if exists news_read on public.news;
+create policy news_read on public.news for select to anon, authenticated using (true);
+
+create or replace function public.is_admin() returns boolean language sql stable as
+$$ select coalesce((auth.jwt()->'app_metadata'->>'dev')::boolean,false) $$;
+
+-- вызывается каждым игроком при входе и раз в минуту: пишет статистику, отдаёт бан, подарки, сообщения, новости
+create or replace function public.me_sync(p_name text, p_coins int, p_games int, p_wins int)
+returns jsonb language plpgsql security definer set search_path = public, auth as $$
+declare me uuid := auth.uid(); pl public.players; g jsonb; m jsonb; n jsonb;
+begin
+  if me is null then raise exception 'auth'; end if;
+  insert into public.players(uid,name,coins,games,wins) values (me,left(coalesce(p_name,''),24),greatest(p_coins,0),greatest(p_games,0),greatest(p_wins,0))
+    on conflict (uid) do update set name=excluded.name, coins=excluded.coins, games=excluded.games, wins=excluded.wins, last_seen=now();
+  select * into pl from public.players where uid=me;
+  if pl.banned then return jsonb_build_object('banned',true,'reason',pl.ban_reason); end if;
+  with c as (update public.grants set claimed=true where uid=me and not claimed returning kind,val)
+    select coalesce(jsonb_agg(jsonb_build_object('kind',kind,'val',val)),'[]') into g from c;
+  select coalesce(jsonb_agg(jsonb_build_object('id',id,'body',body,'at',created,'read',read) order by id desc),'[]') into m
+    from (select * from public.inbox where uid=me order by id desc limit 30) i;
+  select coalesce(jsonb_agg(jsonb_build_object('id',id,'title',title,'body',body,'at',created) order by id desc),'[]') into n
+    from (select * from public.news order by id desc limit 20) x;
+  return jsonb_build_object('banned',false,'unlock',pl.unlock_all,'grants',g,'inbox',m,'news',n);
+end $$;
+
+create or replace function public.inbox_read() returns void language sql security definer set search_path = public as
+$$ update public.inbox set read=true where uid=auth.uid() and not read $$;
+
+create or replace function public.admin_players() returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('uid',uid,'name',name,'coins',coins,'games',games,'wins',wins,
+    'seen',last_seen,'unlock',unlock_all,'banned',banned,'reason',ban_reason) order by last_seen desc) from public.players),'[]');
+end $$;
+
+create or replace function public.admin_give(p_uid uuid, p_kind text, p_val int, p_note text default '')
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  insert into public.grants(uid,kind,val) values (p_uid,p_kind,p_val);
+  if coalesce(p_note,'')<>'' then insert into public.inbox(uid,body) values (p_uid,p_note); end if;
+end $$;
+
+create or replace function public.admin_unlock(p_uid uuid, p_on boolean) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  update public.players set unlock_all=p_on where uid=p_uid;
+end $$;
+
+create or replace function public.admin_dm(p_uid uuid, p_body text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  insert into public.inbox(uid,body) values (p_uid,left(p_body,1000));
+end $$;
+
+-- настоящий бан: auth не даст ни войти, ни обновить сессию
+create or replace function public.admin_ban(p_uid uuid, p_on boolean, p_reason text default '')
+returns void language plpgsql security definer set search_path = public, auth as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  if coalesce((select (raw_app_meta_data->>'dev')::boolean from auth.users where id=p_uid),false) then raise exception 'admin'; end if;
+  update public.players set banned=p_on, ban_reason=case when p_on then left(coalesce(p_reason,''),200) else '' end where uid=p_uid;
+  update auth.users set banned_until = case when p_on then 'infinity'::timestamptz else null end where id=p_uid;
+end $$;
+
+create or replace function public.admin_news_add(p_title text, p_body text) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  insert into public.news(title,body) values (left(p_title,120),left(coalesce(p_body,''),2000));
+end $$;
+
+create or replace function public.admin_news_del(p_id bigint) returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  delete from public.news where id=p_id;
+end $$;
+
+revoke all on function public.me_sync(text,int,int,int), public.inbox_read(), public.admin_players(), public.admin_give(uuid,text,int,text),
+  public.admin_unlock(uuid,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint) from public, anon;
+grant execute on function public.me_sync(text,int,int,int), public.inbox_read(), public.admin_players(), public.admin_give(uuid,text,int,text),
+  public.admin_unlock(uuid,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint) to authenticated;
