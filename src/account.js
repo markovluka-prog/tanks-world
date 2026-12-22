@@ -295,7 +295,7 @@
     gname:function(k){return GNAME[k]||k},
     modal:function(h,w){modal(h,w)},closeModal:closeModal,toast:toast,login:function(){showWelcome()},
     /* для админ-окна и новостей (admin.js) */
-    S:function(){return S},esc:esc,refresh:function(){bar()},commit:commit,logout:function(){act('logout')},
+    S:function(){return S},decode:decode,esc:esc,refresh:function(){bar()},commit:commit,logout:function(){act('logout')},
     rpc:function(fn,body){return SESSION?api('/rest/v1/rpc/'+fn,{auth:true,body:body||{}}).catch(function(e){if(e.status===401)return refresh().then(function(){return api('/rest/v1/rpc/'+fn,{auth:true,body:body||{}})});throw e}):Promise.reject(new Error('нет сессии'))},
     items:function(){var n=function(L){return L.map(function(x){return x.n})};return{skin:n(SK),bullet:n(BS),trail:n(BT),boom:n(BX)}},
     own:function(kind,i){var F={skin:'owned',bullet:'ob',trail:'ot',boom:'oe'}[kind];if(F&&i>=0)S[F]|=1<<i},

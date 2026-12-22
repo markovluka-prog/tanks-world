@@ -61,7 +61,8 @@ create or replace function public.ensure_player(p_uid uuid) returns void languag
   insert into public.players(uid,name) select id, left(coalesce(raw_user_meta_data->>'name',''),24) from auth.users where id=p_uid
   on conflict (uid) do nothing $$;
 
--- все игроки игры (аккаунты вида p<hex>@players.tanks.game), даже те, кто ещё не заходил
+-- все игроки игры (аккаунты вида p<hex>@players.tanks.game), даже те, кто ещё не заходил.
+-- Прогресс (монеты, игры, победы) отдаётся как есть из профиля, админка расшифровывает его сама: данные всегда живые.
 create or replace function public.admin_players() returns jsonb language plpgsql security definer set search_path = public, auth as $$
 begin
   if not public.is_admin() then raise exception 'forbidden'; end if;
@@ -69,7 +70,7 @@ begin
   delete from public.impersonation where created < now() - interval '2 minutes';
   return coalesce((select jsonb_agg(x order by (x->>'seen') desc) from (
     select jsonb_build_object('uid',u.id,'name',coalesce(nullif(p.name,''),u.raw_user_meta_data->>'name',''),'coins',coalesce(p.coins,0),
-      'games',coalesce(p.games,0),'wins',coalesce(p.wins,0),'seen',coalesce(p.last_seen,u.last_sign_in_at,u.created_at),
+      'games',coalesce(p.games,0),'wins',coalesce(p.wins,0),'seen',greatest(p.last_seen,u.updated_at,u.last_sign_in_at,u.created_at),'tw',u.raw_user_meta_data->>'tw',
       'synced',p.uid is not null,'unlock',coalesce(p.unlock_all,false),'banned',coalesce(p.banned,false),'reason',coalesce(p.ban_reason,'')) as x
     from auth.users u left join public.players p on p.uid=u.id
     where u.email like '%@players.tanks.game') t),'[]');

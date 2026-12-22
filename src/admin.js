@@ -100,7 +100,11 @@
   }
 
   /* ---------- админ-окно ---------- */
-  function loadPl(){return TW.rpc('admin_players').then(function(r){PL=r||[]})}
+  function loadPl(){return TW.rpc('admin_players').then(function(r){
+    PL=r||[];
+    /* прогресс берём прямо из профиля игрока (то, что он сохранил), а не из таблицы статистики */
+    PL.forEach(function(p){var d=p.tw?TW.decode(p.tw):null;if(d){p.coins=d.coins;p.games=d.games;p.wins=d.wins;p.synced=true}});
+  })}
   function openAdmin(t){
     if(!isAdmin())return;
     tab=t||tab;cur=null;
