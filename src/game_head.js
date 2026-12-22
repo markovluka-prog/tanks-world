@@ -274,3 +274,83 @@ function twTeamWin(w,win,lose,draw){
     }
   },300);
 })();
+
+/* Управление: «одна кнопка» (как раньше) или «стрелки / джойстик» (выбирается в меню игры). Общий модуль для всех игр с танком. */
+(function(){
+  var W=window,keys={},fireReq=false,jx=0,jy=0,jid=null,mode='stick';
+  try{mode=localStorage.getItem('twctl')==='one'?'one':'stick'}catch(e){}
+  var coarse=false;try{coarse=matchMedia('(pointer:coarse)').matches}catch(e){}
+  function wrap(a){return((a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI}
+  var C=W.TWCTL={used:0,
+    mode:function(){return mode},
+    /* какие клавиши держат «газ» в режиме одной кнопки */
+    hk:function(){return mode==='stick'?['Space','Enter','KeyF']:['Space','Enter','KeyF','KeyW','ArrowUp']},
+    vec:function(){
+      if(mode!=='stick')return null;
+      var kx=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0),ky=(keys.ArrowDown||keys.KeyS?1:0)-(keys.ArrowUp||keys.KeyW?1:0);
+      if(kx||ky){var m=Math.hypot(kx,ky);return[kx/m,ky/m]}
+      return(jx||jy)?[jx,jy]:null;
+    },
+    takeFire:function(){var f=fireReq;fireReq=false;return mode==='stick'&&f},
+    /* вместо holdNow(): base - ответ старой одной кнопки; nf=1: выстрел забирает сама игра */
+    hold:function(t,dt,base,nf){
+      var isP=false;try{isP=typeof player!=='undefined'&&t===player}catch(e){}
+      if(!isP||mode!=='stick')return base;
+      var v=C.vec(),fire=nf?false:C.takeFire();
+      if(!v&&!fire)return base;
+      var hold=true;
+      if(v){
+        var err=wrap(Math.atan2(v[1],v[0])-t.a);
+        t.dir=err<0?-1:1;
+        t.a+=(err<0?-1:1)*Math.min(Math.abs(err),5*dt);
+        hold=Math.abs(err)<0.7;t.prev=true;
+      }
+      if(fire){t.prev=false;hold=true}
+      return hold;
+    }
+  };
+  addEventListener('keydown',function(e){
+    keys[e.code]=1;
+    if(mode==='stick'&&!e.repeat&&(e.code==='Space'||e.code==='Enter'||e.code==='KeyF'))fireReq=true;
+  });
+  addEventListener('keyup',function(e){delete keys[e.code]});
+  addEventListener('blur',function(){keys={};jx=jy=0});
+  function mk(tag,css,html){var e=document.createElement(tag);e.style.cssText=css;if(html)e.innerHTML=html;return e}
+  function init(){
+    var base='position:fixed;z-index:60;touch-action:none;user-select:none;-webkit-user-select:none;display:none;';
+    var joy=mk('div',base+'left:18px;bottom:18px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.35)');
+    var knob=mk('i','position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(255,255,255,.45);pointer-events:none');
+    joy.appendChild(knob);
+    var fb=mk('div',base+'right:18px;bottom:18px;width:84px;height:84px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.35);font-size:34px;line-height:80px;text-align:center','&#128165;');
+    var tg=mk('button',base+'left:10px;bottom:10px;font:800 14px system-ui,sans-serif;color:#fff;background:rgba(43,58,47,.85);border:0;border-radius:10px;padding:8px 12px;cursor:pointer;touch-action:manipulation');
+    function upd(e){
+      var r=joy.getBoundingClientRect(),mx=r.width/2,dx=e.clientX-(r.left+mx),dy=e.clientY-(r.top+mx),m=Math.hypot(dx,dy)||1,k=Math.min(1,mx*.7/m);
+      knob.style.transform='translate('+dx*k+'px,'+dy*k+'px)';
+      if(m>mx*.25){jx=dx/m;jy=dy/m}else{jx=0;jy=0}
+    }
+    function end(e){if(e.pointerId!==jid)return;jid=null;jx=jy=0;knob.style.transform=''}
+    joy.addEventListener('pointerdown',function(e){e.stopPropagation();e.preventDefault();jid=e.pointerId;try{joy.setPointerCapture(jid)}catch(_){}upd(e)});
+    joy.addEventListener('pointermove',function(e){if(e.pointerId===jid)upd(e)});
+    joy.addEventListener('pointerup',end);joy.addEventListener('pointercancel',end);
+    fb.addEventListener('pointerdown',function(e){e.stopPropagation();e.preventDefault();fireReq=true});
+    tg.addEventListener('click',function(e){
+      e.stopPropagation();mode=mode==='stick'?'one':'stick';
+      try{localStorage.setItem('twctl',mode)}catch(_){}
+      label();
+    });
+    function label(){tg.textContent=mode==='stick'?(window.twT?twT('🕹 Управление: стрелки / джойстик'):'🕹'):(window.twT?twT('☝ Управление: одна кнопка'):'☝')}
+    label();
+    document.body.appendChild(joy);document.body.appendChild(fb);document.body.appendChild(tg);
+    var lastMode='',lastMenu='';
+    setInterval(function(){
+      if(!C.used)return;
+      var m=document.getElementById('menu'),inMenu=!!m&&getComputedStyle(m).display!=='none';
+      tg.style.display=inMenu?'block':'none';
+      var show=!inMenu&&coarse&&mode==='stick';
+      joy.style.display=fb.style.display=show?'block':'none';
+      if(!show&&jid!==null){jid=null;jx=jy=0;knob.style.transform=''}
+      var key=mode+inMenu;if(key!==lastMode){lastMode=key;label()}
+    },200);
+  }
+  if(document.body)init();else addEventListener('DOMContentLoaded',init);
+})();

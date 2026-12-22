@@ -136,6 +136,24 @@ def patch_boom(html):
     return html
 
 
+def patch_ctl(key, html):
+    """Управление «стрелки / джойстик» (game_head.js, TWCTL) вместо одной кнопки в играх, где она есть."""
+    if 'function holdNow(' not in html:
+        return html
+    nf = '1' if key == 'murder' else '0'
+    html, n1 = re.subn(r"^(\s*const hold=.*?)(holdNow\(\)|twHold\(t\))", lambda m: m.group(1) + 'TWCTL.hold(t,dt,%s,%s)' % (m.group(2), nf), html, flags=re.M)
+    html, n2 = re.subn(r"ride\(t,dt,(holdNow\(\)|twHold\(t\)),1,1\)", lambda m: 'ride(t,dt,TWCTL.hold(t,dt,%s,0),1,1)' % m.group(1), html)
+    assert n1 + n2 >= 1, key
+    a = "for(const c of ['Space','Enter','KeyF','KeyW','ArrowUp'])"
+    assert html.count(a) == 1, key
+    html = html.replace(a, 'for(const c of TWCTL.hk())')
+    if key == 'murder':
+        a = 'let thr=t===player&&keyThrow;'
+        assert html.count(a) == 1
+        html = html.replace(a, 'let thr=t===player&&(keyThrow||TWCTL.takeFire());')
+    return html.replace('</head>', '<script>TWCTL.used=1</script></head>', 1)
+
+
 def patch_game(key, html):
     if 'function twSkin(' in html:
         return html
@@ -164,7 +182,7 @@ def patch_game(key, html):
     assert html.count('</head>') == 1, key
     if key not in ('practice', 'tankfight'):  # у TankFight своё онлайн-управление внутри игры
         html = patch_net(key, html)
-    return patch_boom(html).replace('</head>', HEAD + '</head>')
+    return patch_ctl(key, patch_boom(html)).replace('</head>', HEAD + '</head>')
 
 
 def patch_shell(t):

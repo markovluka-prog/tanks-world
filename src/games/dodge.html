@@ -204,7 +204,24 @@ function clearLine(x1,y1,x2,y2){
   }
   return true;
 }
+/* танк оказался внутри стены (гость: забор корта вырос, пока он стоял на этом ряду): ставим на ближайшую свободную клетку своей зоны */
+function unstick(t){
+  const c=clamp(Math.floor(t.x/TS),0,COLS-1),r=clamp(Math.floor(t.y/TS),0,ROWS-1);
+  const g=grid[r]&&grid[r][c];
+  if(!g||g.t==='bush')return;
+  const run=t.role==='runner';
+  for(let d=1;d<12;d++)for(let dr=-d;dr<=d;dr++)for(let dc=-d;dc<=d;dc++){
+    if(Math.max(Math.abs(dr),Math.abs(dc))!==d)continue;
+    const rr=r+dr,cc=c+dc;
+    if(rr<1||cc<1||rr>=ROWS-1||cc>=COLS-1)continue;
+    const q=grid[rr][cc];
+    if(q&&q.t!=='bush')continue;
+    if(run?!(rr>FR[0]&&rr<FR[1]):(rr>=FR[0]&&rr<=FR[1]))continue;
+    t.x=cc*TS+TS/2;t.y=rr*TS+TS/2;return;
+  }
+}
 function collideTiles(t){
+  unstick(t);
   const R=17;
   const c0=Math.max(0,Math.floor((t.x-R)/TS)),c1=Math.min(COLS-1,Math.floor((t.x+R)/TS));
   const r0=Math.max(0,Math.floor((t.y-R)/TS)),r1=Math.min(ROWS-1,Math.floor((t.y+R)/TS));
@@ -803,6 +820,8 @@ function tickTank(t,dt){
   }
 }
 function update(dt){
+  /* гость: границы корта берём из того, на сколько хост уже сузил поле (FR сам по сети не ходит) */
+  if(isGuest()){FR[0]=7+shrunk;FR[1]=30-shrunk}
   time+=dt;
   shake=Math.max(0,shake-dt*30);
   for(let i=parts.length-1;i>=0;i--){
