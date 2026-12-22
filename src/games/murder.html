@@ -42,10 +42,18 @@ canvas{max-width:100%;max-height:100%;border-radius:14px;box-shadow:0 5px 0 #3f7
       <div class="title" id="ttl">Zero Alarm</div>
       <div id="sub">Проберись в хранилище, возьми ключ-карту и разминируй бомбу. Не попадайся камерам, лазерам и часовым.</div>
       <div class="lbl">Уровень</div>
-      <div class="row" id="mapRow">
-        <button class="chip on" data-map="vault">Склад<small>легко</small></button>
-        <button class="chip" data-map="bank">Банк<small>средне</small></button>
-        <button class="chip" data-map="bunker">Бункер<small>сложно</small></button>
+      <div class="row" id="mapRow" style="flex-wrap:wrap">
+        <button class="chip on" data-map="vault" style="flex:1 1 30%">Склад<small>легко</small></button>
+        <button class="chip" data-map="bank" style="flex:1 1 30%">Банк<small>средне</small></button>
+        <button class="chip" data-map="bunker" style="flex:1 1 30%">Бункер<small>сложно</small></button>
+        <button class="chip" data-map="museum" style="flex:1 1 30%">Музей<small>средне</small></button>
+        <button class="chip" data-map="lab" style="flex:1 1 30%">Лаборатория<small>сложно</small></button>
+        <button class="chip" data-map="fort" style="flex:1 1 30%">Крепость<small>сложно</small></button>
+      </div>
+      <div class="lbl">Боты</div>
+      <div class="row" id="botRow">
+        <button class="chip on" data-bots="1">С ботами</button>
+        <button class="chip" data-bots="0">Без ботов</button>
       </div>
       <div class="row" data-net></div>
       <button class="btn" id="go">Играть</button>
@@ -80,7 +88,7 @@ const grid=[],freeCells=[],decor=[],fieldCache=new Map(),GP=[],GS={open:false};
 let tanks=[],bullets=[],parts=[],banners=[],guards=[],cams=[],lasers=[],bonuses=[];
 let state='menu',stateT=0,time=0,shake=0,playT=0,winner='',winMsg='',timeLeft=0,maxLives=0,cardGot=false,defuse=0,alarmT=0,empT=0,bonusT=0,bonusAt=20,caughtN=0,lastSnd=0;
 let bomb={x:0,y:0},card={x:0,y:0};
-let player=null,selMap='vault',theme=null;
+let player=null,selMap='vault',selBots=1,theme=null;
 const cam={x:(WW-VW)/2,y:WH-VH};
 const DEF_NEED=6;
 let stats={shots:0,caught:0,cams:0,def:0};
@@ -118,6 +126,7 @@ const chipGroup=(attr,fn)=>menu.querySelectorAll('['+attr+']').forEach(b=>b.addE
   fn(b.getAttribute(attr));audioInit();sfx('click');
 }));
 chipGroup('data-map',v=>{selMap=v;makeGrid()});
+chipGroup('data-bots',v=>{selBots=+v});
 const sndBtn=document.getElementById('sndBtn');
 function sndLabel(){sndBtn.textContent='Звук: '+(soundOn?'вкл':'выкл')}
 sndBtn.addEventListener('click',()=>{
@@ -317,7 +326,31 @@ const MAPS={
     cams:[[2,27,0,1.2,0.9],[14,12,3.14,1.1,0.9],[16,4,3.14,1.0,0.8],[22,9,-1.57,1.2,0.9],[22,28,3.9,0,0.7]],
     lasers:[[8,19.5,10,19.5,2.8,1.6,0],[14,24,14,26,3,1.5,1],[10,10.5,12,10.5,2.6,1.5,0.5],[18,5,18,7,3,1.4,0.8],
       [8,12.8,8,14.4,0,0,0,4,0,1.1],[10,4.4,10,5.9,0,0,0,4,0,1.4],[7,22.2,7,23.7,0,0,0,3,0,1.0]],
-    guards:[[[3,22],[11,22],[12,27],[3,27]],[[3,13],[13,13],[13,16],[3,16]],[[5,8],[15,8],[15,4],[5,4]],[[16,21],[20,21],[20,25],[16,25]]]}
+    guards:[[[3,22],[11,22],[12,27],[3,27]],[[3,13],[13,13],[13,16],[3,16]],[[5,8],[15,8],[15,4],[5,4]],[[16,21],[20,21],[20,25],[16,25]]]},
+  museum:{name:'Музей',lv:1,time:160,lives:5,th:1,start:[3,32],card:[21,14],bomb:[3,3],
+    carve:[[1,30,7,34],[8,32,22,33],[17,22,22,33],[3,27,5,29],[1,22,16,26],[19,20,21,21],[1,12,8,21],[9,14,13,15],[14,9,22,20],[3,7,4,11],[1,1,10,6],[11,3,11,4],[12,1,22,6],[18,7,19,8]],
+    gate:[[3,8],[4,8],[11,3],[11,4]],
+    crate:[[5,23,6,24],[10,24,11,25],[19,25,20,26],[3,15,4,16],[17,12,18,13],[19,16,20,16],[6,3,7,3],[15,3,16,4]],
+    bush:[[1,22,2,23],[22,28,22,30],[1,17,1,20],[14,9,15,10],[22,1,22,2]],
+    cams:[[9,33,3.14,0.9,0.7],[16,22,0.9,1.0,0.8],[8,12,0.4,0.8,0.7],[22,10,2.4,0.8,0.8]],
+    lasers:[[2,25.5,6,25.5,3,1.5,0],[9,14.6,13,14.6,3.2,1.6,0.6],[14,18.5,18,18.5,3,1.5,0.3],[3,9.5,5,9.5,2.6,1.4,0.8]],
+    guards:[[[2,22],[15,22],[15,26],[2,26]],[[2,13],[7,13],[7,20],[2,20]],[[15,10],[21,10],[21,19],[15,19]],[[13,2],[21,2],[21,5],[13,5]]]},
+  lab:{name:'Лаборатория',lv:2,time:150,lives:4,th:2,start:[20,32],card:[3,18],bomb:[20,2],
+    carve:[[16,30,22,34],[16,26,18,29],[2,22,22,25],[18,21,20,21],[2,12,8,21],[9,16,12,17],[13,10,22,20],[17,7,19,9],[14,1,22,6],[4,9,5,11],[2,1,10,8],[11,3,13,4]],
+    gate:[[17,7],[18,7],[19,7],[12,3],[12,4]],
+    crate:[[5,25,6,25],[12,25,13,25],[4,15,5,16],[5,17,6,18],[15,12,16,13],[19,16,20,17],[7,3,8,4],[16,3,17,3]],
+    bush:[[2,22,2,23],[22,22,22,25],[2,12,3,13],[21,10,22,11],[10,1,10,2]],
+    cams:[[22,30,2.4,0.9,0.8],[2,25,-0.5,1.0,0.9],[8,20,-0.7,0.8,0.8],[13,10,0.8,0.9,0.9],[22,6,3.14,0.9,0.9]],
+    lasers:[[8,23.5,10,23.5,2.8,1.5,0],[14,23.5,16,23.5,2.8,1.5,1.4],[9,16.5,12,16.5,3,1.5,0.4],[13,15,13,18,0,0,0,0,3,1.2],[14,4.5,17,4.5,2.6,1.3,0.7]],
+    guards:[[[3,23],[21,23],[21,24],[3,24]],[[3,13],[7,13],[7,20],[3,20]],[[14,11],[21,11],[21,19],[14,19]],[[3,2],[9,2],[9,7],[3,7]]]},
+  fort:{name:'Крепость',lv:2,time:140,lives:4,th:0,start:[11,32],card:[3,3],bomb:[12,16],
+    carve:[[8,30,15,34],[10,24,13,29],[2,22,21,23],[2,11,4,21],[19,11,21,21],[2,8,21,10],[1,1,8,7],[10,1,22,7],[8,13,15,19],[11,11,12,12],[11,20,12,21]],
+    gate:[[11,12],[12,12],[11,20],[12,20]],
+    crate:[[6,31,7,32],[6,24,7,24],[12,27,13,27],[12,8,13,8],[6,3,7,4],[15,5,16,5],[19,5,20,5],[9,14,9,15],[14,17,14,18]],
+    bush:[[2,22,3,23],[20,22,21,23],[2,12,2,13],[21,16,21,17],[22,1,22,3]],
+    cams:[[8,34,-0.8,0.9,0.7],[2,23,-0.8,0.9,0.9],[21,23,-2.4,0.9,0.9],[10,9,0,1.0,0.8],[15,13,1.57,1.0,0.8]],
+    lasers:[[5,22.5,9,22.5,3,1.5,0],[14,22.5,18,22.5,3,1.5,1.5],[5,9.5,8,9.5,2.8,1.4,0.5],[16,9.5,19,9.5,2.8,1.4,1],[8,15,8,18,0,0,0,0,3,1.1]],
+    guards:[[[3,12],[3,22],[20,22],[20,12],[20,22],[3,22]],[[3,9],[20,9],[20,10],[3,10]],[[11,3],[21,3],[21,6],[11,6]],[[3,23],[20,23]]]}
 };
 const LV=[{gs:60,gr:150,ga:.48,cr:190,rate:1},{gs:70,gr:170,ga:.44,cr:210,rate:1.15},{gs:82,gr:190,ga:.42,cr:230,rate:1.3}];
 const curMap=()=>MAPS[selMap]||MAPS.vault;
@@ -403,9 +436,11 @@ function startMatch(){
   audioInit();music(true);
   makeGrid();
   const M=curMap();
-  tanks=[];for(let i=0;i<4;i++)tanks.push(mkTank(i));
+  let nT=4;
+  if(!selBots){let np=1;try{np=parent.TWNET.players().length||1}catch(e){}nT=Math.max(1,Math.min(4,np))}
+  tanks=[];for(let i=0;i<nT;i++)tanks.push(mkTank(i));
   player=tanks[0];
-  tanks.forEach((t,i)=>{const p=spawnPos(i);t.x=p.x;t.y=p.y;t.a=t.ta=-Math.PI/2+(i-1.5)*.3;t.sx=t.x;t.sy=t.y;t.delay=i?(i-1)*1.2+Math.random()*1.5:0});
+  tanks.forEach((t,i)=>{const p=spawnPos(i);t.x=p.x;t.y=p.y;t.a=t.ta=-Math.PI/2+(i-1.5)*.3;t.sx=t.x;t.sy=t.y;t.delay=i?(i-1)*.5+Math.random()*.7:0});
   bomb={x:(M.bomb[0]+.5)*TS,y:(M.bomb[1]+.5)*TS};
   card={x:(M.card[0]+.5)*TS,y:(M.card[1]+.5)*TS};
   GP.length=0;
@@ -655,7 +690,10 @@ function stepBot(t,dt){
   if(Math.hypot(goal.x-t.x,goal.y-t.y)>140){
     /* ближний бонус по пути: заберём, если на него сейчас никто не смотрит */
     let bb=null,bd=260;
-    for(const b of bonuses){const q=Math.hypot(b.x-t.x,b.y-t.y);if(q<bd&&!watchedAt(b.x,b.y,.3)&&!tanks.some(o=>o!==t&&!o.out&&Math.hypot(o.x-b.x,o.y-b.y)<q-20)){bd=q;bb=b}}
+    for(const b of bonuses){
+      const need=(b.k==='time'&&timeLeft<60)||(b.k==='life'&&t.lives<=2)||(b.k==='emp'&&(alarmT>0||t.seen));
+      const q=Math.hypot(b.x-t.x,b.y-t.y)*(need?.5:1);if(q<bd&&!watchedAt(b.x,b.y,.3)&&!tanks.some(o=>o!==t&&!o.out&&Math.hypot(o.x-b.x,o.y-b.y)<q-20)){bd=q;bb=b}
+    }
     if(bb)goal=bb;
   }
   const d=Math.hypot(goal.x-t.x,goal.y-t.y);
@@ -678,13 +716,27 @@ function stepBot(t,dt){
     }
   }else{
     const blocked=look(D);
-    if(blocked&&t.patience<7){t.patience+=dt;t.sneak=true;return}
-    if(!blocked)t.patience=0;
+    if(blocked){
+      /* путь под наблюдением: пробуем обойти боковым ходом, иначе ждём недолго */
+      let alt=null;
+      for(const k of[1,-1,2,-2]){
+        const a=D+k*.6;
+        if(clearLine(t.x,t.y,t.x+Math.cos(a)*60,t.y+Math.sin(a)*60)&&!look(a)){alt=a;break}
+      }
+      if(alt!==null&&t.patience>1.2)D=alt;
+      else if(t.patience<4){t.patience+=dt;t.sneak=true;return}
+      else t.sneak=true;
+    }else t.patience=0;
   }
   /* камера прямо по курсу и близко: сбиваем импульсом */
   if(t.cd<=0)for(const c of cams){
     if(c.off>0)continue;const q=Math.hypot(c.x-t.x,c.y-t.y);
     if(q<210&&Math.abs(wrap(Math.atan2(c.y-t.y,c.x-t.x)-t.a))<.2&&clearLine(t.x,t.y,c.x,c.y)){fireGun(t);break}
+  }
+  /* часовой рядом по курсу: глушим его импульсом, пока не заметил */
+  if(t.cd<=0)for(const gd of guards){
+    if(gd.stun>0)continue;const q=Math.hypot(gd.x-t.x,gd.y-t.y);
+    if(q<200&&Math.abs(wrap(Math.atan2(gd.y-t.y,gd.x-t.x)-t.a))<.15&&clearLine(t.x,t.y,gd.x,gd.y)){fireGun(t);break}
   }
   t.iD=D;
   t.st+=dt;

@@ -34,6 +34,16 @@ shell='</script>\n<script>\n(function(){\n  var home='
 j=t.index(shell,i)
 js=rd('font.js')+rd('i18n/dict.js')+rd('i18n.js')+rd('nickwords.js')+rd('nickcheck.js')+rd('account.js')+rd('admin.js')+rd('net.js')
 t=t[:i]+a+js+t[j:]
+# версия игры сбоку: 1.<число коммитов>
+try:
+    nv=subprocess.run(['git','rev-list','--count','HEAD'],cwd=R,capture_output=True,text=True).stdout.strip() or '0'
+except Exception: nv='0'
+VER='v1.'+nv
+css3='#tw-ver{position:fixed;right:3px;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;font:700 11px/1 system-ui,sans-serif;color:#fff;opacity:.55;letter-spacing:1px;pointer-events:none;z-index:5;text-shadow:0 1px 0 rgba(0,0,0,.35)}\n'
+t=re.sub(r'#tw-ver\{[^\n]*\}\n','',t)
+t=t.replace('</style>\n</head>',css3+'</style>\n</head>',1)
+t=re.sub(r'<div id="tw-ver">[^<]*</div>\n','',t)
+t=t.replace('  <div class="logo">Танчики</div>','  <div id="tw-ver">'+VER+'</div>\n  <div class="logo">Танчики</div>',1)
 L=t.split('\n')
 k=[n for n,l in enumerate(L) if l.startswith('<script id="data">')][0]
 pre,post='<script id="data">window.GAMES=',';</script>'
