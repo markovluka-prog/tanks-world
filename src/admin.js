@@ -105,20 +105,21 @@
     if(!isAdmin())return;
     tab=t||tab;cur=null;
     TW.modal('<h2>&#128737; Админ-панель</h2><p>Загрузка…</p>',true);
-    (tab==='players'?loadPl():Promise.resolve()).then(renderAdmin).catch(function(e){
+    (tab!=='news'?loadPl():Promise.resolve()).then(renderAdmin).catch(function(e){
       TW.modal('<h2>&#128737; Админ-панель</h2><div class="adm-msg"><p>Сервер не ответил: '+esc(e.message||e)+'.<br>Если это первый запуск, выполни supabase/admin.sql в Supabase → SQL Editor.</p></div><div class="tw-row"><button class="tw-btn" data-a="close">Закрыть</button></div>',true);
     });
   }
   function tabs(){
     return'<div class="adm-tabs"><button class="tw-btn'+(tab==='players'?' on':'')+'" data-adm="tab" data-id="players">&#128101; Игроки ('+PL.length+')</button>'+
+      '<button class="tw-btn'+(tab==='all'?' on':'')+'" data-adm="tab" data-id="all">&#127873; Всем</button>'+
       '<button class="tw-btn'+(tab==='news'?' on':'')+'" data-adm="tab" data-id="news">&#128240; Новости</button></div>';
   }
   function renderAdmin(){
     var h='<h2>&#128737; Админ-панель</h2>'+tabs();
-    if(tab==='news')h+=newsHtml();else if(cur)h+=playerHtml(cur);else h+=listHtml();
+    if(tab==='news')h+=newsHtml();else if(tab==='all')h+=allHtml();else if(cur)h+=playerHtml(cur);else h+=listHtml();
     TW.modal(h+'<div class="tw-row" style="margin-top:8px"><button class="tw-btn" data-a="close">Закрыть</button></div>',true);
     var i=$('adm-q');if(i){i.value=q;i.oninput=function(){q=i.value;filter()}}
-    filter();
+    filter();fillAll();
   }
   function listHtml(){
     return'<input class="adm-search" id="adm-q" placeholder="Поиск по имени…" autocomplete="off">'+
@@ -155,6 +156,20 @@
     function f(){i.innerHTML=L[k.value].map(function(n,j){return'<option value="'+j+'">'+esc(n)+'</option>'}).join('')}
     k.onchange=f;f();
   }
+  function allHtml(){
+    var n=PL.filter(function(p){return!p.banned}).length,kinds=[['coins','Монеты'],['skin','Скин танка'],['bullet','Форма пули'],['trail','След'],['boom','Взрыв']];
+    return'<div class="adm-card"><h3>&#127873; Подарок всем игрокам ('+n+')</h3><p style="margin:0 0 8px">Получат все, кроме забаненных. Игрок заберёт подарок при следующем входе.</p>'+
+      '<div class="tw-row"><select id="adm-ak">'+kinds.map(function(k){return'<option value="'+k[0]+'">'+k[1]+'</option>'}).join('')+'</select>'+
+      '<input type="number" id="adm-av" value="100" step="10" min="1"><select id="adm-ai" style="display:none"></select>'+
+      '<button class="tw-btn green" data-adm="giveall">Подарить всем</button></div></div>'+
+      '<div class="adm-card"><h3>&#9993; Текст подарка (увидят игроки)</h3><input id="adm-an" maxlength="200" placeholder="Например: С Новым годом!" style="width:100%"></div>';
+  }
+  function fillAll(){
+    var k=$('adm-ak'),i=$('adm-ai'),v=$('adm-av');if(!k)return;
+    function f(){var c=k.value==='coins';v.style.display=c?'':'none';i.style.display=c?'none':'';
+      if(!c)i.innerHTML=TW.items()[k.value].map(function(n,j){return'<option value="'+j+'">'+esc(n)+'</option>'}).join('')}
+    k.onchange=f;f();
+  }
   function newsHtml(){
     return'<div class="adm-card"><h3>Новая новость</h3><input id="adm-nt" maxlength="120" placeholder="Заголовок" style="width:100%;margin-bottom:6px"><textarea id="adm-nb" maxlength="2000" placeholder="Текст"></textarea>'+
       '<div class="tw-row" style="margin-top:6px"><button class="tw-btn pri" data-adm="npost">Опубликовать</button></div></div>'+
@@ -186,6 +201,10 @@
     else if(a==='unl')run('admin_unlock',{p_uid:cur.uid,p_on:b.dataset.s==='1'},'Готово',b);
     else if(a==='gift'){var k=v('adm-gk'),i=+v('adm-gi'),nm=TW.items()[k][i],lab={skin:'скин',bullet:'форма пули',trail:'след',boom:'взрыв'}[k];
       run('admin_give',{p_uid:cur.uid,p_kind:k,p_val:i,p_note:'Подарок: '+lab+' «'+nm+'»'},'Подарок отправлен',b)}
+    else if(a==='giveall'){var ak=v('adm-ak'),av=ak==='coins'?Math.abs(parseInt(v('adm-av'),10)||0):+v('adm-ai');if(ak==='coins'&&!av)return;
+      var lab={coins:'+'+av+' монет',skin:'скин',bullet:'форма пули',trail:'след',boom:'взрыв'}[ak],nm=ak==='coins'?'':' «'+TW.items()[ak][av]+'»',txt=v('adm-an').trim();
+      if(!confirm('Подарить всем игрокам: '+lab+nm+'?'))return;
+      run('admin_give_all',{p_kind:ak,p_val:av,p_note:'Подарок для всех: '+lab+nm+(txt?'. '+txt:'')},'Подарок отправлен всем',b)}
     else if(a==='dm'){var t=v('adm-m').trim();if(!t)return;run('admin_dm',{p_uid:cur.uid,p_body:t},'Сообщение отправлено',b)}
     else if(a==='ban')run('admin_ban',{p_uid:cur.uid,p_on:b.dataset.s==='1',p_reason:v('adm-r')},b.dataset.s==='1'?'Забанен':'Разбанен',b);
     else if(a==='npost'){var t1=v('adm-nt').trim();if(!t1)return;run('admin_news_add',{p_title:t1,p_body:v('adm-nb').trim()},'Новость опубликована',b)}

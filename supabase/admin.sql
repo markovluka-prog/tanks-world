@@ -56,30 +56,57 @@ end $$;
 create or replace function public.inbox_read() returns void language sql security definer set search_path = public as
 $$ update public.inbox set read=true where uid=auth.uid() and not read $$;
 
-create or replace function public.admin_players() returns jsonb language plpgsql security definer set search_path = public as $$
+-- строка игрока создаётся из auth.users, если он ещё ни разу не заходил после запуска админки
+create or replace function public.ensure_player(p_uid uuid) returns void language sql security definer set search_path = public, auth as $$
+  insert into public.players(uid,name) select id, left(coalesce(raw_user_meta_data->>'name',''),24) from auth.users where id=p_uid
+  on conflict (uid) do nothing $$;
+
+-- все игроки игры (аккаунты вида p<hex>@players.tanks.game), даже те, кто ещё не заходил
+create or replace function public.admin_players() returns jsonb language plpgsql security definer set search_path = public, auth as $$
 begin
   if not public.is_admin() then raise exception 'forbidden'; end if;
-  return coalesce((select jsonb_agg(jsonb_build_object('uid',uid,'name',name,'coins',coins,'games',games,'wins',wins,
-    'seen',last_seen,'unlock',unlock_all,'banned',banned,'reason',ban_reason) order by last_seen desc) from public.players),'[]');
+  return coalesce((select jsonb_agg(x order by (x->>'seen') desc) from (
+    select jsonb_build_object('uid',u.id,'name',coalesce(nullif(p.name,''),u.raw_user_meta_data->>'name',''),'coins',coalesce(p.coins,0),
+      'games',coalesce(p.games,0),'wins',coalesce(p.wins,0),'seen',coalesce(p.last_seen,u.last_sign_in_at,u.created_at),
+      'unlock',coalesce(p.unlock_all,false),'banned',coalesce(p.banned,false),'reason',coalesce(p.ban_reason,'')) as x
+    from auth.users u left join public.players p on p.uid=u.id
+    where u.email like '%@players.tanks.game') t),'[]');
 end $$;
 
 create or replace function public.admin_give(p_uid uuid, p_kind text, p_val int, p_note text default '')
 returns void language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'forbidden'; end if;
+  perform public.ensure_player(p_uid);
   insert into public.grants(uid,kind,val) values (p_uid,p_kind,p_val);
   if coalesce(p_note,'')<>'' then insert into public.inbox(uid,body) values (p_uid,p_note); end if;
+end $$;
+
+-- подарок всем игрокам сразу
+create or replace function public.admin_give_all(p_kind text, p_val int, p_note text default '')
+returns int language plpgsql security definer set search_path = public, auth as $$
+declare n int;
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  insert into public.players(uid,name) select id, left(coalesce(raw_user_meta_data->>'name',''),24) from auth.users
+    where email like '%@players.tanks.game' on conflict (uid) do nothing;
+  insert into public.grants(uid,kind,val) select uid,p_kind,p_val from public.players where not banned;
+  get diagnostics n = row_count;
+  if coalesce(p_note,'')<>'' then insert into public.inbox(uid,body) select uid,p_note from public.players where not banned; end if;
+  return n;
 end $$;
 
 create or replace function public.admin_unlock(p_uid uuid, p_on boolean) returns void language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'forbidden'; end if;
+  perform public.ensure_player(p_uid);
   update public.players set unlock_all=p_on where uid=p_uid;
 end $$;
 
 create or replace function public.admin_dm(p_uid uuid, p_body text) returns void language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'forbidden'; end if;
+  perform public.ensure_player(p_uid);
   insert into public.inbox(uid,body) values (p_uid,left(p_body,1000));
 end $$;
 
@@ -89,6 +116,7 @@ returns void language plpgsql security definer set search_path = public, auth as
 begin
   if not public.is_admin() then raise exception 'forbidden'; end if;
   if coalesce((select (raw_app_meta_data->>'dev')::boolean from auth.users where id=p_uid),false) then raise exception 'admin'; end if;
+  perform public.ensure_player(p_uid);
   update public.players set banned=p_on, ban_reason=case when p_on then left(coalesce(p_reason,''),200) else '' end where uid=p_uid;
   update auth.users set banned_until = case when p_on then 'infinity'::timestamptz else null end where id=p_uid;
 end $$;
@@ -105,7 +133,8 @@ begin
   delete from public.news where id=p_id;
 end $$;
 
-revoke all on function public.me_sync(text,int,int,int), public.inbox_read(), public.admin_players(), public.admin_give(uuid,text,int,text),
+revoke all on function public.ensure_player(uuid) from public, anon, authenticated;
+revoke all on function public.me_sync(text,int,int,int), public.inbox_read(), public.admin_players(), public.admin_give(uuid,text,int,text), public.admin_give_all(text,int,text),
   public.admin_unlock(uuid,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint) from public, anon;
-grant execute on function public.me_sync(text,int,int,int), public.inbox_read(), public.admin_players(), public.admin_give(uuid,text,int,text),
+grant execute on function public.me_sync(text,int,int,int), public.inbox_read(), public.admin_players(), public.admin_give(uuid,text,int,text), public.admin_give_all(text,int,text),
   public.admin_unlock(uuid,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint) to authenticated;
