@@ -243,7 +243,7 @@
     });
   }
   function commit(){
-    code=S?encode(S):'';bar();
+    code=S?encode(S):'';bar();if(window.TWADM&&TWADM.touch)TWADM.touch();
     if(window.TWCG&&S)cgSave(code);
     if(S&&SESSION){dirty=true;clearTimeout(pushT);pushT=setTimeout(push,1200)}
   }

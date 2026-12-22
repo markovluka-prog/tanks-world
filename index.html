@@ -1052,7 +1052,7 @@ new Function('module','window',s)(typeof module!=='undefined'?module:undefined,g
     });
   }
   function commit(){
-    code=S?encode(S):'';bar();
+    code=S?encode(S):'';bar();if(window.TWADM&&TWADM.touch)TWADM.touch();
     if(window.TWCG&&S)cgSave(code);
     if(S&&SESSION){dirty=true;clearTimeout(pushT);pushT=setTimeout(push,1200)}
   }
@@ -1501,7 +1501,7 @@ new Function('module','window',s)(typeof module!=='undefined'?module:undefined,g
      Админ — аккаунт с app_metadata.dev (в account.js это S.dev). Не работает в версии CrazyGames. */
   if(window.TWCG||!window.TW||!TW.rpc)return;
   var $=function(id){return document.getElementById(id)},esc=TW.esc;
-  var D={news:[],inbox:[],unlock:false},first=true,timer=null,PL=[],cur=null,tab='players',q='',started=false;
+  var tt=null,D={news:[],inbox:[],unlock:false},first=true,timer=null,PL=[],cur=null,tab='players',q='',started=false;
   var SEEN='tw_news_seen';
   var seenId=function(){try{return+localStorage.getItem(SEEN)||0}catch(e){return 0}};
   var setSeen=function(n){try{localStorage.setItem(SEEN,String(n))}catch(e){}};
@@ -1625,7 +1625,7 @@ new Function('module','window',s)(typeof module!=='undefined'?module:undefined,g
         var on=ago(p.seen)==='в сети';
         return'<button class="adm-p" data-adm="open" data-id="'+p.uid+'" data-n="'+esc(p.name.toLowerCase())+'"><span class="adm-on'+(on?' y':'')+'"></span><b>'+esc(p.name||'—')+'</b>'+
           (p.banned?'<span class="adm-tag r">бан</span>':'')+(p.unlock?'<span class="adm-tag g">всё открыто</span>':'')+
-          '<small><i class="coin"></i>'+p.coins+' · '+ago(p.seen)+'</small></button>'}).join(''):'<p>Игроков в базе пока нет: они появятся после следующего входа в игру.</p>')+'</div>';
+          '<small><i class="coin"></i>'+(p.synced?p.coins:'—')+' · '+ago(p.seen)+'</small></button>'}).join(''):'<p>Игроков в базе пока нет: они появятся после следующего входа в игру.</p>')+'</div>';
   }
   function filter(){
     var l=$('adm-l');if(!l)return;var s=q.trim().toLowerCase();
@@ -1635,7 +1635,7 @@ new Function('module','window',s)(typeof module!=='undefined'?module:undefined,g
     var it=TW.items(),kinds=[['skin','Скин танка'],['bullet','Форма пули'],['trail','След'],['boom','Взрыв']];
     return'<button class="tw-btn" data-adm="back">&larr; К списку</button>'+
       '<div class="tw-hero" style="margin-top:8px"><div><div class="n">'+esc(p.name)+(p.banned?' <span class="adm-tag r">бан</span>':'')+'</div><small>'+ago(p.seen)+'</small></div></div>'+
-      '<div class="adm-stat"><div><b>'+p.coins+'</b>монет</div><div><b>'+p.games+'</b>игр</div><div><b>'+p.wins+'</b>побед</div></div>'+
+      '<div class="adm-stat"><div><b>'+(p.synced?p.coins:'—')+'</b>монет</div><div><b>'+(p.synced?p.games:'—')+'</b>игр</div><div><b>'+(p.synced?p.wins:'—')+'</b>побед</div></div>'+
       '<div class="adm-card"><h3>&#128273; Войти как этот игрок</h3><div class="tw-row"><span style="flex:1;min-width:150px;font-size:13px">Откроется новая вкладка с его аккаунтом. Твой вход в этой вкладке не изменится.</span><button class="tw-btn blue" data-adm="imp">Открыть аккаунт</button></div></div>'+
       '<div class="adm-card"><h3>&#128176; Монеты</h3><div class="tw-row"><input type="number" id="adm-c" value="100" step="10">'+
         '<button class="tw-btn green" data-adm="coins" data-s="1">Выдать</button><button class="tw-btn red" data-adm="coins" data-s="-1">Забрать</button></div></div>'+
@@ -1723,11 +1723,13 @@ new Function('module','window',s)(typeof module!=='undefined'?module:undefined,g
 
   window.TWADM={
     login:function(){
-      first=true;D={news:[],inbox:[],unlock:false};bell();
+      first=true;started=true;D={news:[],inbox:[],unlock:false};bell();
       setTimeout(sync,600);
       if(!timer)timer=setInterval(sync,60000);
     },
-    logout:function(){clearInterval(timer);timer=null;D={news:[],inbox:[],unlock:false};var b=$('tw-news'),a=$('tw-adm');if(b)b.remove();if(a)a.remove()}
+    /* после каждого изменения прогресса: через 4 с отправляем свежие монеты и статистику на сервер */
+    touch:function(){if(!started||!TW.S())return;clearTimeout(tt);tt=setTimeout(sync,4000)},
+    logout:function(){clearInterval(timer);clearTimeout(tt);timer=null;started=false;D={news:[],inbox:[],unlock:false};var b=$('tw-news'),a=$('tw-adm');if(b)b.remove();if(a)a.remove()}
   };
 })();
 /* Онлайн: Supabase Realtime (каналы broadcast + presence), без своих таблиц.

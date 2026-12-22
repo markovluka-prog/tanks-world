@@ -70,7 +70,7 @@ begin
   return coalesce((select jsonb_agg(x order by (x->>'seen') desc) from (
     select jsonb_build_object('uid',u.id,'name',coalesce(nullif(p.name,''),u.raw_user_meta_data->>'name',''),'coins',coalesce(p.coins,0),
       'games',coalesce(p.games,0),'wins',coalesce(p.wins,0),'seen',coalesce(p.last_seen,u.last_sign_in_at,u.created_at),
-      'unlock',coalesce(p.unlock_all,false),'banned',coalesce(p.banned,false),'reason',coalesce(p.ban_reason,'')) as x
+      'synced',p.uid is not null,'unlock',coalesce(p.unlock_all,false),'banned',coalesce(p.banned,false),'reason',coalesce(p.ban_reason,'')) as x
     from auth.users u left join public.players p on p.uid=u.id
     where u.email like '%@players.tanks.game') t),'[]');
 end $$;
