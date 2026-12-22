@@ -285,7 +285,9 @@
     allow:function(g){return allowG===g},
     leave:function(){leaveRoom()},
     opened:function(g){curG=g},
-    friendsHtml:friendsHtml
+    friendsHtml:friendsHtml,
+    /* кто сейчас в сети: id -> {n, g (игра)} */
+    who:function(){return lobby}
   };
   setInterval(syncLobby,2000);setTimeout(syncLobby,300);
 })();

@@ -28,7 +28,9 @@
    '.adm-h{display:flex;align-items:center;gap:8px;margin:12px 0 2px;font-size:17px;font-weight:800}.adm-stat{display:flex;gap:8px;margin:6px 0}.adm-stat div{flex:1;background:#fff;border:2px solid #d9c48e;border-radius:10px;padding:6px;text-align:center;font-size:12px}.adm-stat b{display:block;font-size:18px}';
   document.head.appendChild(css);
 
-  function ago(t){var s=(Date.now()-new Date(t))/1e3;if(s<180)return'в сети';if(s<3600)return Math.round(s/60)+' мин назад';if(s<86400)return Math.round(s/3600)+' ч назад';return Math.round(s/86400)+' дн назад'}
+  /* «в сети» только по живому присутствию в лобби (как у игроков в игре); время из базы бывает старым или от входа админа */
+  function live(uid){var w=window.TWNET&&TWNET.who?TWNET.who():{},x=w[uid];return x?(x.g?'играет: '+esc(TW.gname(x.g)):'в сети'):''}
+  function ago(t){var s=(Date.now()-new Date(t))/1e3;if(s<180)return'только что';if(s<3600)return Math.round(s/60)+' мин назад';if(s<86400)return Math.round(s/3600)+' ч назад';return Math.round(s/86400)+' дн назад'}
   function when(t){var d=new Date(t);return d.toLocaleDateString('ru-RU',{day:'numeric',month:'long'})+', '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
   function isAdmin(){var S=TW.S();return!!(S&&S.dev)}
 
@@ -129,10 +131,10 @@
   function listHtml(){
     return'<input class="adm-search" id="adm-q" placeholder="Поиск по имени…" autocomplete="off">'+
       '<div class="adm-list" id="adm-l">'+(PL.length?PL.map(function(p){
-        var on=ago(p.seen)==='в сети';
+        var lv=live(p.uid),on=!!lv;
         return'<button class="adm-p" data-adm="open" data-id="'+p.uid+'" data-n="'+esc(p.name.toLowerCase())+'"><span class="adm-on'+(on?' y':'')+'"></span><b>'+esc(p.name||'—')+'</b>'+
           (p.banned?'<span class="adm-tag r">бан</span>':'')+(p.unlock?'<span class="adm-tag g">всё открыто</span>':'')+
-          '<small><i class="coin"></i>'+(p.synced?p.coins:'—')+' · '+ago(p.seen)+'</small></button>'}).join(''):'<p>Игроков в базе пока нет: они появятся после следующего входа в игру.</p>')+'</div>';
+          '<small><i class="coin"></i>'+(p.synced?p.coins:'—')+' · '+(lv||ago(p.seen))+'</small></button>'}).join(''):'<p>Игроков в базе пока нет: они появятся после следующего входа в игру.</p>')+'</div>';
   }
   function filter(){
     var l=$('adm-l');if(!l)return;var s=q.trim().toLowerCase();
@@ -141,7 +143,7 @@
   function playerHtml(p){
     var it=TW.items(),kinds=[['skin','Скин танка'],['bullet','Форма пули'],['trail','След'],['boom','Взрыв']];
     return'<button class="tw-btn" data-adm="back">&larr; К списку</button>'+
-      '<div class="tw-hero" style="margin-top:8px"><div><div class="n">'+esc(p.name)+(p.banned?' <span class="adm-tag r">бан</span>':'')+'</div><small>'+ago(p.seen)+'</small></div></div>'+
+      '<div class="tw-hero" style="margin-top:8px"><div><div class="n">'+esc(p.name)+(p.banned?' <span class="adm-tag r">бан</span>':'')+'</div><small>'+(live(p.uid)||ago(p.seen))+'</small></div></div>'+
       '<div class="adm-stat"><div><b>'+(p.synced?p.coins:'—')+'</b>монет</div><div><b>'+(p.synced?p.games:'—')+'</b>игр</div><div><b>'+(p.synced?p.wins:'—')+'</b>побед</div></div>'+
       '<div class="adm-card"><h3>&#128273; Войти как этот игрок</h3><div class="tw-row"><span style="flex:1;min-width:150px;font-size:13px">Откроется новая вкладка с его аккаунтом. Твой вход в этой вкладке не изменится.</span><button class="tw-btn blue" data-adm="imp">Открыть аккаунт</button></div></div>'+
       '<div class="adm-card"><h3>&#128176; Монеты</h3><div class="tw-row"><input type="number" id="adm-c" value="100" step="10">'+
