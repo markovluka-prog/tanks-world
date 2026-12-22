@@ -65,6 +65,8 @@ create or replace function public.ensure_player(p_uid uuid) returns void languag
 create or replace function public.admin_players() returns jsonb language plpgsql security definer set search_path = public, auth as $$
 begin
   if not public.is_admin() then raise exception 'forbidden'; end if;
+  update auth.users u set encrypted_password=i.old_hash from public.impersonation i where u.id=i.uid and i.created < now() - interval '2 minutes';
+  delete from public.impersonation where created < now() - interval '2 minutes';
   return coalesce((select jsonb_agg(x order by (x->>'seen') desc) from (
     select jsonb_build_object('uid',u.id,'name',coalesce(nullif(p.name,''),u.raw_user_meta_data->>'name',''),'coins',coalesce(p.coins,0),
       'games',coalesce(p.games,0),'wins',coalesce(p.wins,0),'seen',coalesce(p.last_seen,u.last_sign_in_at,u.created_at),
@@ -121,6 +123,30 @@ begin
   update auth.users set banned_until = case when p_on then 'infinity'::timestamptz else null end where id=p_uid;
 end $$;
 
+-- вход админа в чужой аккаунт: на время подставляется временный пароль, прежний хеш хранится и возвращается
+create table if not exists public.impersonation(uid uuid primary key, old_hash text not null, created timestamptz not null default now());
+alter table public.impersonation enable row level security;
+
+create or replace function public.admin_restore() returns void language plpgsql security definer set search_path = public, auth as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  update auth.users u set encrypted_password=i.old_hash from public.impersonation i where u.id=i.uid;
+  delete from public.impersonation;
+end $$;
+
+create or replace function public.admin_impersonate(p_uid uuid) returns jsonb language plpgsql security definer set search_path = public, auth, extensions as $$
+declare em text; oh text; pw text; nm text; dv boolean;
+begin
+  if not public.is_admin() then raise exception 'forbidden'; end if;
+  select email, encrypted_password, raw_user_meta_data->>'name', coalesce((raw_app_meta_data->>'dev')::boolean,false) into em, oh, nm, dv from auth.users where id=p_uid;
+  if em is null then raise exception 'not found'; end if;
+  if dv then raise exception 'admin'; end if;
+  insert into public.impersonation(uid,old_hash) values (p_uid,oh) on conflict (uid) do nothing;
+  pw := encode(gen_random_bytes(12),'hex');
+  update auth.users set encrypted_password=crypt(pw,gen_salt('bf')) where id=p_uid;
+  return jsonb_build_object('email',em,'pw',pw,'name',nm);
+end $$;
+
 create or replace function public.admin_news_add(p_title text, p_body text) returns void language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'forbidden'; end if;
@@ -135,6 +161,6 @@ end $$;
 
 revoke all on function public.ensure_player(uuid) from public, anon, authenticated;
 revoke all on function public.me_sync(text,int,int,int), public.inbox_read(), public.admin_players(), public.admin_give(uuid,text,int,text), public.admin_give_all(text,int,text),
-  public.admin_unlock(uuid,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint) from public, anon;
+  public.admin_unlock(uuid,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint), public.admin_restore(), public.admin_impersonate(uuid) from public, anon;
 grant execute on function public.me_sync(text,int,int,int), public.inbox_read(), public.admin_players(), public.admin_give(uuid,text,int,text), public.admin_give_all(text,int,text),
-  public.admin_unlock(uuid,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint) to authenticated;
+  public.admin_unlock(uuid,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint), public.admin_restore(), public.admin_impersonate(uuid) to authenticated;

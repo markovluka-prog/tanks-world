@@ -152,7 +152,10 @@
   var SB_URL='https://cxhpcmgtvuhxhqhjryth.supabase.co',SB_KEY='sb_publishable_yX0EWf3P33twsEOIH3gtfQ_eLynPpj-';
   var SESSION=null,REM=false,pushT=null,refreshT=null,dirty=false;
   function ck(n){var m=document.cookie.match(new RegExp('(?:^|;\\s*)'+n+'=([^;]*)'));return m&&m[1]?decodeURIComponent(m[1]):null}
-  function setCk(n,v,keep){try{document.cookie=n+'='+(v?encodeURIComponent(v):'')+';path=/;SameSite=Strict'+(v?(keep?';max-age='+400*864e2:''):';max-age=0')}catch(e){}}
+  /* вкладка админа «войти как игрок»: cookie не трогаем, чтобы не сбить вход админа в других вкладках */
+  var IMP=/^#imp=/.test(location.hash)?decodeURIComponent(location.hash.slice(5)).split('|'):null;
+  if(IMP)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  function setCk(n,v,keep){if(IMP)return;try{document.cookie=n+'='+(v?encodeURIComponent(v):'')+';path=/;SameSite=Strict'+(v?(keep?';max-age='+400*864e2:''):';max-age=0')}catch(e){}}
   function api(path,o){
     o=o||{};var h={apikey:SB_KEY,'Content-Type':'application/json'};
     if(o.auth&&SESSION)h.Authorization='Bearer '+SESSION.access_token;
@@ -665,6 +668,15 @@
     }
     /* старые локальные данные прошлых версий больше не нужны */
     document.cookie.split(/;\s*/).map(function(c){return c.split('=')[0]}).forEach(function(n){if(/^tw_(a_[0-9a-f]+|save|key|code)$/.test(n))setCk(n,null)});
+    if(IMP&&IMP.length===2){
+      modal('<h2>Вход…</h2><p>Входим в аккаунт игрока.</p>',false,true);
+      api('/auth/v1/token?grant_type=password',{body:{email:IMP[0],password:IMP[1]}}).then(function(d){
+        signedIn(d,false);document.title='[админ] '+nameOf(S);
+        var bn=document.createElement('div');bn.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99;background:#d24a3f;color:#fff;text-align:center;font:800 14px sans-serif;padding:5px';
+        bn.textContent='Админ-режим: вы вошли как '+nameOf(S)+'. Закройте вкладку, когда закончите.';document.body.appendChild(bn);
+      }).catch(function(e){modal('<h2>Не удалось войти</h2><p>'+esc(authErr(e))+'</p>')});
+      return;
+    }
     if(!ck('tw_rt'))return showWelcome();
     modal('<h2>Вход…</h2><p>Подключаемся к серверу.</p>',false,true);
     refresh().then(function(d){S=fromUser(d.user);code=encode(S);bar();mustPick=false;closeModal();migrateName(d.user);if(window.TWADM)TWADM.login()})

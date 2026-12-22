@@ -138,6 +138,7 @@
     return'<button class="tw-btn" data-adm="back">&larr; К списку</button>'+
       '<div class="tw-hero" style="margin-top:8px"><div><div class="n">'+esc(p.name)+(p.banned?' <span class="adm-tag r">бан</span>':'')+'</div><small>'+ago(p.seen)+'</small></div></div>'+
       '<div class="adm-stat"><div><b>'+p.coins+'</b>монет</div><div><b>'+p.games+'</b>игр</div><div><b>'+p.wins+'</b>побед</div></div>'+
+      '<div class="adm-card"><h3>&#128273; Войти как этот игрок</h3><div class="tw-row"><span style="flex:1;min-width:150px;font-size:13px">Откроется новая вкладка с его аккаунтом. Твой вход в этой вкладке не изменится.</span><button class="tw-btn blue" data-adm="imp">Открыть аккаунт</button></div></div>'+
       '<div class="adm-card"><h3>&#128176; Монеты</h3><div class="tw-row"><input type="number" id="adm-c" value="100" step="10">'+
         '<button class="tw-btn green" data-adm="coins" data-s="1">Выдать</button><button class="tw-btn red" data-adm="coins" data-s="-1">Забрать</button></div></div>'+
       '<div class="adm-card"><h3>&#127381; Открыть все игры и весь магазин</h3><div class="tw-row"><span>Сейчас: <b>'+(p.unlock?'открыто':'закрыто')+'</b></span>'+
@@ -196,6 +197,17 @@
     if(a==='tab'){tab=id;cur=null;openAdmin(id)}
     else if(a==='open'){cur=PL.filter(function(p){return p.uid===id})[0];renderAdmin();fillItems()}
     else if(a==='back'){cur=null;renderAdmin()}
+    else if(a==='imp'){
+      if(BUSY)return;BUSY=true;b.disabled=true;
+      var w=window.open('about:blank','_blank');   /* вкладку открываем сразу, до ответа сервера, иначе её заблокирует браузер */
+      TW.rpc('admin_impersonate',{p_uid:cur.uid}).then(function(r){
+        BUSY=false;b.disabled=false;
+        var url=location.origin+location.pathname+'#imp='+encodeURIComponent(r.email+'|'+r.pw);
+        if(w)w.location.href=url;else location.href=url;
+        TW.toast('Открываю аккаунт: '+esc(r.name||''));
+        setTimeout(function(){TW.rpc('admin_restore').catch(function(){})},25000);
+      }).catch(function(e){BUSY=false;b.disabled=false;if(w)w.close();TW.toast('Ошибка: '+esc(e.message||e))});
+    }
     else if(a==='coins'){var n=Math.abs(parseInt(v('adm-c'),10)||0)*(+b.dataset.s);if(!n)return;
       run('admin_give',{p_uid:cur.uid,p_kind:'coins',p_val:n,p_note:n>0?'Подарок: +'+n+' монет':''},'Готово: '+(n>0?'+':'')+n,b)}
     else if(a==='unl')run('admin_unlock',{p_uid:cur.uid,p_on:b.dataset.s==='1'},'Готово',b);
