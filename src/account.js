@@ -297,6 +297,9 @@
     /* для админ-окна и новостей (admin.js) */
     S:function(){return S},decode:decode,esc:esc,refresh:function(){bar()},commit:commit,logout:function(){act('logout')},
     rpc:function(fn,body){return SESSION?api('/rest/v1/rpc/'+fn,{auth:true,body:body||{}}).catch(function(e){if(e.status===401)return refresh().then(function(){return api('/rest/v1/rpc/'+fn,{auth:true,body:body||{}})});throw e}):Promise.reject(new Error('нет сессии'))},
+    /* как в магазине: название, цена и картинка каждого предмета (для выбора подарка в админке) */
+    shop:function(){var bs=S?S.bs:0;function m(L,f){return L.map(function(x,i){return{n:x.n,price:x.price,pic:f(x,i)}})}
+      return{skin:m(SK,function(x){return tankSvg(x)}),bullet:m(BS,function(x,i){return shotSvg(i,0)}),trail:m(BT,function(x,i){return shotSvg(bs,i)}),boom:m(BX,function(x,i){return boomSvg(i)})}},
     items:function(){var n=function(L){return L.map(function(x){return x.n})};return{skin:n(SK),bullet:n(BS),trail:n(BT),boom:n(BX)}},
     own:function(kind,i){var F={skin:'owned',bullet:'ob',trail:'ot',boom:'oe'}[kind];if(F&&i>=0)S[F]|=1<<i},
     allOwned:function(){S.owned=(1<<SK.length)-1;S.ob=(1<<BS.length)-1;S.ot=(1<<BT.length)-1;S.oe=(1<<BX.length)-1},
