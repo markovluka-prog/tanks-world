@@ -65,9 +65,10 @@
         if(g.kind==='coins')S.coins=Math.max(0,S.coins+g.val);else TW.own(g.kind,g.val);
         gifts.push(g);
       });
-      var ua=!!r.unlock;
-      if(ua&&!S.ua){S.ua=1;TW.allOwned();gifts.push({})}
-      else if(!ua&&S.ua){S.ua=0;gifts.push({})}
+      var ua=!!r.ug,us=!!r.us;   /* все игры / весь магазин */
+      if(ua!==!!S.ua){S.ua=ua?1:0;gifts.push({})}
+      if(us&&!S.us){S.us=1;TW.allOwned();gifts.push({})}
+      else if(!us&&S.us){S.us=0}
       if(gifts.length){TW.commit();TW.refresh()}
       var oldIds={};D.inbox.forEach(function(m){oldIds[m.id]=1});
       var fresh=(r.inbox||[]).some(function(m){return!m.read&&!oldIds[m.id]});
@@ -133,7 +134,7 @@
       '<div class="adm-list" id="adm-l">'+(PL.length?PL.map(function(p){
         var lv=live(p.uid),on=!!lv;
         return'<button class="adm-p" data-adm="open" data-id="'+p.uid+'" data-n="'+esc(p.name.toLowerCase())+'"><span class="adm-on'+(on?' y':'')+'"></span><b>'+esc(p.name||'—')+'</b>'+
-          (p.banned?'<span class="adm-tag r">бан</span>':'')+(p.unlock?'<span class="adm-tag g">всё открыто</span>':'')+(p.unread?'<span class="adm-tag" title="Есть непрочитанные сообщения">&#9993; '+p.unread+'</span>':'')+
+          (p.banned?'<span class="adm-tag r">бан</span>':'')+(p.ug?'<span class="adm-tag g">все игры</span>':'')+(p.us?'<span class="adm-tag g">магазин</span>':'')+(p.unread?'<span class="adm-tag" title="Есть непрочитанные сообщения">&#9993; '+p.unread+'</span>':'')+
           '<small><i class="coin"></i>'+(p.synced?p.coins:'—')+' · '+(lv||ago(p.seen))+'</small></button>'}).join(''):'<p>Игроков в базе пока нет: они появятся после следующего входа в игру.</p>')+'</div>';
   }
   function filter(){
@@ -148,8 +149,12 @@
       '<div class="adm-card"><h3>&#128273; Войти как этот игрок</h3><div class="tw-row"><span style="flex:1;min-width:150px;font-size:13px">Откроется новая вкладка с его аккаунтом. Твой вход в этой вкладке не изменится.</span><button class="tw-btn blue" data-adm="imp">Открыть аккаунт</button></div></div>'+
       '<div class="adm-card"><h3>&#128176; Монеты</h3><div class="tw-row"><input type="number" id="adm-c" value="100" step="10">'+
         '<button class="tw-btn green" data-adm="coins" data-s="1">Выдать</button><button class="tw-btn red" data-adm="coins" data-s="-1">Забрать</button></div></div>'+
-      '<div class="adm-card"><h3>&#127381; Открыть все игры и весь магазин</h3><div class="tw-row"><span>Сейчас: <b>'+(p.unlock?'открыто':'закрыто')+'</b></span>'+
-        '<button class="tw-btn '+(p.unlock?'red':'green')+'" data-adm="unl" data-s="'+(p.unlock?0:1)+'">'+(p.unlock?'Закрыть':'Открыть всё')+'</button></div></div>'+
+      '<div class="adm-card"><h3>&#127381; Доступ</h3>'+
+        '<div class="tw-row" style="margin-bottom:6px"><span style="flex:1;min-width:130px">Все игры: <b>'+(p.ug?'открыты':'закрыты')+'</b></span>'+
+          '<button class="tw-btn '+(p.ug?'red':'green')+'" data-adm="unl" data-w="g">'+(p.ug?'Закрыть игры':'Открыть все игры')+'</button></div>'+
+        '<div class="tw-row"><span style="flex:1;min-width:130px">Весь магазин: <b>'+(p.us?'открыт':'закрыт')+'</b></span>'+
+          '<button class="tw-btn '+(p.us?'red':'green')+'" data-adm="unl" data-w="s">'+(p.us?'Закрыть магазин':'Открыть весь магазин')+'</button></div>'+
+        '<div class="tw-row" style="margin-top:8px"><button class="tw-btn blue" data-adm="unl" data-w="a">Открыть и игры, и магазин</button></div></div>'+
       '<div class="adm-card"><h3>&#127873; Подарок из магазина</h3>'+picker('p')+'<div class="tw-row" style="margin-top:8px"><button class="tw-btn blue" data-adm="gift">Подарить</button></div></div>'+
       '<div class="adm-card"><h3>&#9993; Личное сообщение</h3><textarea id="adm-m" maxlength="1000" placeholder="Текст сообщения…"></textarea>'+
         '<div class="tw-row" style="margin-top:6px"><button class="tw-btn pri" data-adm="dm">Отправить</button></div>'+msgsHtml(p)+'</div>'+
@@ -225,7 +230,8 @@
     }
     else if(a==='coins'){var n=Math.abs(parseInt(v('adm-c'),10)||0)*(+b.dataset.s);if(!n)return;
       run('admin_give',{p_uid:cur.uid,p_kind:'coins',p_val:n,p_note:n>0?'Подарок: +'+n+' монет':''},'Готово: '+(n>0?'+':'')+n,b)}
-    else if(a==='unl')run('admin_unlock',{p_uid:cur.uid,p_on:b.dataset.s==='1'},'Готово',b);
+    else if(a==='unl'){var w=b.dataset.w,ng=w==='g'?!cur.ug:w==='a'?true:!!cur.ug,ns=w==='s'?!cur.us:w==='a'?true:!!cur.us;
+      run('admin_unlock',{p_uid:cur.uid,p_games:ng,p_shop:ns},'Готово',b)}
     else if(a==='gk'){G.k=id;G.i=-1;redraw()}
     else if(a==='pick'){G.i=+id;redraw()}
     else if(a==='gift'){if(G.i<0)return TW.toast('Выбери подарок из списка');var nm=TW.items()[G.k][G.i];

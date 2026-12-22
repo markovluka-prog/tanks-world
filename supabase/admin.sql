@@ -7,7 +7,7 @@ create table if not exists public.players(
   name text not null default '',
   coins int not null default 0, games int not null default 0, wins int not null default 0,
   last_seen timestamptz not null default now(),
-  unlock_all boolean not null default false,
+  unlock_all boolean not null default false, unlock_games boolean not null default false, unlock_shop boolean not null default false,
   banned boolean not null default false, ban_reason text not null default ''
 );
 create table if not exists public.grants(
@@ -24,6 +24,10 @@ create table if not exists public.inbox(
 create table if not exists public.news(
   id bigserial primary key, title text not null, body text not null default '', created timestamptz not null default now()
 );
+-- для старых установок: отдельные «все игры» и «весь магазин»; прежний «открыть всё» переносим в оба и гасим
+alter table public.players add column if not exists unlock_games boolean not null default false;
+alter table public.players add column if not exists unlock_shop boolean not null default false;
+update public.players set unlock_games=true, unlock_shop=true, unlock_all=false where unlock_all;
 alter table public.players enable row level security;
 alter table public.grants enable row level security;
 alter table public.inbox enable row level security;
@@ -50,7 +54,7 @@ begin
     from (select * from public.inbox where uid=me order by id desc limit 30) i;
   select coalesce(jsonb_agg(jsonb_build_object('id',id,'title',title,'body',body,'at',created) order by id desc),'[]') into n
     from (select * from public.news order by id desc limit 20) x;
-  return jsonb_build_object('banned',false,'unlock',pl.unlock_all,'grants',g,'inbox',m,'news',n);
+  return jsonb_build_object('banned',false,'ug',pl.unlock_games,'us',pl.unlock_shop,'grants',g,'inbox',m,'news',n);
 end $$;
 
 create or replace function public.inbox_read() returns void language sql security definer set search_path = public as
@@ -71,7 +75,7 @@ begin
   return coalesce((select jsonb_agg(x order by (x->>'seen') desc) from (
     select jsonb_build_object('uid',u.id,'name',coalesce(nullif(p.name,''),u.raw_user_meta_data->>'name',''),'coins',coalesce(p.coins,0),
       'games',coalesce(p.games,0),'wins',coalesce(p.wins,0),'seen',greatest(p.last_seen,u.updated_at,u.last_sign_in_at,u.created_at),'tw',u.raw_user_meta_data->>'tw',
-      'synced',p.uid is not null,'unread',(select count(*) from public.inbox i where i.uid=u.id and not i.read),'unlock',coalesce(p.unlock_all,false),'banned',coalesce(p.banned,false),'reason',coalesce(p.ban_reason,'')) as x
+      'synced',p.uid is not null,'unread',(select count(*) from public.inbox i where i.uid=u.id and not i.read),'ug',coalesce(p.unlock_games,false),'us',coalesce(p.unlock_shop,false),'banned',coalesce(p.banned,false),'reason',coalesce(p.ban_reason,'')) as x
     from auth.users u left join public.players p on p.uid=u.id
     where u.email like '%@players.tanks.game') t),'[]');
 end $$;
@@ -107,11 +111,12 @@ begin
   return n;
 end $$;
 
-create or replace function public.admin_unlock(p_uid uuid, p_on boolean) returns void language plpgsql security definer set search_path = public as $$
+drop function if exists public.admin_unlock(uuid,boolean);
+create or replace function public.admin_unlock(p_uid uuid, p_games boolean, p_shop boolean) returns void language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'forbidden'; end if;
   perform public.ensure_player(p_uid);
-  update public.players set unlock_all=p_on where uid=p_uid;
+  update public.players set unlock_games=p_games, unlock_shop=p_shop where uid=p_uid;
 end $$;
 
 create or replace function public.admin_dm(p_uid uuid, p_body text) returns void language plpgsql security definer set search_path = public as $$
@@ -170,6 +175,6 @@ end $$;
 
 revoke all on function public.ensure_player(uuid) from public, anon, authenticated;
 revoke all on function public.me_sync(text,int,int,int), public.inbox_read(), public.admin_players(), public.admin_give(uuid,text,int,text), public.admin_give_all(text,int,text),
-  public.admin_unlock(uuid,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint), public.admin_restore(), public.admin_impersonate(uuid), public.admin_inbox(uuid) from public, anon;
+  public.admin_unlock(uuid,boolean,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint), public.admin_restore(), public.admin_impersonate(uuid), public.admin_inbox(uuid) from public, anon;
 grant execute on function public.me_sync(text,int,int,int), public.inbox_read(), public.admin_players(), public.admin_give(uuid,text,int,text), public.admin_give_all(text,int,text),
-  public.admin_unlock(uuid,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint), public.admin_restore(), public.admin_impersonate(uuid), public.admin_inbox(uuid) to authenticated;
+  public.admin_unlock(uuid,boolean,boolean), public.admin_dm(uuid,text), public.admin_ban(uuid,boolean,text), public.admin_news_add(text,text), public.admin_news_del(bigint), public.admin_restore(), public.admin_impersonate(uuid), public.admin_inbox(uuid) to authenticated;

@@ -1,0 +1,99 @@
+. Закройте вкладку, когда закончите.	. Close the tab when you are done.	。完成后请关闭此标签页。	. Cierra la pestaña cuando termines.	. Schließe den Tab, wenn du fertig bist.	. Ferme l'onglet quand tu as fini.
+[админ]	[admin]	[管理员]	[admin]	[Admin]	[admin]
+Админ	Admin	管理员	Admin	Admin	Admin
+Админ-панель	Admin panel	管理面板	Panel de administración	Admin-Panel	Panneau d'administration
+Админ-режим: вы вошли как	Admin mode: you are signed in as	管理员模式：你已登录为	Modo admin: has iniciado sesión como	Admin-Modus: du bist angemeldet als	Mode admin : vous êtes connecté en tant que
+Администратор заблокировал этот аккаунт.	An administrator has blocked this account.	管理员已封禁此账号。	Un administrador ha bloqueado esta cuenta.	Ein Administrator hat dieses Konto gesperrt.	Un administrateur a bloqué ce compte.
+Аккаунт заблокирован	Account blocked	账号已被封禁	Cuenta bloqueada	Konto gesperrt	Compte bloqué
+Бан	Ban	封禁	Bloqueo	Sperre	Bannissement
+Блокировка	Blocking	封禁操作	Bloquear	Sperren	Bloquer
+Весь магазин:	Whole shop:	整个商店：	Toda la tienda:	Ganzer Shop:	Toute la boutique :
+Взрыв	Explosion	爆炸	Explosión	Explosion	Explosion
+Войти как этот игрок	Sign in as this player	以此玩家身份登录	Entrar como este jugador	Als dieser Spieler anmelden	Se connecter comme ce joueur
+Все игры:	All games:	所有游戏：	Todos los juegos:	Alle Spiele:	Tous les jeux :
+Всем	Everyone	全体	Todos	Alle	Tous
+Входим в аккаунт игрока.	Signing in to the player's account.	正在登录玩家账号。	Entrando en la cuenta del jugador.	Wir melden uns im Konto des Spielers an.	Connexion au compte du joueur.
+Выбери подарок из списка	Pick a gift from the list	请从列表中选择礼物	Elige un regalo de la lista	Wähle ein Geschenk aus der Liste	Choisis un cadeau dans la liste
+Выдать	Give	发放	Dar	Geben	Donner
+Готово:	Done:	完成：	Hecho:	Fertig:	Terminé :
+Доступ	Access	权限	Acceso	Zugriff	Accès
+Если это первый запуск, выполни supabase/admin.sql в Supabase → SQL Editor.	If this is the first launch, run supabase/admin.sql in Supabase → SQL Editor.	如果是首次运行，请在 Supabase → SQL Editor 中执行 supabase/admin.sql。	Si es el primer inicio, ejecuta supabase/admin.sql en Supabase → SQL Editor.	Beim ersten Start führe supabase/admin.sql in Supabase → SQL Editor aus.	Au premier lancement, exécute supabase/admin.sql dans Supabase → SQL Editor.
+Есть непрочитанные сообщения	Has unread messages	有未读消息	Tiene mensajes sin leer	Hat ungelesene Nachrichten	A des messages non lus
+Забанен	Banned	已封禁	Bloqueado	Gesperrt	Banni
+Забанить	Ban	封禁	Bloquear	Sperren	Bannir
+Забрать	Take away	扣除	Quitar	Abziehen	Retirer
+Заголовок	Title	标题	Título	Titel	Titre
+Закрыть игры	Close games	关闭游戏	Cerrar juegos	Spiele sperren	Fermer les jeux
+Закрыть магазин	Close shop	关闭商店	Cerrar tienda	Shop sperren	Fermer la boutique
+Игроки (	Players (	玩家（	Jugadores (	Spieler (	Joueurs (
+Игроков в базе пока нет: они появятся после следующего входа в игру.	No players in the database yet: they appear after their next sign-in.	数据库中暂无玩家：他们下次登录后会出现。	Aún no hay jugadores en la base: aparecerán tras su próximo inicio de sesión.	Noch keine Spieler in der Datenbank: sie erscheinen nach der nächsten Anmeldung.	Aucun joueur dans la base pour l'instant : ils apparaîtront à leur prochaine connexion.
+К списку	To the list	返回列表	A la lista	Zur Liste	À la liste
+Личное сообщение	Private message	私信	Mensaje privado	Private Nachricht	Message privé
+Личных сообщений пока нет.	No private messages yet.	暂无私信。	Aún no hay mensajes privados.	Noch keine privaten Nachrichten.	Pas encore de messages privés.
+Например: С Новым годом!	For example: Happy New Year!	例如：新年快乐！	Por ejemplo: ¡Feliz Año Nuevo!	Zum Beispiel: Frohes neues Jahr!	Par exemple : Bonne année !
+Не удалось войти	Could not sign in	登录失败	No se pudo entrar	Anmeldung fehlgeschlagen	Connexion impossible
+Новая новость	New post	新公告	Nueva noticia	Neue Meldung	Nouvelle actualité
+Новое сообщение	New message	新消息	Mensaje nuevo	Neue Nachricht	Nouveau message
+Новостей пока нет.	No news yet.	暂无公告。	Aún no hay noticias.	Noch keine Neuigkeiten.	Pas encore d'actualités.
+Новости	News	公告	Noticias	Neuigkeiten	Actualités
+Новости и сообщения	News and messages	公告和消息	Noticias y mensajes	Neuigkeiten und Nachrichten	Actualités et messages
+Новость опубликована	News published	公告已发布	Noticia publicada	Meldung veröffentlicht	Actualité publiée
+Опубликовать	Publish	发布	Publicar	Veröffentlichen	Publier
+От администрации	From the administration	来自管理员	De la administración	Von der Administration	De l'administration
+Откроется новая вкладка с его аккаунтом. Твой вход в этой вкладке не изменится.	A new tab with their account will open. Your sign-in in this tab will not change.	将在新标签页打开其账号。本标签页中你的登录不受影响。	Se abrirá una pestaña nueva con su cuenta. Tu sesión en esta pestaña no cambiará.	Ein neuer Tab mit seinem Konto öffnet sich. Deine Anmeldung in diesem Tab bleibt unverändert.	Un nouvel onglet s'ouvre avec son compte. Ta connexion dans cet onglet ne change pas.
+Открываю аккаунт:	Opening account:	正在打开账号：	Abriendo la cuenta:	Öffne Konto:	Ouverture du compte :
+Открыть аккаунт	Open account	打开账号	Abrir cuenta	Konto öffnen	Ouvrir le compte
+Открыть весь магазин	Open the whole shop	开放整个商店	Abrir toda la tienda	Ganzen Shop öffnen	Ouvrir toute la boutique
+Открыть все игры	Open all games	开放所有游戏	Abrir todos los juegos	Alle Spiele öffnen	Ouvrir tous les jeux
+Открыть и игры, и магазин	Open both games and shop	同时开放游戏和商店	Abrir juegos y tienda	Spiele und Shop öffnen	Ouvrir jeux et boutique
+Отправить	Send	发送	Enviar	Senden	Envoyer
+Отправленное	Sent	已发送	Enviados	Gesendet	Envoyés
+Подарить	Give as a gift	赠送	Regalar	Schenken	Offrir
+Подарить всем	Gift to everyone	赠送给所有人	Regalar a todos	Allen schenken	Offrir à tous
+Подарить всем игрокам:	Gift to all players:	赠送给所有玩家：	Regalar a todos los jugadores:	Allen Spielern schenken:	Offrir à tous les joueurs :
+Подарок всем игрокам (	Gift to all players (	给所有玩家的礼物（	Regalo para todos los jugadores (	Geschenk für alle Spieler (	Cadeau pour tous les joueurs (
+Подарок для всех:	Gift for everyone:	给所有人的礼物：	Regalo para todos:	Geschenk für alle:	Cadeau pour tous :
+Подарок из магазина	Gift from the shop	商店礼物	Regalo de la tienda	Geschenk aus dem Shop	Cadeau de la boutique
+Подарок отправлен	Gift sent	礼物已发送	Regalo enviado	Geschenk gesendet	Cadeau envoyé
+Подарок отправлен всем	Gift sent to everyone	礼物已发送给所有人	Regalo enviado a todos	Geschenk an alle gesendet	Cadeau envoyé à tous
+Подарок:	Gift:	礼物：	Regalo:	Geschenk:	Cadeau :
+Подарок: +	Gift: +	礼物：+	Regalo: +	Geschenk: +	Cadeau : +
+Поиск по имени…	Search by name…	按名称搜索…	Buscar por nombre…	Nach Namen suchen…	Rechercher par nom…
+Получат все, кроме забаненных. Игрок заберёт подарок при следующем входе. Выбери из магазина:	Everyone except banned players will get it. The player collects the gift on their next sign-in. Choose from the shop:	除被封禁的玩家外所有人都会收到。玩家下次登录时领取礼物。从商店中选择：	Lo recibirán todos menos los bloqueados. El jugador recoge el regalo en su próximo inicio de sesión. Elige de la tienda:	Alle außer gesperrten Spielern erhalten es. Der Spieler holt das Geschenk bei der nächsten Anmeldung ab. Wähle aus dem Shop:	Tous sauf les joueurs bannis le recevront. Le joueur récupère le cadeau à sa prochaine connexion. Choisis dans la boutique :
+Причина (увидит игрок)	Reason (the player will see it)	原因（玩家可见）	Motivo (lo verá el jugador)	Grund (der Spieler sieht ihn)	Motif (le joueur le verra)
+Причина:	Reason:	原因：	Motivo:	Grund:	Motif :
+Разбанен	Unbanned	已解封	Desbloqueado	Entsperrt	Débanni
+Разбанить	Unban	解封	Desbloquear	Entsperren	Débannir
+Сервер не ответил:	The server did not respond:	服务器无响应：	El servidor no respondió:	Der Server hat nicht geantwortet:	Le serveur n'a pas répondu :
+Скин танка	Tank skin	坦克皮肤	Aspecto de tanque	Panzer-Skin	Skin de char
+След	Trail	轨迹	Estela	Spur	Traînée
+Сообщение отправлено	Message sent	消息已发送	Mensaje enviado	Nachricht gesendet	Message envoyé
+Сообщения	Messages	消息	Mensajes	Nachrichten	Messages
+Текст	Text	正文	Texto	Text	Texte
+Текст подарка (увидят игроки)	Gift text (players will see it)	礼物留言（玩家可见）	Texto del regalo (lo verán los jugadores)	Geschenktext (Spieler sehen ihn)	Texte du cadeau (les joueurs le verront)
+Текст сообщения…	Message text…	消息内容…	Texto del mensaje…	Nachrichtentext…	Texte du message…
+Удалено	Deleted	已删除	Eliminado	Gelöscht	Supprimé
+Удалить новость?	Delete this post?	删除这条公告？	¿Eliminar esta noticia?	Diese Meldung löschen?	Supprimer cette actualité ?
+Укажи число монет	Enter the number of coins	请输入金币数量	Indica el número de monedas	Gib die Anzahl der Münzen an	Indique le nombre de pièces
+Форма пули	Bullet shape	子弹形状	Forma de bala	Kugelform	Forme de balle
+бан	ban	封禁	bloqueo	Sperre	ban
+бесплатно	free	免费	gratis	kostenlos	gratuit
+взрыв	explosion	爆炸	explosión	Explosion	explosion
+все игры	all games	所有游戏	todos los juegos	alle Spiele	tous les jeux
+дн назад	d ago	天前	d atrás	Tg. her	j. il y a
+закрыт	closed	已关闭	cerrada	gesperrt	fermée
+закрыты	closed	已关闭	cerrados	gesperrt	fermés
+магазин	shop	商店	tienda	Shop	boutique
+мин назад	min ago	分钟前	min atrás	Min. her	min il y a
+монет каждому	coins each	每人金币	monedas a cada uno	Münzen pro Spieler	pièces chacun
+не прочитано	not read	未读	sin leer	ungelesen	non lu
+не указана	not given	未填写	no indicado	nicht angegeben	non indiqué
+открыт	open	已开放	abierta	offen	ouverte
+открыты	open	已开放	abiertos	offen	ouverts
+прочитано	read	已读	leído	gelesen	lu
+скин	skin	皮肤	aspecto	Skin	skin
+след	trail	轨迹	estela	Spur	traînée
+только что	just now	刚刚	ahora mismo	gerade eben	à l'instant
+удалить	delete	删除	eliminar	löschen	supprimer
+форма пули	bullet shape	子弹形状	forma de bala	Kugelform	forme de balle
+ч назад	h ago	小时前	h atrás	Std. her	h il y a
