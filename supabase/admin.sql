@@ -35,12 +35,6 @@ alter table public.news enable row level security;
 drop policy if exists news_read on public.news;
 create policy news_read on public.news for select to anon, authenticated using (true);
 
--- настройки Daily Challenge (одна строка), читает любой вошедший игрок через me_sync
-create table if not exists public.daily_cfg(id int primary key default 1 check (id=1), cfg jsonb not null default '{}');
-insert into public.daily_cfg(id,cfg) values (1,'{}') on conflict do nothing;
-alter table public.daily_cfg enable row level security;
-drop policy if exists daily_read on public.daily_cfg;
-create policy daily_read on public.daily_cfg for select to anon, authenticated using (true);
 
 create or replace function public.is_admin() returns boolean language sql stable as
 $$ select coalesce((auth.jwt()->'app_metadata'->>'dev')::boolean,false) $$;
@@ -48,7 +42,7 @@ $$ select coalesce((auth.jwt()->'app_metadata'->>'dev')::boolean,false) $$;
 -- вызывается каждым игроком при входе и раз в минуту: пишет статистику, отдаёт бан, подарки, сообщения, новости
 create or replace function public.me_sync(p_name text, p_coins int, p_games int, p_wins int)
 returns jsonb language plpgsql security definer set search_path = public, auth as $$
-declare me uuid := auth.uid(); pl public.players; g jsonb; m jsonb; n jsonb; dc jsonb;
+declare me uuid := auth.uid(); pl public.players; g jsonb; m jsonb; n jsonb;;
 begin
   if me is null then raise exception 'auth'; end if;
   insert into public.players(uid,name,coins,games,wins) values (me,left(coalesce(p_name,''),24),greatest(p_coins,0),greatest(p_games,0),greatest(p_wins,0))
@@ -61,8 +55,7 @@ begin
     from (select * from public.inbox where uid=me order by id desc limit 30) i;
   select coalesce(jsonb_agg(jsonb_build_object('id',id,'title',title,'body',body,'at',created) order by id desc),'[]') into n
     from (select * from public.news order by id desc limit 20) x;
-  select cfg into dc from public.daily_cfg where id=1;
-  return jsonb_build_object('banned',false,'ug',pl.unlock_games,'us',pl.unlock_shop,'grants',g,'inbox',m,'news',n,'daily',coalesce(dc,'{}'));
+  return jsonb_build_object('banned',false,'ug',pl.unlock_games,'us',pl.unlock_shop,'grants',g,'inbox',m,'news',n);
 end $$;
 
 create or replace function public.inbox_read() returns void language sql security definer set search_path = public as
@@ -181,13 +174,6 @@ begin
   delete from public.news where id=p_id;
 end $$;
 
-create or replace function public.admin_daily_set(p_cfg jsonb) returns void language plpgsql security definer set search_path = public as $$
-begin
-  if not public.is_admin() then raise exception 'forbidden'; end if;
-  insert into public.daily_cfg(id,cfg) values (1,coalesce(p_cfg,'{}')) on conflict (id) do update set cfg=excluded.cfg;
-end $$;
-revoke all on function public.admin_daily_set(jsonb) from public, anon;
-grant execute on function public.admin_daily_set(jsonb) to authenticated;
 
 revoke all on function public.ensure_player(uuid) from public, anon, authenticated;
 revoke all on function public.me_sync(text,int,int,int), public.inbox_read(), public.admin_players(), public.admin_give(uuid,text,int,text), public.admin_give_all(text,int,text),

@@ -72,7 +72,7 @@
       if(gifts.length){TW.commit();TW.refresh()}
       var oldIds={};D.inbox.forEach(function(m){oldIds[m.id]=1});
       var fresh=(r.inbox||[]).some(function(m){return!m.read&&!oldIds[m.id]});
-      D.news=r.news||[];D.inbox=r.inbox||[];D.unlock=ua;window.TWDAILY=r.daily||{};
+      D.news=r.news||[];D.inbox=r.inbox||[];D.unlock=ua;
       bell();
       var need=unread()>0;
       if(need&&$('tw-m').hidden&&(first||fresh))openInbox();
@@ -113,19 +113,18 @@
     if(!isAdmin())return;
     tab=t||tab;cur=null;
     TW.modal('<h2>&#128737; Админ-панель</h2><p>Загрузка…</p>',true);
-    (tab!=='news'&&tab!=='daily'?loadPl():Promise.resolve()).then(renderAdmin).catch(function(e){
+    (tab!=='news'?loadPl():Promise.resolve()).then(renderAdmin).catch(function(e){
       TW.modal('<h2>&#128737; Админ-панель</h2><div class="adm-msg"><p>Сервер не ответил: '+esc(e.message||e)+'.<br>Если это первый запуск, выполни supabase/admin.sql в Supabase → SQL Editor.</p></div><div class="tw-row"><button class="tw-btn" data-a="close">Закрыть</button></div>',true);
     });
   }
   function tabs(){
     return'<div class="adm-tabs"><button class="tw-btn'+(tab==='players'?' on':'')+'" data-adm="tab" data-id="players">&#128101; Игроки ('+PL.length+')</button>'+
       '<button class="tw-btn'+(tab==='all'?' on':'')+'" data-adm="tab" data-id="all">&#127873; Всем</button>'+
-      '<button class="tw-btn'+(tab==='daily'?' on':'')+'" data-adm="tab" data-id="daily">&#127919; Daily</button>'+
       '<button class="tw-btn'+(tab==='news'?' on':'')+'" data-adm="tab" data-id="news">&#128240; Новости</button></div>';
   }
   function renderAdmin(){
     var h='<h2>&#128737; Админ-панель</h2>'+tabs();
-    if(tab==='news')h+=newsHtml();else if(tab==='daily')h+=dailyHtml();else if(tab==='all')h+=allHtml();else if(cur)h+=playerHtml(cur);else h+=listHtml();
+    if(tab==='news')h+=newsHtml();else if(tab==='all')h+=allHtml();else if(cur)h+=playerHtml(cur);else h+=listHtml();
     TW.modal(h+'<div class="tw-row" style="margin-top:8px"><button class="tw-btn" data-a="close">Закрыть</button></div>',true);
     var i=$('adm-q');if(i){i.value=q;i.oninput=function(){q=i.value;filter()}}
     filter();
@@ -192,15 +191,6 @@
       '<div class="tw-row" style="margin-top:8px"><button class="tw-btn green" data-adm="giveall">Подарить всем</button></div></div>'+
       '<div class="adm-card"><h3>&#9993; Текст подарка (увидят игроки)</h3><input id="adm-an" maxlength="200" placeholder="Например: С Новым годом!" style="width:100%"></div>';
   }
-  function dailyHtml(){
-    var c=window.TWDAILY||{},fx=c.seed!=null&&c.seed!=='';
-    function num(id,l,v,a,b){return'<label style="display:block;margin:4px 0">'+l+' <input id="'+id+'" type="number" min="'+a+'" max="'+b+'" value="'+v+'" style="width:80px"></label>'}
-    return'<div class="adm-card"><h3>&#127919; Daily Challenge</h3><p style="margin:0 0 8px">Сейчас: '+(fx?'<b>одна и та же арена</b> (номер '+esc(c.seed)+')':'<b>арена меняется каждый день</b>')+'. Настройки видят все игроки после следующей синхронизации (до минуты) или перезахода.</p>'+
-      '<label style="display:block;margin:4px 0"><input type="checkbox" id="adm-dfx"'+(fx?' checked':'')+'> Зафиксировать арену (одинаковая каждый день)</label>'+
-      num('adm-dseed','Номер арены',fx?c.seed:1,0,999999)+'<button class="tw-btn" data-adm="drnd" style="margin:2px 0 6px">&#127922; Случайная арена</button>'+
-      num('adm-dtur','Пушек (0–3)',c.tur!=null?c.tur:3,0,3)+num('adm-dlim','Секунд',c.lim||60,10,300)+num('adm-dneed','Колец для награды',c.need||12,1,60)+num('adm-dlives','Жизней',c.lives||3,1,9)+
-      '<div class="tw-row" style="margin-top:8px"><button class="tw-btn green" data-adm="dsave">Сохранить</button><button class="tw-btn" data-adm="dreset">Сбросить (каждый день разная)</button></div></div>';
-  }
   function newsHtml(){
     return'<div class="adm-card"><h3>Новая новость</h3><input id="adm-nt" maxlength="120" placeholder="Заголовок" style="width:100%;margin-bottom:6px"><textarea id="adm-nb" maxlength="2000" placeholder="Текст"></textarea>'+
       '<div class="tw-row" style="margin-top:6px"><button class="tw-btn pri" data-adm="npost">Опубликовать</button></div></div>'+
@@ -253,11 +243,6 @@
       run('admin_give_all',{p_kind:ak,p_val:av,p_note:'Подарок для всех: '+what+(txt?'. '+txt:'')},'Подарок отправлен всем',b)}
     else if(a==='dm'){var t=v('adm-m').trim();if(!t)return;run('admin_dm',{p_uid:cur.uid,p_body:t},'Сообщение отправлено',b)}
     else if(a==='ban')run('admin_ban',{p_uid:cur.uid,p_on:b.dataset.s==='1',p_reason:v('adm-r')},b.dataset.s==='1'?'Забанен':'Разбанен',b);
-    else if(a==='drnd'){$('adm-dseed').value=Math.floor(Math.random()*900000)+1;$('adm-dfx').checked=true}
-    else if(a==='dsave'||a==='dreset'){
-      var cf=a==='dreset'?{}:{tur:+v('adm-dtur'),lim:+v('adm-dlim'),need:+v('adm-dneed'),lives:+v('adm-dlives')};
-      if(a==='dsave'&&$('adm-dfx').checked)cf.seed=Math.max(0,Math.floor(+v('adm-dseed')||0));
-      window.TWDAILY=cf;run('admin_daily_set',{p_cfg:cf},'Daily Challenge сохранён',b)}
     else if(a==='npost'){var t1=v('adm-nt').trim();if(!t1)return;run('admin_news_add',{p_title:t1,p_body:v('adm-nb').trim()},'Новость опубликована',b)}
     else if(a==='ndel'){if(confirm('Удалить новость?'))run('admin_news_del',{p_id:+id},'Удалено',b)}
   });

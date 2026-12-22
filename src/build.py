@@ -39,11 +39,11 @@ try:
     nv=subprocess.run(['git','rev-list','--count','HEAD'],cwd=R,capture_output=True,text=True).stdout.strip() or '0'
 except Exception: nv='0'
 VER='v1.'+nv
-css3='#tw-ver{position:fixed;right:3px;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;font:700 11px/1 system-ui,sans-serif;color:#fff;opacity:.55;letter-spacing:1px;pointer-events:none;z-index:5;text-shadow:0 1px 0 rgba(0,0,0,.35)}\n'
+css3='#tw-ver{position:fixed;right:3px;top:50%;transform:translateY(-50%) rotate(180deg);writing-mode:vertical-rl;font:800 13px/1 system-ui,sans-serif;color:#fff;background:rgba(43,58,47,.75);padding:8px 3px;border-radius:6px;letter-spacing:1px;pointer-events:none;z-index:99999}\n'
 t=re.sub(r'#tw-ver\{[^\n]*\}\n','',t)
 t=t.replace('</style>\n</head>',css3+'</style>\n</head>',1)
 t=re.sub(r'<div id="tw-ver">[^<]*</div>\n','',t)
-t=t.replace('  <div class="logo">Танчики</div>','  <div id="tw-ver">'+VER+'</div>\n  <div class="logo">Танчики</div>',1)
+t=t.replace('<div id="home">','<div id="tw-ver">'+VER+'</div>\n<div id="home">',1)
 L=t.split('\n')
 k=[n for n,l in enumerate(L) if l.startswith('<script id="data">')][0]
 pre,post='<script id="data">window.GAMES=',';</script>'
@@ -53,7 +53,7 @@ for key in d:
     if not os.path.exists(src): print('skip',key);continue
     s=open(src,encoding='utf8').read()
     if key in('ctf','hide'): s,_=patch(key,s)
-    if key in('duel','pong','daily'):
+    if key in('duel','pong'):
         d[key]=meta.patch_boom(s).replace('</head>',meta.HEAD+'</head>') if 'function twSkin(' not in s else s
     else: d[key]=meta.patch_game(key,s)
 L[k]=pre+json.dumps(d,ensure_ascii=False).replace('</','<\\/')+post
