@@ -154,7 +154,7 @@ function stepTank(t,dt){
   }
   if(t.y<finishY){
     t.done=playT;place++;t.place=place;
-    sayFor(t,'',t.name+' на финише!');
+    sayFor(t,'',(t.twn||t.name)+' на финише!');
     if(!tanks.some(a=>(a===player||a.net)&&!a.done))finish();
   }
 }
@@ -214,7 +214,7 @@ function drawTank(t){
   for(const sy of[-18,9]){rr(-20,sy,40,9,4,'#3d4650','#22282e');g.strokeStyle='rgba(255,255,255,.22)';g.lineWidth=1.6;g.beginPath();const off=t.tread%8;for(let n=0;n<6;n++){const x=-20+((n*8+off)%40);g.moveTo(x,sy+1.5);g.lineTo(x,sy+7.5)}g.stroke()}
   rr(-17,-11,34,22,6,b,d,2.5);rr(2,-3.5,25,7,2.5,b,d,2.5);circ(-2,0,10,b,d,2.5);circ(-2,0,5,l,d,1.5);
   g.restore();g.restore();g.globalAlpha=1;
-  if(!t.fall){g.font='800 14px '+FONT;g.textAlign='center';g.lineWidth=3;g.strokeStyle='#2b3a2f';g.strokeText(t.name,t.x,t.y-27);g.fillStyle=t===player?'#ffd23f':'#fff';g.fillText(t.name,t.x,t.y-27);
+  if(!t.fall){g.font='800 14px '+FONT;g.textAlign='center';g.lineWidth=3;g.strokeStyle='#2b3a2f';g.strokeText(t.twn||t.name,t.x,t.y-27);g.fillStyle=t===player?'#ffd23f':'#fff';g.fillText(t.twn||t.name,t.x,t.y-27);
     if(t.stun>0)bigStars(t.x,t.y)}
 }
 function bigStars(x,y){for(let n=0;n<3;n++){const a=time*7+n*2.1;circ(x+Math.cos(a)*17,y-14+Math.sin(a)*6,3,'#ffd23f','#a8761a',1)}}
