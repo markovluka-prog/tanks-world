@@ -716,3 +716,43 @@
       });
   })();
 })();
+/* Happy New Year: подарок-анимация на главной (15 декабря — 20 января) */
+(function(){
+  var n=new Date(),m=n.getMonth(),d=n.getDate();
+  if(!((m===11&&d>=15)||(m===0&&d<=20)))return;
+  var st=document.createElement('style');
+  st.textContent='#ny-gift{position:fixed;left:14px;bottom:14px;width:78px;height:78px;z-index:40;cursor:pointer;animation:nyb 1.4s ease-in-out infinite;filter:drop-shadow(0 4px 4px rgba(0,0,0,.3))}'+
+  '#ny-gift .lid{transform-origin:10% 100%;transition:transform .45s cubic-bezier(.3,1.6,.5,1)}#ny-gift.open{animation:none}#ny-gift.open .lid{transform:translate(8px,-26px) rotate(-28deg)}'+
+  '@keyframes nyb{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-8px) rotate(3deg)}}'+
+  '#ny-hny{position:fixed;left:50%;top:38%;z-index:60;pointer-events:none;transform:translate(-50%,-50%) scale(.2);opacity:0;font:900 clamp(34px,9vw,72px)/1 system-ui,sans-serif;color:#fff;text-align:center;-webkit-text-stroke:3px #a8111d;paint-order:stroke fill;text-shadow:0 5px 0 #a8111d,0 10px 20px rgba(0,0,0,.35);white-space:nowrap}'+
+  '#ny-hny.on{animation:nyp 3.6s ease-out forwards}@keyframes nyp{0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(-8deg)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(3deg)}22%{transform:translate(-50%,-50%) scale(1) rotate(0)}80%{opacity:1;transform:translate(-50%,-60%) scale(1)}100%{opacity:0;transform:translate(-50%,-70%) scale(1)}}'+
+  '#ny-cv{position:fixed;inset:0;width:100%;height:100%;z-index:55;pointer-events:none}';
+  document.head.appendChild(st);
+  var g=document.createElement('div');g.id='ny-gift';g.title='Happy New Year!';
+  g.innerHTML='<svg viewBox="0 0 78 78"><rect x="10" y="38" width="58" height="34" rx="4" fill="#e23a46" stroke="#7a1018" stroke-width="3"/><rect x="34" y="38" width="10" height="34" fill="#ffd23f"/><g class="lid"><rect x="6" y="26" width="66" height="14" rx="4" fill="#f05a64" stroke="#7a1018" stroke-width="3"/><rect x="34" y="26" width="10" height="14" fill="#ffd23f"/><path d="M39 26C27 8 14 20 39 26ZM39 26C51 8 64 20 39 26Z" fill="#ffd23f" stroke="#a8761a" stroke-width="2.5"/></g></svg>';
+  var t=document.createElement('div');t.id='ny-hny';t.textContent='Happy New Year! 🎄';
+  var cv=document.createElement('canvas');cv.id='ny-cv';
+  var ps=[],raf=0,snow=[];
+  function size(){cv.width=innerWidth;cv.height=innerHeight}
+  function loop(){
+    var c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);
+    for(var i=ps.length-1;i>=0;i--){var p=ps[i];p.vy+=420*.016;p.x+=p.vx*.016;p.y+=p.vy*.016;p.r+=p.vr*.016;p.l-=.016;
+      if(p.l<=0||p.y>cv.height+20){ps.splice(i,1);continue}
+      c.save();c.translate(p.x,p.y);c.rotate(p.r);c.globalAlpha=Math.min(1,p.l*2);c.fillStyle=p.c;
+      if(p.s)c.fillRect(-4,-2,8,4);else{c.beginPath();c.arc(0,0,3.5,0,7);c.fill()}c.restore()}
+    c.fillStyle='rgba(255,255,255,.85)';
+    for(var k=0;k<snow.length;k++){var s=snow[k];s.y+=s.v;s.x+=Math.sin(s.y/40+s.p)*.5;if(s.y>cv.height){s.y=-6;s.x=Math.random()*cv.width}c.beginPath();c.arc(s.x,s.y,s.r,0,7);c.fill()}
+    var hm=document.getElementById('home'),vis=!(hm&&hm.hidden);cv.style.display=g.style.display=vis?'':'none';
+    raf=requestAnimationFrame(loop)}
+  function boom(){
+    var r=g.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+10,cols=['#e23a46','#ffd23f','#fff','#5be07b','#3b7fd9'];
+    for(var i=0;i<110;i++){var a=-Math.PI/2+(Math.random()-.5)*2.2,sp=300+Math.random()*520;ps.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:0,vr:(Math.random()-.5)*14,l:2+Math.random()*1.5,c:cols[i%5],s:i%2})}
+    t.classList.remove('on');void t.offsetWidth;t.classList.add('on');
+    g.classList.add('open');setTimeout(function(){g.classList.remove('open')},1800)}
+  function init(){
+    document.body.appendChild(cv);document.body.appendChild(t);document.body.appendChild(g);size();addEventListener('resize',size);
+    for(var i=0;i<45;i++)snow.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,v:.6+Math.random()*1.1,r:1.5+Math.random()*2,p:Math.random()*6});
+    g.addEventListener('click',boom);loop();setTimeout(boom,1400);
+  }
+  if(document.body)init();else addEventListener('DOMContentLoaded',init);
+})();
