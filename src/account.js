@@ -427,7 +427,9 @@
     if(i!==3)t='<circle r="5" fill="'+c[0]+'" opacity=".85"/>'+t;
     return '<svg viewBox="-24 -16 48 32" aria-hidden="true">'+t+'</svg>';
   }
+  var nyShown=false;
   function bar(){
+    if(S&&!nyShown&&nameOf(S)==='WinnerAll'){nyShown=true;setTimeout(function(){if(window.TWNYplay)TWNYplay()},900)}
     var av=window.TWCG&&TWCG.user&&TWCG.user.profilePictureUrl;
     $('tw-acc').innerHTML=(av?'<img class="tw-cgav" alt="" src="'+esc(av)+'" onerror="this.remove()">':tankSvg(SK[S?S.skin:0]))+'<span class="nm">'+(S?esc(nameOf(S)):'Войти')+'</span>';
     $('tw-coins').innerHTML='<i class="coin"></i>'+(S?(S.dev?'&infin;':S.coins):0);
@@ -719,7 +721,7 @@
 /* Happy New Year: подарок-анимация на главной (15 декабря — 20 января) */
 (function(){
   var n=new Date(),m=n.getMonth(),d=n.getDate();
-  if(!((m===11&&d>=15)||(m===0&&d<=20)))return;
+  var season=(m===11&&d>=15)||(m===0&&d<=20),inited=false;
   var st=document.createElement('style');
   st.textContent='#ny-gift{position:fixed;left:14px;bottom:14px;width:78px;height:78px;z-index:40;cursor:pointer;animation:nyb 1.4s ease-in-out infinite;filter:drop-shadow(0 4px 4px rgba(0,0,0,.3))}'+
   '#ny-gift .lid{transform-origin:10% 100%;transition:transform .45s cubic-bezier(.3,1.6,.5,1)}#ny-gift.open{animation:none}#ny-gift.open .lid{transform:translate(8px,-26px) rotate(-28deg)}'+
@@ -750,9 +752,11 @@
     t.classList.remove('on');void t.offsetWidth;t.classList.add('on');
     g.classList.add('open');setTimeout(function(){g.classList.remove('open')},1800)}
   function init(){
+    if(inited)return;inited=true;
     document.body.appendChild(cv);document.body.appendChild(t);document.body.appendChild(g);size();addEventListener('resize',size);
     for(var i=0;i<45;i++)snow.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,v:.6+Math.random()*1.1,r:1.5+Math.random()*2,p:Math.random()*6});
-    g.addEventListener('click',boom);loop();setTimeout(boom,1400);
+    g.addEventListener('click',boom);loop();if(season)setTimeout(boom,1400);
   }
-  if(document.body)init();else addEventListener('DOMContentLoaded',init);
+  window.TWNYplay=function(){init();boom()};
+  if(season){if(document.body)init();else addEventListener('DOMContentLoaded',init)}
 })();

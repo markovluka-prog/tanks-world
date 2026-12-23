@@ -310,9 +310,10 @@ const mini={
    каждый кусок проверяется на проходимость (reach), так что невозможных мест нет. Играем, пока не останется один. */
 const CW=40,R=12,ANCH=170,TOOTH=18,BKT=5,NB=Math.ceil(H/BKT)+1,UP=-820,GRAV=640,VMAX=270,THEME=3200;
 let cols=[],obs=[],obsFrom=0,gx=0,rw=null,lastT=[],gt=0,tt=0,cd=0,solo=false,msgs=[],endT=-1,jetBest=0,stT=0,reach=null,vxv=0,noGen=false,stars=0,amb=[];
-const spdAt=t=>Math.min(340,220+t*3.2);
-const camAt=t=>{const tc=(340-220)/3.2;return t<tc?220*t+1.6*t*t:220*tc+1.6*tc*tc+340*(t-tc)};
-const tOf=d=>{const tc=(340-220)/3.2,dc=220*tc+1.6*tc*tc;return d<=dc?(-220+Math.sqrt(220*220+6.4*d))/3.2:tc+(d-dc)/340};
+const V0=240,V1=400,ACC=5;
+const spdAt=t=>Math.min(V1,V0+t*ACC);
+const camAt=t=>{const tc=(V1-V0)/ACC;return t<tc?V0*t+ACC/2*t*t:V0*tc+ACC/2*tc*tc+V1*(t-tc)};
+const tOf=d=>{const tc=(V1-V0)/ACC,dc=V0*tc+ACC/2*tc*tc;return d<=dc?(-V0+Math.sqrt(V0*V0+2*ACC*d))/ACC:tc+(d-dc)/V1};
 const OPEN={c:0,f:H,sc:false,sf:false};
 function pushCol(c,f,sc,sf){cols[gx++]={c,f,sc,sf}}
 const opens=n=>{for(let i=0;i<n;i++)pushCol(0,H,false,false)};
@@ -321,11 +322,11 @@ function chunk(t,d,rnd,x0){
   if(t==='rest'){opens(8+(rnd()*5|0))}
   else if(t==='open'){
     const n=10+(rnd()*6|0),a=[];for(let i=0;i<n;i++)a.push({c:0,f:H,sc:false,sf:false});
-    const pc=1+(rnd()*(1+d*2)|0);
+    const pc=2+(rnd()*(2+d*2)|0);
     for(let k=0;k<pc;k++){const w=2+(rnd()*3|0),p=1+(rnd()*(n-w-2)|0),top=rnd()<.5;for(let i=p;i<p+w;i++){if(top){a[i].c=28;a[i].sc=true}else{a[i].f=H-28;a[i].sf=true}}}
     a.forEach(q=>pushCol(q.c,q.f,q.sc,q.sf));
   }else if(t==='tunnel'||t==='zigzag'){
-    const zz=t==='zigzag',n=(zz?14:12)+(rnd()*8|0),gap=zz?Math.max(112,140-d*22-rnd()*8):Math.max(108,168-d*48-rnd()*20);
+    const zz=t==='zigzag',n=(zz?14:12)+(rnd()*8|0),gap=zz?Math.max(100,124-d*20-rnd()*8):Math.max(96,140-d*44-rnd()*14);
     let cen=H/2+(rnd()-.5)*90;const ramp=12;
     for(let i=0;i<n+ramp*2;i++){
       let k=1;if(i<ramp)k=(i+1)/(ramp+1);else if(i>=n+ramp)k=(n+ramp*2-i)/(ramp+1);
@@ -342,7 +343,7 @@ function chunk(t,d,rnd,x0){
       if(m<2)pushCol(H*A,H,true,false);else if(m===2||m===5)pushCol(0,H,false,false);else pushCol(0,H*(1-A),false,true)}
     opens(5);
   }else if(t==='dive'||t==='climb'){
-    const n=10+(rnd()*5|0),band=122+rnd()*22-d*12,dv=t==='dive',rc=Math.ceil((H-band)/15);
+    const n=10+(rnd()*5|0),band=108+rnd()*18-d*12,dv=t==='dive',rc=Math.ceil((H-band)/15);
     opens(4);
     for(let i=0;i<rc;i++){const v=lerp(0,H-band,(i+1)/rc);dv?pushCol(v,H,true,false):pushCol(0,H-v,false,true)}
     for(let i=0;i<n;i++)dv?pushCol(H-band,H,true,false):pushCol(0,band,false,true);
@@ -368,7 +369,7 @@ function chunk(t,d,rnd,x0){
     const n=18+(rnd()*6|0);opens(n);
     const k=3+(rnd()*2|0);
     for(let i=0;i<k;i++){
-      const x=x0+150+i*((n*CW-230)/k),gap=150+rnd()*30-d*28,top=rnd()<.5,hh=(H-gap)*(.45+rnd()*.4);
+      const x=x0+150+i*((n*CW-230)/k),gap=134+rnd()*24-d*28,top=rnd()<.5,hh=(H-gap)*(.45+rnd()*.4);
       obs.push({k:'blk',x1:x,x2:x+50,x,y:top?0:H-hh,w:50,h:hh});
       if(rnd()<.55)obs.push({k:'slow',x1:x+90,x2:x+200,x:x+90,y:top?H-hh-86:hh-20+rnd()*16,w:110,h:86});
     }
@@ -380,7 +381,7 @@ function chunk(t,d,rnd,x0){
 }
 const EXTREME=['dive','climb','rhythm','zigzag','pistons'];
 function genChunk(){
-  const d=Math.min(1,gx*CW/10000),rnd=rw;
+  const d=Math.min(1,.3+gx*CW/5000),rnd=rw;
   const pool=['open','tunnel','rhythm','saws','blocks','dive','climb','zigzag','lasers','pistons','wind','rest'];
   for(let att=0;att<9;att++){
     let t;
@@ -397,7 +398,7 @@ function genChunk(){
 function safeAt(y,x,t){
   if(y<R+1||y>H-R-1)return false;
   const c=cols[Math.floor(x/CW)]||OPEN;
-  if(y<c.c+R+3||y>c.f-R-3)return false;
+  if(y<c.c+R+(c.sc?16:3)||y>c.f-R-(c.sf?16:3))return false;
   for(let i=obsFrom;i<obs.length;i++){
     const o=obs[i];if(o.x2<x-60||o.x1>x+60)continue;
     if(o.k==='saw'){const[sx,sy]=sawPos(o,t);if(Math.hypot(x-sx,y-sy)<o.r+R-1)return false}
@@ -436,7 +437,7 @@ function decorate(g0,o0,t,rnd){
     if(best<0)continue;
     py=best*BKT;obs.push({k:'star',x1:i*CW+20-10,x2:i*CW+30,x:i*CW+20,y:py,got:false});
   }
-  if(rnd()<.22&&gx-g0>8){const i=g0+4+(rnd()*(gx-g0-8)|0),r=reachAt[i];if(r){const ys=[];for(let b=0;b<NB;b++)if(r[b])ys.push(b*BKT);if(ys.length)obs.push({k:'shield',x1:i*CW,x2:i*CW+30,x:i*CW+20,y:ys[ys.length>>1],got:false})}}
+  if(rnd()<.4&&gx-g0>8){const i=g0+4+(rnd()*(gx-g0-8)|0),r=reachAt[i];if(r){const ys=[];for(let b=0;b<NB;b++)if(r[b])ys.push(b*BKT);if(ys.length)obs.push({k:'shield',x1:i*CW,x2:i*CW+30,x:i*CW+20,y:ys[ys.length>>1],got:false,b:rnd()<.5})}}
   for(const k in reachAt)delete reachAt[k];
 }
 function ensure(x){
@@ -448,13 +449,25 @@ function colAt(x){const i=Math.floor(x/CW);ensure(x);return cols[Math.max(0,i)]|
 function sawPos(o,t){const s=Math.sin(t*o.w+o.ph);return[o.cx+o.ox*s,o.cy+o.oy*s]}
 const laserOn=(o,t)=>((t+o.ph)%o.per+o.per)%o.per<o.on;
 const pisLen=(o,t)=>o.mn+(o.mx-o.mn)*(.5+.5*Math.sin(t*2*Math.PI/o.per+o.ph));
+/* столкновения игроков: каждый клиент толкает только свои танки (свой и ботов хоста) */
+function bump(a){if(tt<3)return;
+  if(a.dsh>0||a.bo>0)return;
+  for(const b of mini.roster){
+    if(b===a||!b.alive||b.left||(a.bot&&b.bot))continue;
+    const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy),m=R*2+1;
+    if(d>=m)continue;
+    const nx=d>.01?dx/d:0,ny=d>.01?dy/d:(a.i<b.i?-1:1),ov=m-d;
+    a.y+=ny*ov*.25;a.x+=nx*ov*.2;a.vy=clamp(a.vy+ny*110,-VMAX,VMAX);
+    if(!a.bumpT||gt-a.bumpT>.25){a.bumpT=gt;sfx('tick');burst((a.x+b.x)/2,(a.y+b.y)/2,['#fff','#ffd23f'],5,20,90)}
+  }
+}
 /* шаг танка; возвращает причину смерти или '' */
 function stepTank(q,hold,dt,t,real){
-  q.vy+=(hold?UP:GRAV)*dt;
+  if(q.dsh>0){q.vy=0}else q.vy+=(hold?UP:GRAV)*dt;
   const sp=spdAt(t),cam=camAt(t);
   let f=q.slow?.35:1;if(q.sup)f=Math.min(f,.6);
   if(q.x<cam+ANCH&&f===1&&!q.blk)f=1.22;
-  q.x+=sp*f*dt;
+  q.x+=sp*f*(q.dsh>0?1.9:1)*dt;
   q.slow=false;q.sup=false;q.blk=false;
   /* ветер */
   for(let i=obsFrom;i<obs.length;i++){const o=obs[i];if(o.k==='wind'&&q.x>o.x1&&q.x<o.x2)q.vy+=o.dir*1150*dt}
@@ -464,8 +477,8 @@ function stepTank(q,hold,dt,t,real){
   const i0=Math.floor((q.x-R)/CW),i1=Math.floor((q.x+R)/CW);
   for(let i=Math.max(0,i0);i<=i1;i++){
     const c=cols[i];if(!c)continue;
-    if(q.y-R<c.c){if(c.sc&&q.y-R<c.c-6)bad='spike';q.y=c.c+R;if(q.vy<0)q.vy=0}
-    if(q.y+R>c.f){if(c.sf&&q.y+R>c.f+6)bad='spike';q.y=c.f-R;if(q.vy>0)q.vy=0}
+    if(q.y-R<c.c){if(c.sc)bad='spike';q.y=c.c+R;if(q.vy<0)q.vy=0}
+    if(q.y+R>c.f){if(c.sf)bad='spike';q.y=c.f-R;if(q.vy>0)q.vy=0}
   }
   if(q.y<R){q.y=R;if(q.vy<0)q.vy=0}else if(q.y>H-R){q.y=H-R;if(q.vy>0)q.vy=0;q.sup=true}
   for(let i=obsFrom;i<obs.length;i++){
@@ -502,7 +515,7 @@ function botHold(r,t){
       tm+=1/30;
     }
     let mid=0;for(const dx of[60,150,260]){const col=cols[Math.floor((c.x+dx)/CW)]||OPEN;mid+=(col.c+col.f)/2}mid/=3;
-    const s=(ok?1000:tm*100)-bad*40-Math.abs(c.y-mid)*.35;
+    const s=(ok?1000:tm*100)-bad*40-Math.abs(c.y-mid-((r.i%4)-1.5)*22)*.35;
     if(s>bs){bs=s;bh=!!p}
   }
   noGen=false;return bh;
@@ -522,6 +535,7 @@ function collect(r){
   if(!r.pick)return;
   for(const o of r.pick){if(o.got)continue;o.got=true;
     if(o.k==='star'){if(r.mine)stars++;burst(o.x,o.y,['#ffd23f','#fff'],8,30,100);sfx('gift')}
+    else if(o.b){r.bo=4;r.inv=Math.max(r.inv||0,4);burst(o.x,o.y,['#ffb02e','#ff5d2e','#fff'],18,40,200);sfx('bonus');if(r.mine)msgs.push({t:1.6,s:'Турбо! Неуязвим 4 с'})}
     else{r.sh=true;burst(o.x,o.y,['#9bd0f7','#fff'],12,30,120);sfx('bonus')}}
   r.pick=null;
 }
@@ -559,14 +573,15 @@ const GAME={key:'jet',maxP:4,fill:4,overDelay:2200,menuAnim:false,
     const host=mini.isHost();
     for(const r of mini.roster){
       if(!r.alive||r.left)continue;
-      r.inv=Math.max(0,(r.inv||0)-dt);
+      r.inv=Math.max(0,(r.inv||0)-dt);r.bo=Math.max(0,(r.bo||0)-dt);r.dsh=Math.max(0,(r.dsh||0)-dt);r.dcd=Math.max(0,(r.dcd||0)-dt);
       if(r.mine){
         r.hold=holdNow();
-        const why=hit(r,stepTank(r,r.hold,dt,tt,true));collect(r);
+        {const n=takeTap();if(n>0){if(n>1||(r.lp!==undefined&&gt-r.lp<.3)){if(r.dcd<=0){r.dsh=.4;r.dcd=2.6;r.inv=Math.max(r.inv,.5);sfx('bonus');burst(r.x,r.y,['#fff','#9bd0f7'],10,40,160)}r.lp=-9}else r.lp=gt}}
+        const why=hit(r,stepTank(r,r.hold,dt,tt,true));bump(r);collect(r);
         if(why){kill(r,why);mini.send('dead',{i:r.i,x:r.x,y:r.y,t:tt,w:why})}
       }else if(r.bot&&host){
         r.bt-=dt;if(r.bt<=0){r.bt=[.2,.11,.05][mini.bl]*(.8+Math.random()*.4);r.hold=botHold(r,tt);if(mini.bl===0&&Math.random()<.04)r.hold=!r.hold}
-        const why=hit(r,stepTank(r,r.hold,dt,tt,true));collect(r);
+        const why=hit(r,stepTank(r,r.hold,dt,tt,true));bump(r);collect(r);
         if(why){kill(r,why);mini.send('dead',{i:r.i,x:r.x,y:r.y,t:tt,w:why})}
       }else{
         r.tx=(r.tx===undefined?r.x:r.tx)+spdAt(tt)*dt;
@@ -676,7 +691,7 @@ const GAME={key:'jet',maxP:4,fill:4,overDelay:2200,menuAnim:false,
       }else if(o.k==='star'&&!o.got){
         g.fillStyle='#ffd23f';g.strokeStyle='#a8761a';g.lineWidth=2;starPath(o.x,o.y+Math.sin(gt*4+o.x)*2,10,4.5,5,gt*1.5);g.fill();g.stroke();
       }else if(o.k==='shield'&&!o.got){
-        const yy=o.y+Math.sin(gt*3)*3;circ(o.x,yy,13,'rgba(155,208,247,.35)','#9bd0f7',3);g.fillStyle='#fff';g.font='800 14px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText('◎',o.x,yy+1);
+        const yy=o.y+Math.sin(gt*3)*3;if(o.b){circ(o.x,yy,14,'rgba(255,150,46,.45)','#ff7a2e',3)}else circ(o.x,yy,13,'rgba(155,208,247,.35)','#9bd0f7',3);g.fillStyle='#fff';g.font='800 14px '+FONT;g.textAlign='center';g.textBaseline='middle';g.fillText(o.b?'⚡':'◎',o.x,yy+1);
       }
     }
     const lst=mini.roster.slice().sort((a,b)=>(a.mine?1:0)-(b.mine?1:0));
@@ -685,6 +700,8 @@ const GAME={key:'jet',maxP:4,fill:4,overDelay:2200,menuAnim:false,
       const a=clamp(r.vy/600,-.45,.45);
       if(r.hold){const fl=6+Math.random()*7;g.fillStyle='#ffd23f';g.beginPath();g.moveTo(r.x-14,r.y+3);g.lineTo(r.x-14-fl-8,r.y+7);g.lineTo(r.x-14,r.y+11);g.fill();g.fillStyle='#ff7a2e';g.beginPath();g.moveTo(r.x-14,r.y+5);g.lineTo(r.x-14-fl,r.y+7);g.lineTo(r.x-14,r.y+9);g.fill()}
       drawTank(r.x,r.y,a,r.pal,{s:.66,alpha:(r.inv>0&&Math.floor(gt*14)%2)?.4:(r.mine?1:.88),tread:r.x*.3});
+      if(r.dsh>0){g.strokeStyle='rgba(255,255,255,.8)';g.lineWidth=3;for(let k=-1;k<=1;k++){g.beginPath();g.moveTo(r.x-20,r.y+k*7);g.lineTo(r.x-70-Math.random()*20,r.y+k*7);g.stroke()}}
+      if(r.bo>0){for(let k=0;k<3;k++){g.fillStyle=['#fff3c4','#ffb02e','#ff5d2e'][k];g.beginPath();g.ellipse(r.x-18-k*7,r.y,12-k*2+Math.sin(gt*30+k)*2,6-k,0,0,7);g.fill()}g.strokeStyle='rgba(255,170,46,.9)';g.lineWidth=3;g.beginPath();g.arc(r.x,r.y,20,0,7);g.stroke()}
       if(r.sh){g.strokeStyle='rgba(155,208,247,.9)';g.lineWidth=3;g.beginPath();g.arc(r.x,r.y,19,0,7);g.stroke()}
       if(!r.mine){g.font='800 10px '+FONT;g.textAlign='center';g.fillStyle='#fff';g.fillText(r.name,r.x,r.y-20)}
     }
@@ -692,6 +709,7 @@ const GAME={key:'jet',maxP:4,fill:4,overDelay:2200,menuAnim:false,
     g.restore();
     const me=mini.me();
     g.textBaseline='middle';g.fillStyle='#2b3a2f';g.font='800 15px '+FONT;g.textAlign='left';
+    if(me.alive){g.font='700 12px '+FONT;g.textAlign='right';g.fillText((me.dcd||0)>0?'Рывок: '+me.dcd.toFixed(1)+' с':'Рывок готов — двойной тык',W-14,40);g.font='800 14px '+FONT}
     g.fillText('Дистанция: '+Math.round(me.dist/20)+' м   ★ '+stars,14,18);
     g.textAlign='right';
     if(!solo)g.fillText('Живых: '+alive().length+' из '+mini.roster.length,W-14,18);else g.fillText('Рекорд: '+jetBest,W-14,18);
