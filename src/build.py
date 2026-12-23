@@ -4,7 +4,9 @@ import json,os,re,sys,subprocess
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0,R+'/src')
 import meta
+import minigen
 from botpatch import patch
+minigen.build()  # games/<мини-игра>.html из mini/
 p=R+'/index.html'
 t=open(p,encoding='utf8').read()
 rd=lambda f:open(R+'/src/'+f,encoding='utf8').read()
@@ -16,6 +18,13 @@ css2='#tw-toast:not(.on){visibility:hidden}\n'  # пустое уведомле�
 if css2 not in t:
     assert t.count('</style>\n</head>')==1
     t=t.replace('</style>\n</head>',css2+'</style>\n</head>')
+# карточки новых мини-игр (xmas, invaders, ice, jet, golf): стикеры NEW / EXCLUSIVE, в начале списка
+if '.game .nw{' not in t:
+    t=t.replace('</style>\n</head>',minigen.CARD_CSS+'</style>\n</head>',1)
+for k in minigen.KEYS:
+    t=re.sub(r'    <button class="game" data-g="%s">[\s\S]*?</button>\n'%k,'',t)
+first=t.index('    <button class="game" data-g="')
+t=t[:first]+''.join(minigen.card(k) for k in minigen.KEYS)+t[first:]
 # оболочка: заменить блок аккаунта/сети
 btn='    <button class="tw-btn" id="tw-lang" aria-label="Язык"></button>\n'
 if 'id="tw-lang"' not in t:
@@ -48,12 +57,13 @@ L=t.split('\n')
 k=[n for n,l in enumerate(L) if l.startswith('<script id="data">')][0]
 pre,post='<script id="data">window.GAMES=',';</script>'
 d=json.loads(L[k][len(pre):-len(post)])
+for mk in minigen.KEYS: d.setdefault(mk,'')
 for key in d:
     src=R+('/src/%s.html'%key if key in('ctf','hide') else '/src/games/%s.html'%key)
     if not os.path.exists(src): print('skip',key);continue
     s=open(src,encoding='utf8').read()
     if key in('ctf','hide'): s,_=patch(key,s)
-    if key in('duel','pong'):
+    if key in('duel','pong')+tuple(minigen.KEYS):
         d[key]=meta.patch_boom(s).replace('</head>',meta.HEAD+'</head>') if 'function twSkin(' not in s else s
     else: d[key]=meta.patch_game(key,s)
 L[k]=pre+json.dumps(d,ensure_ascii=False).replace('</','<\\/')+post

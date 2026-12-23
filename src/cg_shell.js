@@ -76,7 +76,7 @@
       landed=true;var k=0,t=setInterval(function(){
         if(window.TWNET&&window.TW&&TW.me()){clearInterval(t);
           /* любая онлайн-игра, уже открытая у игрока; новичку достаётся Захват флага */
-          var L=['ctf','hide','king','escort','points','bridge','last','race','defense','fox','murder','dodge','barrelball','hats','crusher','arms','duel','pong','tankfight'].filter(function(x){return TW.canPlay(x)});
+          var L=['ctf','hide','king','escort','points','bridge','last','race','defense','fox','murder','dodge','barrelball','hats','crusher','arms','duel','pong','tankfight','invaders','ice','jet','golf'].filter(function(x){return TW.canPlay(x)});
           TWNET.create(L.length?L[Math.floor(Math.random()*L.length)]:'ctf')}
         else if(++k>60)clearInterval(t);
       },500);

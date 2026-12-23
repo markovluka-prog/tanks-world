@@ -20,7 +20,10 @@
   /* v6: больше места под покупки: до 24 скинов и по 16 пуль, следов и взрывов */
   var W6={owned:24,skin:5,ob:16,bs:4,ot:16,bt:4,oe:16,bx:4};
   var F6=F5.map(function(f){return[f[0],W6[f[0]]||f[1]]});
-  var V1=lay(F1,1),V2=lay(F2,2),V3=lay(F3,3),V4=lay(F4,4),V5=lay(F5,5),V6=lay(F6,6);
+  /* v7: места под новогодние (и будущие) покупки: до 30 скинов, пуль, следов и взрывов */
+  var W7={owned:30,skin:6,ob:30,bs:5,ot:30,bt:5,oe:30,bx:5};
+  var F7=F5.map(function(f){return[f[0],W7[f[0]]||f[1]]});
+  var V1=lay(F1,1),V2=lay(F2,2),V3=lay(F3,3),V4=lay(F4,4),V5=lay(F5,5),V6=lay(F6,6),V7=lay(F7,7);
   var DEV_NAME='WinnerAll'; /* флаг разработчика ставится на сервере (app_metadata.dev) */
   var ALL_SHOP=['criogen','аннисс','anniss','winnerall']; /* этим аккаунтам открыто всё в магазине (имена уникальны, сравниваем без регистра) */
 
@@ -47,16 +50,22 @@
     {n:'Индиго',price:400,p:{b:'#4a4fc4',d:'#262a82',l:'#a5a9f0',tr:'#2e2f4f'}},
     {n:'Лава',price:500,p:{b:'#3a2a2a',d:'#1a1010',l:'#ff7a2e',tr:'#2a1a1a'}},
     {n:'Розовое золото',price:650,p:{b:'#e8a598',d:'#a8665a',l:'#fde0d8',tr:'#52403c'}},
-    {n:'Космос',price:900,p:{b:'#2b1f5c',d:'#120c33',l:'#9a7cff',tr:'#1c1a2e'}}
+    {n:'Космос',price:900,p:{b:'#2b1f5c',d:'#120c33',l:'#9a7cff',tr:'#1c1a2e'}},
+    /* Новый год */
+    {n:'Дед Мороз',price:500,p:{b:'#d8262f',d:'#8a1118',l:'#ffffff',tr:'#eceef2'}},
+    {n:'Ёлка',price:450,p:{b:'#2f8f4a',d:'#175a2c',l:'#ffd23f',tr:'#5a3a1e'}},
+    {n:'Снегурочка',price:450,p:{b:'#9fd8ff',d:'#4b8fc4',l:'#ffffff',tr:'#c93a4a'}},
+    {n:'Леденец',price:400,p:{b:'#ffffff',d:'#d8262f',l:'#ffb8be',tr:'#d8262f'}},
+    {n:'Пряник',price:350,p:{b:'#c98a4e',d:'#7a4a22',l:'#ffe9c8',tr:'#f6f0e4'}}
   ];
   /* формы пуль и следы: номера совпадают с game_head.js */
-  var BS=[{n:'Обычная',price:0},{n:'Шар',price:150},{n:'Звезда',price:300},{n:'Ракета',price:400},{n:'Стрела',price:250},{n:'Кубик',price:200},{n:'Капля',price:200},{n:'Сердце',price:300},{n:'Молния',price:350},{n:'Ромб',price:250},{n:'Крест',price:250},{n:'Кольцо',price:300},{n:'Месяц',price:350},{n:'Треугольник',price:200},{n:'Шестерня',price:450},{n:'Искра',price:400}];
-  var BX=[{n:'Обычный',price:0},{n:'Конфетти',price:200},{n:'Лёд',price:300},{n:'Кольцо',price:350},{n:'Токсик',price:400},{n:'Звездопад',price:500},{n:'Салют',price:400},{n:'Огненный шар',price:450},{n:'Дым',price:250},{n:'Лепестки',price:350},{n:'Сердечки',price:450},{n:'Электро',price:500},{n:'Слизь',price:300},{n:'Золотой дождь',price:550},{n:'Призраки',price:450},{n:'Чёрная дыра',price:700}];
-  var BT=[{n:'Без следа',price:0},{n:'Дымок',price:150},{n:'Огонь',price:350},{n:'Радуга',price:600},{n:'Искры',price:250},{n:'Плазма',price:450},{n:'Снег',price:250},{n:'Сердечки',price:400},{n:'Лёд',price:350},{n:'Токсин',price:300},{n:'Золото',price:500},{n:'Тень',price:300},{n:'Пунктир',price:200},{n:'Зигзаг',price:450},{n:'Звёзды',price:500},{n:'Лава',price:550}];
+  var BS=[{n:'Обычная',price:0},{n:'Шар',price:150},{n:'Звезда',price:300},{n:'Ракета',price:400},{n:'Стрела',price:250},{n:'Кубик',price:200},{n:'Капля',price:200},{n:'Сердце',price:300},{n:'Молния',price:350},{n:'Ромб',price:250},{n:'Крест',price:250},{n:'Кольцо',price:300},{n:'Месяц',price:350},{n:'Треугольник',price:200},{n:'Шестерня',price:450},{n:'Искра',price:400},{n:'Ёлочка',price:250},{n:'Снежинка',price:300},{n:'Конфета',price:250},{n:'Рождественская звезда',price:400}];
+  var BX=[{n:'Обычный',price:0},{n:'Конфетти',price:200},{n:'Лёд',price:300},{n:'Кольцо',price:350},{n:'Токсик',price:400},{n:'Звездопад',price:500},{n:'Салют',price:400},{n:'Огненный шар',price:450},{n:'Дым',price:250},{n:'Лепестки',price:350},{n:'Сердечки',price:450},{n:'Электро',price:500},{n:'Слизь',price:300},{n:'Золотой дождь',price:550},{n:'Призраки',price:450},{n:'Чёрная дыра',price:700},{n:'Новогодний салют',price:500},{n:'Ёлочные шары',price:450},{n:'Метель',price:400},{n:'Взрыв-ёлка',price:600}];
+  var BT=[{n:'Без следа',price:0},{n:'Дымок',price:150},{n:'Огонь',price:350},{n:'Радуга',price:600},{n:'Искры',price:250},{n:'Плазма',price:450},{n:'Снег',price:250},{n:'Сердечки',price:400},{n:'Лёд',price:350},{n:'Токсин',price:300},{n:'Золото',price:500},{n:'Тень',price:300},{n:'Пунктир',price:200},{n:'Зигзаг',price:450},{n:'Звёзды',price:500},{n:'Лава',price:550},{n:'Гирлянда',price:400},{n:'Леденцовая лента',price:350},{n:'Хвоя',price:300},{n:'Бенгальский огонь',price:450}];
   /* игры: порядок = биты в qg; уровень, с которого игра открыта */
-  var GORD=['ctf','hide','practice','tankrun','king','escort','points','bridge','last','race','defense','fox','murder','dodge','barrelball','hats','crusher','arms','tankfight'];
-  var UNL={ctf:1,hide:1,practice:1,tankrun:1,king:2,race:3,bridge:4,points:5,escort:6,barrelball:7,dodge:8,last:9,fox:10,defense:11,murder:12,hats:3,crusher:6,arms:9,tankfight:4};
-  var GNAME={tankrun:'Танкобег',ctf:'Захват флага',hide:'Прятки',practice:'Тренировочная площадка',king:'Царь горы',race:'Гонка',bridge:'Стеклянный мост',points:'Контрольные точки',escort:'Эскорт',barrelball:'Бочка-мяч',dodge:'Вышибалы',last:'Последний танк',fox:'Охота на лис',defense:'Оборона базы',murder:'Zero Alarm',hats:'Fuse Panic',crusher:'Titan Rage',arms:'Arms Race',tankfight:'CrateRush'};
+  var GORD=['ctf','hide','practice','tankrun','king','escort','points','bridge','last','race','defense','fox','murder','dodge','barrelball','hats','crusher','arms','tankfight','xmas','invaders','ice','jet','golf'];
+  var UNL={ctf:1,hide:1,practice:1,tankrun:1,king:2,race:3,bridge:4,points:5,escort:6,barrelball:7,dodge:8,last:9,fox:10,defense:11,murder:12,hats:3,crusher:6,arms:9,tankfight:4,xmas:1,golf:1,jet:2,invaders:2,ice:3};
+  var GNAME={tankrun:'Танкобег',ctf:'Захват флага',hide:'Прятки',practice:'Тренировочная площадка',king:'Царь горы',race:'Гонка',bridge:'Стеклянный мост',points:'Контрольные точки',escort:'Эскорт',barrelball:'Бочка-мяч',dodge:'Вышибалы',last:'Последний танк',fox:'Охота на лис',defense:'Оборона базы',murder:'Zero Alarm',hats:'Fuse Panic',crusher:'Titan Rage',arms:'Arms Race',tankfight:'CrateRush',xmas:'Ёлочный забег',invaders:'Танкоиды',ice:'Танки на льду',jet:'Реактивный танк',golf:'Рикошет-гольф'};
   var QT={
     m:{n:[2,3,4],r:[30,40,50],t:function(n){return'Сыграй '+n+' '+pl(n,'матч','матча','матчей')}},
     w:{n:[1,2,3],r:[40,60,80],t:function(n){return'Победи '+n+' '+pl(n,'раз','раза','раз')}},
@@ -92,7 +101,7 @@
   }
   function check(id,p){return B(cyrb128('tw-chk|'+id+'|'+p.toString(36))[0]&0xffff)}
   function encode(s){
-    var L=V6,F=L.F,PB=L.pb,p=B(0);s.ver=6;
+    var L=V7,F=L.F,PB=L.pb,p=B(0);s.ver=7;
     F.forEach(function(f){p=(p<<B(f[1]))|B(Math.max(0,Math.min(s[f[0]]|0,Math.pow(2,f[1])-1)))});
     var body=((p<<B(CKB))|check(s.id,p))^keystream(s.id,PB);
     return((B(s.id)<<B(PB))|body).toString().padStart(L.dig,'0');
@@ -108,8 +117,8 @@
   }
   function decode(str){
     var d=String(str).replace(/\D/g,'');
-    if(!d||d.length>V6.dig)return null;
-    var n=B(d),s=decodeAs(n,V6)||decodeAs(n,V5)||decodeAs(n,V4)||decodeAs(n,V3)||(d.length<=V2.dig&&decodeAs(n,V2))||(d.length<=V1.dig&&decodeAs(n,V1));
+    if(!d||d.length>V7.dig)return null;
+    var n=B(d),s=decodeAs(n,V7)||decodeAs(n,V6)||decodeAs(n,V5)||decodeAs(n,V4)||decodeAs(n,V3)||(d.length<=V2.dig&&decodeAs(n,V2))||(d.length<=V1.dig&&decodeAs(n,V1));
     if(!s)return null;
     if(s.ver===1){var g=genName(s.id);s.adj=g[0];s.noun=g[1];s.nn=g[2]}
     if(s.ver<3){s.ob=1;s.bs=0;s.ot=1;s.bt=0;s.qday=0;s.qm=s.qw=s.qk=s.qg=s.qd=0;delete s.stars}
@@ -250,7 +259,7 @@
   addEventListener('pagehide',function(){push(true)});
   function newState(dev){
     var r=new Uint32Array(1);crypto.getRandomValues(r);var nid=r[0]&0xffffff,g=genName(nid);
-    return{id:nid,ver:6,dev:0,coins:WELCOME,games:0,wins:0,day:0,owned:1,skin:0,ob:1,bs:0,ot:1,bt:0,oe:1,bx:0,
+    return{id:nid,ver:7,dev:0,coins:WELCOME,games:0,wins:0,day:0,owned:1,skin:0,ob:1,bs:0,ot:1,bt:0,oe:1,bx:0,
       adj:g[0],noun:g[1],nn:g[2],qday:0,qm:0,qw:0,qk:0,qg:0,qd:0};
   }
   function checkName(n){
@@ -383,6 +392,10 @@
     if(bt===13)t='<polyline points="-42,0 -36,-4 -30,4 -24,-4 -18,4 -12,-3 -6,0" fill="none" stroke="#ffd23f" stroke-width="2.4" stroke-linejoin="round"/>';
     if(bt===14)for(i=1;i<=3;i++)t+='<polygon points="'+(-4-i*12)+',-5 '+(-3-i*12)+',-1 '+(1-i*12)+',0 '+(-3-i*12)+',1 '+(-4-i*12)+',5 '+(-5-i*12)+',1 '+(-9-i*12)+',0 '+(-5-i*12)+',-1" fill="#ffd23f" stroke="#a8761a" stroke-width="1" opacity="'+(1-i*.2).toFixed(2)+'"/>';
     if(bt===15)for(i=1;i<=6;i++)t+='<circle cx="'+(-5-i*5.5)+'" cy="'+((i%2?-1.4:1.4))+'" r="'+Math.max(1,4.6-i*.55)+'" fill="'+(i%3===0?'#3a1a10':i%2?'#ff5a1f':'#ffb02e')+'" opacity="'+(1-i/7).toFixed(2)+'"/>';
+    if(bt===16)for(i=1;i<=6;i++)t+='<circle cx="'+(-4-i*6)+'" cy="'+(i%2?-2:2)+'" r="2.2" fill="'+['#ff4d5a','#ffd23f','#5be07b','#fff'][i%4]+'" opacity="'+(1-i/8).toFixed(2)+'"/>';
+    if(bt===17)for(i=0;i<7;i++)t+='<rect x="'+(-11-(i+1)*4.4)+'" y="-2.8" width="4.9" height="5.6" fill="'+(i%2?'#fff':'#e23a46')+'"/>';
+    if(bt===18)for(i=1;i<=5;i++)t+='<polygon points="'+(-6-i*7)+',-4 '+(-2-i*7)+',0 '+(-6-i*7)+',4" fill="#3fa05a" opacity="'+(1-i*.15).toFixed(2)+'"/>';
+    if(bt===19)for(i=0;i<9;i++)t+='<circle cx="'+(-8-((i*37)%32))+'" cy="'+(((i*53)%11)-5.5)+'" r="'+(1+i%3*.6)+'" fill="'+(i%2?'#fff3a0':'#fff')+'"/>';
     var a=' fill="'+l+'" stroke="'+d+'" stroke-width="2" stroke-linejoin="round"';
     sh=bs===1?'<circle r="5"'+a+'/>':bs===2?'<polygon points="'+star(7.5,3)+'"'+a+'/>':
       bs===3?'<path d="M-7 -3H3L9 0L3 3H-7L-10 6L-9 0L-10 -6Z"'+a+'/>':
@@ -394,7 +407,11 @@
     return '<svg viewBox="-46 -13 62 26" aria-hidden="true"'+(sk.rb?' class="rb"':'')+'>'+t+sh+'</svg>';
   }
   /* значок взрыва в магазине: цвета те же, что в twBoom (game_head.js) */
-  var BXV=[['#ffb02e','#ff7a2e','#fff3c4','#ffd23f'],['#ff5d5d','#ffd23f','#5ec8ff','#7be07b','#c58bff','#ff8fd0'],['#e8fbff','#9fe3ff','#5ec8ff','#ffffff'],['#fff3c4','#ffd23f','#ffb02e'],['#9be34a','#5fbf5a','#2f7d32','#d6ff7a'],['#fff7b0','#ffd23f','#ffffff','#ffe066'],['#ffd23f','#ff5d5d','#5ec8ff','#ffffff'],['#fff3a0','#ffb02e','#ff5a1f','#c0301a'],['#8a8d93','#b8bbc1','#ffb02e'],['#ffc2d9','#ff8fb8','#ffffff'],['#ff8fb8','#ff5d7d','#ffd0e0'],['#e8fbff','#7be3ff','#ffffff'],['#7be07b','#b06bff','#c4f56a'],['#ffd23f','#fff3a0','#ffb02e'],['#ffffff','#bcd2ff','#e6dcff'],['#9a7cff','#3a1f78','#1a1030']];
+  var BXV=[['#ffb02e','#ff7a2e','#fff3c4','#ffd23f'],['#ff5d5d','#ffd23f','#5ec8ff','#7be07b','#c58bff','#ff8fd0'],['#e8fbff','#9fe3ff','#5ec8ff','#ffffff'],['#fff3c4','#ffd23f','#ffb02e'],['#9be34a','#5fbf5a','#2f7d32','#d6ff7a'],['#fff7b0','#ffd23f','#ffffff','#ffe066'],['#ffd23f','#ff5d5d','#5ec8ff','#ffffff'],['#fff3a0','#ffb02e','#ff5a1f','#c0301a'],['#8a8d93','#b8bbc1','#ffb02e'],['#ffc2d9','#ff8fb8','#ffffff'],['#ff8fb8','#ff5d7d','#ffd0e0'],['#e8fbff','#7be3ff','#ffffff'],['#7be07b','#b06bff','#c4f56a'],['#ffd23f','#fff3a0','#ffb02e'],['#ffffff','#bcd2ff','#e6dcff'],['#9a7cff','#3a1f78','#1a1030'],['#ffffff','#e23a46','#ffd23f','#ffffff'],['#e23a46','#ffd23f','#ffffff','#2f8f4a'],['#ffffff','#cfeaff','#9fd3ee'],['#2f8f4a','#3fb85a','#ffd23f','#175a2c']];
+  SHP[16]='10,0 5,-3 7,-3 1,-6 3,-6 -5,-9 -5,-2 -9,-2 -9,2 -5,2 -5,9 3,6 1,6 7,3 5,3';
+  SHP[17]=star(8,2.5);
+  SHP[18]='-10,-5 -5,-1.5 5,-1.5 10,-5 10,5 5,1.5 -5,1.5 -10,5';
+  SHP[19]=(function(){var o=[];for(var i=0;i<16;i++){var r=i%2?3.5:9,a=i*Math.PI/8;o.push((Math.cos(a)*r).toFixed(1)+','+(Math.sin(a)*r).toFixed(1))}return o.join(' ')})();
   function boomSvg(i){
     var c=BXV[i]||BXV[0],t='',k,n=i===3?12:14,r=i===3?15:6+(i===5?4:0);
     for(k=0;k<n;k++){var a=k*Math.PI*2/n+(i===3?0:k%3*.15),d=i===3?r:6+(k%3)*5.5;

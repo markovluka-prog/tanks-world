@@ -34,6 +34,10 @@ function twTrail(t,L){
   else if(t===13){g.strokeStyle='#ffd23f';g.lineWidth=2.4;g.lineJoin='round';g.beginPath();g.moveTo(0,0);for(i=1;i<=6;i++)g.lineTo(-i*L/6,i%2?-4:4);g.stroke()}
   else if(t===14){g.fillStyle='#ffd23f';g.strokeStyle='#a8761a';g.lineWidth=1;for(i=1;i<=3;i++){g.globalAlpha=1-i*.2;g.save();g.translate(-i*L/3,0);twPoly([0,-5,1,-1,5,0,1,1,0,5,-1,1,-5,0,-1,-1],performance.now()/200);g.fill();g.stroke();g.restore()}}
   else if(t===15){for(i=1;i<=6;i++){g.globalAlpha=1-i/7;g.fillStyle=i%3===0?'#3a1a10':i%2?'#ff5a1f':'#ffb02e';g.beginPath();g.arc(-i*L/6,(i%2?-1.4:1.4),Math.max(1,4.6-i*.55),0,7);g.fill()}}
+  else if(t===16){var cc=['#ff4d5a','#ffd23f','#5be07b','#ffffff'];for(i=1;i<=6;i++){g.globalAlpha=1-i/8;g.fillStyle=cc[(i+(performance.now()/120|0))%4];g.beginPath();g.arc(-i*L/6,(i%2?-2.5:2.5),2.4,0,7);g.fill()}}
+  else if(t===17){for(i=0;i<7;i++){g.globalAlpha=.9-i*.09;g.fillStyle=i%2?'#ffffff':'#e23a46';g.fillRect(-(i+1)*L/7,-2.8,L/7+.5,5.6)}}
+  else if(t===18){g.fillStyle='#3fa05a';for(i=1;i<=5;i++){g.globalAlpha=1-i*.15;g.beginPath();g.moveTo(-i*L/5,-4);g.lineTo(-i*L/5+5,0);g.lineTo(-i*L/5,4);g.closePath();g.fill()}}
+  else if(t===19){for(i=0;i<9;i++){k=Math.random();g.globalAlpha=1-k;g.fillStyle=i%2?'#fff3a0':'#ffffff';g.beginPath();g.arc(-k*L,(Math.random()-.5)*11,1+Math.random()*1.4,0,7);g.fill()}}
   g.restore();
 }
 /* Взрыв своего танка по скину из магазина (TWSKIN.bx). Вызывается из explode/boom игры:
@@ -53,7 +57,11 @@ var TWBX=[null,
   ['#7be07b', '#b06bff', '#c4f56a'],
   ['#ffd23f', '#fff3a0', '#ffb02e'],
   ['#ffffff', '#bcd2ff', '#e6dcff'],
-  ['#9a7cff', '#3a1f78', '#1a1030']];
+  ['#9a7cff', '#3a1f78', '#1a1030'],
+  ['#ffffff','#e23a46','#ffd23f','#ffffff'],
+  ['#e23a46','#ffd23f','#ffffff','#2f8f4a'],
+  ['#ffffff','#cfeaff','#9fd3ee'],
+  ['#2f8f4a','#3fb85a','#ffd23f','#175a2c']];
 function twNearTw(x,y){
   if(typeof tanks==='undefined'||!Array.isArray(tanks))return null;
   for(var j=0;j<tanks.length;j++){var q=tanks[j];if(q&&q!==player&&q.tw&&q.tw.bx&&Math.abs(q.x-x)<=3&&Math.abs(q.y-y)<=3)return q.tw}
@@ -117,6 +125,20 @@ function twBoom(x,y,force,vk,sk){
     P(0,0,18,.9,'#1a1030',1.8);
     for(i=0;i<30;i++){var q=i/30*Math.PI*2;parts.push({x:x+Math.cos(q)*80,y:y+Math.sin(q)*80,vx:-Math.cos(q)*110*vk,vy:-Math.sin(q)*110*vk,r:3+R()*3,life:.7,max:.7,col:c[i%c.length],grow:0})}
     for(i=0;i<12;i++)P(i/12*Math.PI*2,220,3,.55,c[0])}
+  else if(k===16){
+    for(i=0;i<32;i++)P(i/32*Math.PI*2,i%2?330:230,3.6,.8,i%2?'#ffffff':'#e23a46');
+    for(i=0;i<14;i++)P(R()*7,60+R()*190,3,.9,'#ffd23f');
+    for(i=0;i<10;i++)P(R()*7,30+R()*90,2.2,1,'#ffffff')}
+  else if(k===17){
+    for(i=0;i<12;i++)P(i/12*Math.PI*2+R()*.2,120+R()*180,7+R()*3,1.1,c[i%c.length]);
+    for(i=0;i<18;i++)P(R()*7,60+R()*220,2,.9,'#fff3a0')}
+  else if(k===18){
+    for(i=0;i<40;i++){var qa=i*.55,qr=i*2.6;P(qa,40+qr*2.2,2.6+R()*2.4,.9+R()*.5,c[i%c.length]);parts[parts.length-1].vx+=-Math.sin(qa)*90;parts[parts.length-1].vy+=Math.cos(qa)*90}
+    for(i=0;i<4;i++)P(R()*7,15+R()*40,12,.8,'rgba(255,255,255,.55)',1.2)}
+  else if(k===19){
+    for(i=0;i<34;i++){var wd=1-i/34,ang=-Math.PI/2+(i%2?1:-1)*(.15+wd*.9*R());P(ang,120+R()*170,3.2,.9,c[i%3])}
+    for(i=0;i<8;i++)P(-Math.PI/2+(R()-.5)*.5,260+R()*120,4,1,'#ffd23f');
+    for(i=0;i<10;i++)P(R()*7,30+R()*60,2.4,.7,'#ffffff')}
   if(!remote&&typeof shake!=='undefined')shake=Math.max(shake,12);
   return true;
 }
@@ -151,6 +173,10 @@ function twBullet(b,l,d){
   else if(s===13)twPoly([10,0,-7,-6,-7,6],0);
   else if(s===14)twPoly([5.3,-1.5,7.4,-1.2,7.4,1.2,5.3,1.5,4.8,2.7,6.1,4.4,4.4,6.1,2.7,4.8,1.5,5.3,1.2,7.4,-1.2,7.4,-1.5,5.3,-2.7,4.8,-4.4,6.1,-6.1,4.4,-4.8,2.7,-5.3,1.5,-7.4,1.2,-7.4,-1.2,-5.3,-1.5,-4.8,-2.7,-6.1,-4.4,-4.4,-6.1,-2.7,-4.8,-1.5,-5.3,-1.2,-7.4,1.2,-7.4,1.5,-5.3,2.7,-4.8,4.4,-6.1,6.1,-4.4,4.8,-2.7],spin);
   else if(s===15)twPoly([0,-8,2,-2,8,0,2,2,0,8,-2,2,-8,0,-2,-2],spin);
+  else if(s===16)twPoly([10,0,5,-3,7,-3,1,-6,3,-6,-5,-9,-5,-2,-9,-2,-9,2,-5,2,-5,9,3,6,1,6,7,3,5,3],0);
+  else if(s===17){for(i=0;i<12;i++){var r=i%2?2.5:8,a=i*Math.PI/6;st.push(Math.cos(a)*r,Math.sin(a)*r)}twPoly(st,spin)}
+  else if(s===18)twPoly([-10,-5,-5,-1.5,5,-1.5,10,-5,10,5,5,1.5,-5,1.5,-10,5],0);
+  else if(s===19){for(i=0;i<16;i++){var r2=i%2?3.5:9,a2=i*Math.PI/8;st.push(Math.cos(a2)*r2,Math.sin(a2)*r2)}twPoly(st,spin*.5)}
   g.fillStyle=l;g.strokeStyle=d;g.lineWidth=2;g.lineJoin='round';g.fill();g.stroke();
 }
 /* Под экран: ширина поля подбирается под пропорции окна (не шире карты и 1280),
