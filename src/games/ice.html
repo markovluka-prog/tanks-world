@@ -49,9 +49,10 @@ canvas{border-radius:14px;box-shadow:0 5px 0 #6fa5be;display:block}
   </div></div>
 </div>
 <script>
+var MINI_W=480,MINI_H=640;
 /* Общий каркас мини-игр (xmas, invaders, ice, jet, golf): холст, ввод одной кнопкой, меню, онлайн-комната, боты, результат.
    Игра задаёт объект GAME (см. конец файла каждой игры) и вызывает mini.run(). Собирает src/minigen.py. */
-const W=480,H=640,HUD=54;
+const W=window.MINI_W||480,H=window.MINI_H||640,HUD=54;
 const cv=document.getElementById('c'),g=cv.getContext('2d'),menu=document.getElementById('menu'),stage=document.getElementById('stage'),resEl=document.getElementById('res');
 const FONT='"Nunito","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -350,37 +351,46 @@ function drown(T,why){
   else{T.score=Math.max(0,T.score-1);say(T.name+' провалился')}
 }
 function botCtl(T,dt){
-  const lv=mini.bl,B=T.b||(T.b={t:0,tx:0,ty:0,pulse:0,mis:0});
+  const lv=T.bl!==undefined?T.bl:mini.bl,B=T.b||(T.b={t:0,tx:0,ty:0,pulse:0,mis:0});
   B.t-=dt;
   if(B.pulse>0){B.pulse-=dt;return true}
-  if(B.t<=0){
-    B.t=[.5,.25,.1][lv]*(.8+Math.random()*.4);
-    /* цель: соперник у края (толкнуть), иначе звезда/бонус, иначе центр */
+  const ti=idxOf(T.x,T.y),weak=ti>=0&&hp[ti]<70;
+  if(B.t<=0||(weak&&lv>0&&B.t>.12)){
+    B.t=[.55,.2,.06][lv]*(.8+Math.random()*.4);
+    /* цель: бонус/звезда, либо соперник (особенно у края воды), иначе центр */
     let best=null,bs=-1e9;
-    for(const p of picks){const d=Math.hypot(p.x-T.x,p.y-T.y);const s=(p.t==='star'?180:200)-d*.35;if(s>bs){bs=s;best={x:p.x,y:p.y}}}
+    for(const p of picks){
+      const d=Math.hypot(p.x-T.x,p.y-T.y);
+      let s=(p.t==='star'?170:p.t==='raft'?150:210)-d*.3;
+      for(const E of tanks)if(E!==T&&E.alive&&Math.hypot(E.x-p.x,E.y-p.y)<d-30)s-=45;
+      if(s>bs){bs=s;best={x:p.x,y:p.y}}
+    }
     for(const E of tanks){
       if(E===T||!E.alive||E.inv>0)continue;
       const d=Math.hypot(E.x-T.x,E.y-T.y);
-      /* насколько противник близок к воде */
-      let edge=0;for(const[dx,dy]of[[50,0],[-50,0],[0,50],[0,-50]])if(waterAt(E.x+dx,E.y+dy)||idxOf(E.x+dx,E.y+dy)<0)edge+=1;
-      const s=60+edge*70-d*.3+(lv>0?30:0);
-      if(s>bs&&lv>0||(lv===0&&d<110&&s>bs)){bs=s;best={x:E.x,y:E.y}}
+      let edge=0;for(const[dx,dy]of[[56,0],[-56,0],[0,56],[0,-56]])if(waterAt(E.x+dx,E.y+dy)||idxOf(E.x+dx,E.y+dy)<0||E.x+dx<TL+8||E.x+dx>W-TL-8||E.y+dy<TL+8||E.y+dy>H-TL-8)edge+=1;
+      const sp=Math.hypot(E.vx,E.vy);
+      let s=70+edge*75-d*.3+(lv>0?35:0)+(E.fx.dbl>0?30:0)-(E.fx.heavy>0?90:0)+(T.fx.heavy>0?60:0);
+      if(E.last===T.i&&gt-E.lastT<2)s+=40;
+      if(s>bs&&(lv>0||d<150)){bs=s;const k=lv>1?Math.min(.3,d/900):0;best={x:E.x+E.vx*k,y:E.y+E.vy*k}}
     }
-    if(!best||bs<-40)best={x:W/2,y:H/2};
+    if(!best||bs<-60)best={x:W/2+(Math.random()-.5)*160,y:H/2+(Math.random()-.5)*200};
+    /* стоять на трескающемся льду нельзя: уходим на целый лёд */
+    if(weak&&lv>0&&bs<250){const p=freeSpot(0);best={x:(p.x+T.x)/2,y:(p.y+T.y)/2}}
     B.tx=best.x;B.ty=best.y;
-    B.mis=lv===0&&Math.random()<.25?1:0;
+    B.mis=lv===0&&Math.random()<.3?1:0;
   }
   const want=Math.atan2(B.ty-T.y,B.tx-T.x);
   let err=angDiff(want,T.a);
-  /* опасность впереди: куда доедем, если сейчас перестать газовать */
-  const spd=Math.hypot(T.vx,T.vy),stop=spd/1.45*.85;
+  const spd=Math.hypot(T.vx,T.vy),stop=spd/1.45*.9;
   const px=T.x+(spd>1?T.vx/spd:Math.cos(T.a))*stop,py=T.y+(spd>1?T.vy/spd:Math.sin(T.a))*stop;
-  const danger=!B.mis&&(waterAt(px,py)||px<TL+TRAD||px>W-TL-TRAD||py<TL+TRAD||py>H-TL-TRAD);
-  if(danger&&spd>70){ /* гасим скорость разворотом против движения, не газуем */
+  const bad=(x,y)=>waterAt(x,y)||x<TL+TRAD||x>W-TL-TRAD||y<TL+TRAD||y>H-TL-TRAD;
+  const danger=!B.mis&&(bad(px,py)||bad((px+T.x)/2,(py+T.y)/2));
+  if(danger&&spd>60){
     const back=Math.atan2(-T.vy,-T.vx);err=angDiff(back,T.a);
-    if(Math.abs(err)<.5&&spd>140)return true; /* тяга против скорости тормозит */
+    if(Math.abs(err)<.55&&spd>110)return true;
   }
-  if(Math.abs(err)<.28&&!danger)return true;
+  if(Math.abs(err)<.3&&!danger)return true;
   if(err*T.dir<0&&B.pulse<=0){B.pulse=.07;return true}
   return false;
 }

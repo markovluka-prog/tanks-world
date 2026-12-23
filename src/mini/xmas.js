@@ -1,8 +1,7 @@
 /* Ёлочный забег: лабиринт из ёлок на скорость. Танки гонятся и стреляют, подарки убирают секунды. Эксклюзив. */
-const TS=56,PR=15,GIFT_BONUS=3,SIZES=[[7,9,2],[9,13,4],[11,17,6]];
-let MW=0,MH=0,sol=null,gifts=[],foes=[],eb=[],pl=null,cam={x:0,y:0},gt=0,cd=0,etime=0,lvl=1,got=0,fin=null,hitMsg=0,bestEl=document.getElementById('best'),mmap=null,trees=null;
-try{if(window.TWCTL)TWCTL.used=1}catch(e){}
-const ONE=()=>{try{return TWCTL.mode()==='one'}catch(e){return false}};
+const TS=56,PR=15,GIFT_BONUS=3,COIN_BONUS=.4,SIZES=[[7,9,2],[9,13,4],[11,17,6]];
+let MW=0,MH=0,sol=null,gifts=[],foes=[],eb=[],pl=null,cam={x:0,y:0},gt=0,cd=0,etime=0,lvl=1,got=0,fin=null,hitMsg=0,bestEl=document.getElementById('best'),mmap=null,trees=null,coins=[],coinGot=0;
+const ONE=()=>true; /* управление только тыком */
 const isSol=(tx,ty)=>tx<0||ty<0||tx>=MW||ty>=MH||sol[ty*MW+tx]===1;
 function genMaze(cw,ch,rnd){
   MW=2*cw+1;MH=2*ch+1;sol=new Uint8Array(MW*MH).fill(1);
@@ -80,11 +79,15 @@ const GAME={key:'xmas',maxP:1,fill:1,overDelay:2400,
     fin={x:fx,y:fy};
     pl={x:cen(sx),y:cen(sy),a:-Math.PI/2,dir:1,lives:3,inv:0,prev:false,tread:0,pal:null};
     pl.pal=mini.player.pal;
-    gifts=[];foes=[];eb=[];got=0;etime=0;cd=1.6;hitMsg=0;
+    gifts=[];coins=[];coinGot=0;foes=[];eb=[];got=0;etime=0;cd=1.6;hitMsg=0;
     const cells=[];for(let y=1;y<MH;y+=2)for(let x=1;x<MW;x+=2)if(d[y*MW+x]>=0)cells.push([x,y,d[y*MW+x]]);
     const pick=f=>{const c=cells.filter(f);return c[rnd()*c.length|0]};
     const ng=[7,10,13][lvl];
     for(let i=0;i<ng;i++){const c=pick(q=>q[2]>4&&!(q[0]===fx&&q[1]===fy)&&!gifts.some(g2=>g2.tx===q[0]&&g2.ty===q[1]));if(c)gifts.push({tx:c[0],ty:c[1],x:cen(c[0]),y:cen(c[1]),ph:rnd()*6})}
+    for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++){
+      if(d[y*MW+x]<2||sol[y*MW+x]||(x===fx&&y===fy)||rnd()>.75)continue;
+      coins.push({x:cen(x),y:cen(y),ph:rnd()*6});
+    }
     for(let i=0;i<nf;i++){
       const c=pick(q=>q[2]>14&&!foes.some(f=>Math.hypot(f.tx-q[0],f.ty-q[1])<6));
       if(!c)continue;
@@ -115,6 +118,7 @@ const GAME={key:'xmas',maxP:1,fill:1,overDelay:2400,
     const sp=150;
     if(mx||my){moveCirc(pl,mx*sp*dt,my*sp*dt,PR);pl.tread+=sp*dt}
     /* подарки и финиш */
+    for(let i=coins.length-1;i>=0;i--){const q=coins[i];if(Math.hypot(q.x-pl.x,q.y-pl.y)<PR+12){coins.splice(i,1);coinGot++;etime=Math.max(0,etime-COIN_BONUS);sfx('tick');burst(q.x,q.y,['#ffd23f','#fff3c4'],5,20,90)}}
     for(let i=gifts.length-1;i>=0;i--){const q=gifts[i];if(Math.hypot(q.x-pl.x,q.y-pl.y)<PR+14){gifts.splice(i,1);got++;etime=Math.max(0,etime-GIFT_BONUS);sfx('gift');burst(q.x,q.y,['#ffd23f','#e23a46','#fff','#5be07b'],18,40,170);hitMsg=0;GAME.pop={t:1,s:'−'+GIFT_BONUS+' с'}}}
     if(GAME.pop){GAME.pop.t-=dt;if(GAME.pop.t<=0)GAME.pop=null}
     if(Math.hypot(cen(fin.x)-pl.x,cen(fin.y)-pl.y)<TS*.5){
@@ -180,6 +184,12 @@ const GAME={key:'xmas',maxP:1,fill:1,overDelay:2400,
       for(let k=0;k<8;k++){g.fillStyle=k%2?'#fff':'#e23a46';g.beginPath();g.arc(fx,fy,TS*.46,k*Math.PI/4,(k+1)*Math.PI/4);g.lineTo(fx,fy);g.fill()}
       g.strokeStyle='#8a1118';g.lineWidth=3;g.beginPath();g.arc(fx,fy,TS*.46,0,7);g.stroke();
       g.fillStyle='#ffd23f';g.strokeStyle='#a8761a';g.lineWidth=2.5;starPath(fx,fy,17*p,7.5*p,5,gt);g.fill();g.stroke()}
+    for(const q of coins){
+      const k=Math.abs(Math.cos(gt*3+q.ph)),y=q.y+Math.sin(gt*3+q.ph)*2;
+      g.fillStyle='rgba(0,0,0,.12)';g.beginPath();g.ellipse(q.x,q.y+9,6,2.5,0,0,7);g.fill();
+      g.fillStyle='#ffd23f';g.strokeStyle='#a8761a';g.lineWidth=2;g.beginPath();g.ellipse(q.x,y,Math.max(1.5,7*k),7,0,0,7);g.fill();g.stroke();
+      if(k>.45){g.fillStyle='#fff3c4';g.beginPath();g.ellipse(q.x,y,Math.max(1,3.5*k),3.5,0,0,7);g.fill()}
+    }
     for(const q of gifts){
       const b=Math.sin(gt*4+q.ph)*3;
       g.fillStyle='rgba(0,0,0,.14)';g.beginPath();g.ellipse(q.x,q.y+14,12,5,0,0,7);g.fill();
@@ -218,10 +228,10 @@ const GAME={key:'xmas',maxP:1,fill:1,overDelay:2400,
     g.textBaseline='middle';g.fillStyle='#2b3a2f';g.font='800 20px '+FONT;g.textAlign='left';
     g.fillText(etime.toFixed(1)+' с',14,18);
     if(GAME.pop){g.fillStyle='#2f8f4a';g.font='800 15px '+FONT;g.fillText(GAME.pop.s,96,18)}
-    g.fillStyle='#2b3a2f';g.font='800 14px '+FONT;g.textAlign='right';g.fillText('Подарки: '+got+' из '+(got+gifts.length),W-14,18);
+    g.fillStyle='#2b3a2f';g.font='800 14px '+FONT;g.textAlign='right';g.fillText('Подарки: '+got+' из '+(got+gifts.length)+'',W-14,18);g.font='800 13px '+FONT;g.textAlign='left';g.fillText('Монеты: '+coinGot,64,18);g.textAlign='right';
     for(let k=0;k<3;k++)heart(24+k*26,40,k<pl.lives,'#e23a46');
     g.textAlign='right';g.font='800 12px '+FONT;g.fillStyle='rgba(43,58,47,.75)';
-    g.fillText(ONE()?'Держи: вперёд, отпусти: поворот':'Стрелки / WASD / джойстик',W-14,40);
+    g.fillText('Держи: вперёд, отпусти: поворот',W-14,40);
     /* мини-карта */
     if(mmap){
       const mw=mmap.width,mh=mmap.height,ox=W-mw-8,oy=HUD+8;

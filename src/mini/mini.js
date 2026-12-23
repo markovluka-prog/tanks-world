@@ -1,6 +1,6 @@
 /* Общий каркас мини-игр (xmas, invaders, ice, jet, golf): холст, ввод одной кнопкой, меню, онлайн-комната, боты, результат.
    Игра задаёт объект GAME (см. конец файла каждой игры) и вызывает mini.run(). Собирает src/minigen.py. */
-const W=480,H=640,HUD=54;
+const W=window.MINI_W||480,H=window.MINI_H||640,HUD=54;
 const cv=document.getElementById('c'),g=cv.getContext('2d'),menu=document.getElementById('menu'),stage=document.getElementById('stage'),resEl=document.getElementById('res');
 const FONT='"Nunito","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));

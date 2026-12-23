@@ -36,6 +36,10 @@
 .tw-hero .n{font-size:26px;word-break:break-word}
 .tw-shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .tw-sk{display:flex;flex-direction:column;align-items:center;gap:6px;background:#fffaf0;border:3px solid #d8c48f;border-radius:14px;padding:10px}
+.tw-sk{position:relative}
+.tw-sk .ex{position:absolute;top:-8px;left:-6px;z-index:2;transform:rotate(-8deg);background:linear-gradient(#e23a46,#a8111d);color:#fff;font:900 10px/1 system-ui,sans-serif;letter-spacing:.5px;padding:4px 7px;border-radius:6px;border:2px solid #fff;box-shadow:0 2px 4px rgba(0,0,0,.3)}
+.tw-sk.ny{border-color:#e23a46;background:#fff6f4}
+.tw-sk .nyt{font-size:11px;color:#a8111d;margin-top:-2px}
 .tw-sk.eq{border-color:#5fbf5a;background:#effbe6}
 .tw-sk svg{width:100%;height:76px;background:#cfe3a4;border-radius:10px}
 .tw-sk .n{font-size:15px;text-align:center}

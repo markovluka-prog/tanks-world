@@ -30,7 +30,7 @@ canvas{border-radius:14px;box-shadow:0 5px 0 {{EDGE}};display:block}
 </head>
 <body>
 <div id="stage">
-  <canvas id="c" width="960" height="1388"></canvas>
+  <canvas id="c" width="{{CW}}" height="{{CH}}"></canvas>
   <div id="menu"><div class="card">
     <div class="title">{{TITLE}}</div>
     {{TAG}}
@@ -48,6 +48,7 @@ canvas{border-radius:14px;box-shadow:0 5px 0 {{EDGE}};display:block}
   </div></div>
 </div>
 <script>
+var MINI_W={{W}},MINI_H={{H}};
 {{MINI}}
 {{JS}}
 mini.run();

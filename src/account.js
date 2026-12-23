@@ -63,6 +63,14 @@
   var BX=[{n:'Обычный',price:0},{n:'Конфетти',price:200},{n:'Лёд',price:300},{n:'Кольцо',price:350},{n:'Токсик',price:400},{n:'Звездопад',price:500},{n:'Салют',price:400},{n:'Огненный шар',price:450},{n:'Дым',price:250},{n:'Лепестки',price:350},{n:'Сердечки',price:450},{n:'Электро',price:500},{n:'Слизь',price:300},{n:'Золотой дождь',price:550},{n:'Призраки',price:450},{n:'Чёрная дыра',price:700},{n:'Новогодний салют',price:500},{n:'Ёлочные шары',price:450},{n:'Метель',price:400},{n:'Взрыв-ёлка',price:600}];
   var BT=[{n:'Без следа',price:0},{n:'Дымок',price:150},{n:'Огонь',price:350},{n:'Радуга',price:600},{n:'Искры',price:250},{n:'Плазма',price:450},{n:'Снег',price:250},{n:'Сердечки',price:400},{n:'Лёд',price:350},{n:'Токсин',price:300},{n:'Золото',price:500},{n:'Тень',price:300},{n:'Пунктир',price:200},{n:'Зигзаг',price:450},{n:'Звёзды',price:500},{n:'Лава',price:550},{n:'Гирлянда',price:400},{n:'Леденцовая лента',price:350},{n:'Хвоя',price:300},{n:'Бенгальский огонь',price:450}];
   /* игры: порядок = биты в qg; уровень, с которого игра открыта */
+  /* новогодний эксклюзив: до 20 января (включительно), потом в магазине их уже не купить (купленные остаются навсегда), а игра пропадает */
+  var NY_END=new Date(2027,0,21).getTime(),NYX=Date.now()>=NY_END;
+  var NYF=[SK.length-5,16,16,16]; /* первый новогодний номер: скины, пули, следы, взрывы */
+  function isNY(tab,i){return i>=NYF[tab]}
+  /* 31 декабря всё новогоднее стоит 200 монет */
+  var _nd=new Date(),NYSALE=_nd.getMonth()===11&&_nd.getDate()===31;
+  function priceOf(L,tab,i){return NYSALE&&isNY(tab,i)?200:L[i].price}
+  if(NYX){var nst=document.createElement('style');nst.textContent='.game[data-g="xmas"]{display:none!important}';(document.head||document.documentElement).appendChild(nst)}
   var GORD=['ctf','hide','practice','tankrun','king','escort','points','bridge','last','race','defense','fox','murder','dodge','barrelball','hats','crusher','arms','tankfight','xmas','invaders','ice','jet','golf'];
   var UNL={ctf:1,hide:1,practice:1,tankrun:1,king:2,race:3,bridge:4,points:5,escort:6,barrelball:7,dodge:8,last:9,fox:10,defense:11,murder:12,hats:3,crusher:6,arms:9,tankfight:4,xmas:1,golf:1,jet:2,invaders:2,ice:3};
   var GNAME={tankrun:'Танкобег',ctf:'Захват флага',hide:'Прятки',practice:'Тренировочная площадка',king:'Царь горы',race:'Гонка',bridge:'Стеклянный мост',points:'Контрольные точки',escort:'Эскорт',barrelball:'Бочка-мяч',dodge:'Вышибалы',last:'Последний танк',fox:'Охота на лис',defense:'Оборона базы',murder:'Zero Alarm',hats:'Fuse Panic',crusher:'Titan Rage',arms:'Arms Race',tankfight:'CrateRush',xmas:'Ёлочный забег',invaders:'Танкоиды',ice:'Танки на льду',jet:'Реактивный танк',golf:'Рикошет-гольф'};
@@ -548,11 +556,12 @@
     if(!S){showWelcome();return}
     var tabs=['Скины','Пули','Следы','Взрывы'],list=[SK,BS,BT,BX][shopTab],m=[S.owned,S.ob,S.ot,S.oe][shopTab],eqi=[S.skin,S.bs,S.bt,S.bx][shopTab];
     var h=list.map(function(s,i){
+      if(NYX&&isNY(shopTab,i)&&!owns(m,i))return '';
       var eq=eqi===i,b,pic=shopTab===0?tankSvg(s):shopTab===1?shotSvg(i,0):shopTab===2?shotSvg(S.bs,i):boomSvg(i);
       if(eq)b='<button class="tw-btn" disabled>Выбрано</button>';
       else if(owns(m,i))b='<button class="tw-btn blue" data-a="equip" data-id="'+i+'">Выбрать</button>';
-      else b='<button class="tw-btn pri" data-a="buy" data-id="'+i+'"'+(S.coins<s.price&&!S.dev?' disabled':'')+'><i class="coin"></i>'+s.price+'</button>';
-      return '<div class="tw-sk'+(eq?' eq':'')+'">'+pic+'<div class="n">'+s.n+'</div>'+b+'</div>';
+      else b='<button class="tw-btn pri" data-a="buy" data-id="'+i+'"'+(S.coins<priceOf(list,shopTab,i)&&!S.dev?' disabled':'')+'><i class="coin"></i>'+priceOf(list,shopTab,i)+'</button>';
+      return '<div class="tw-sk'+(eq?' eq':'')+(isNY(shopTab,i)?' ny':'')+'">'+(isNY(shopTab,i)?'<div class="ex">EXCLUSIVE</div>':'')+pic+'<div class="n">'+s.n+'</div>'+(isNY(shopTab,i)&&!NYX?'<div class="nyt">до 20 января</div>':'')+b+'</div>';
     }).join('');
     modal('<h2>Магазин</h2><div class="tw-row"><div class="tw-tabs">'+tabs.map(function(t,i){return'<button class="tw-btn'+(i===shopTab?' blue':'')+'" data-a="tab" data-id="'+i+'">'+t+'</button>'}).join('')+'</div>'+
       '<span style="flex:1"></span><span style="display:inline-flex;gap:6px;align-items:center;font-size:18px"><i class="coin"></i>'+S.coins+'</span></div>'+
@@ -620,7 +629,7 @@
       case'buy':case'equip':{
         var i=+id,F=['owned','ob','ot','oe'][shopTab],E=['skin','bs','bt','bx'][shopTab],L=[SK,BS,BT,BX][shopTab];
         if(!L[i])break;
-        if(a==='buy'){if(owns(S[F],i)||(S.coins<L[i].price&&!S.dev))break;if(!S.dev)S.coins-=L[i].price;S[F]|=1<<i}
+        if(a==='buy'){var pr=priceOf(L,shopTab,i);if(owns(S[F],i)||(S.coins<pr&&!S.dev))break;if(!S.dev)S.coins-=pr;S[F]|=1<<i}
         if(owns(S[F],i)){S[E]=i;commit();showShop()}
         break;
       }
