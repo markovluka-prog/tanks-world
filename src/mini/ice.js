@@ -48,12 +48,12 @@ function botCtl(T,dt){
   if(B.pulse>0){B.pulse-=dt;return true}
   const ti=idxOf(T.x,T.y),weak=ti>=0&&hp[ti]<70;
   if(B.t<=0||(weak&&lv>0&&B.t>.12)){
-    B.t=[.55,.2,.06][lv]*(.8+Math.random()*.4);
+    B.t=[.55,.2,.04][lv]*(.8+Math.random()*.4);
     /* цель: бонус/звезда, либо соперник (особенно у края воды), иначе центр */
     let best=null,bs=-1e9;
     for(const p of picks){
       const d=Math.hypot(p.x-T.x,p.y-T.y);
-      let s=(p.t==='star'?170:p.t==='raft'?150:210)-d*.3;
+      let s=(p.t==='star'?(lv>1?250:170):p.t==='raft'?150:210)-d*(lv>1?.45:.3);
       for(const E of tanks)if(E!==T&&E.alive&&Math.hypot(E.x-p.x,E.y-p.y)<d-30)s-=45;
       if(s>bs){bs=s;best={x:p.x,y:p.y}}
     }
@@ -62,9 +62,9 @@ function botCtl(T,dt){
       const d=Math.hypot(E.x-T.x,E.y-T.y);
       let edge=0;for(const[dx,dy]of[[56,0],[-56,0],[0,56],[0,-56]])if(waterAt(E.x+dx,E.y+dy)||idxOf(E.x+dx,E.y+dy)<0||E.x+dx<TL+8||E.x+dx>W-TL-8||E.y+dy<TL+8||E.y+dy>H-TL-8)edge+=1;
       const sp=Math.hypot(E.vx,E.vy);
-      let s=70+edge*75-d*.3+(lv>0?35:0)+(E.fx.dbl>0?30:0)-(E.fx.heavy>0?90:0)+(T.fx.heavy>0?60:0);
+      let s=70+edge*(lv>1?110:75)-d*.3+(lv>0?35:0)+(lv>1?45:0)+(E.fx.dbl>0?30:0)-(E.fx.heavy>0?90:0)-(lv>1?25:0)+(T.fx.heavy>0?60:0);
       if(E.last===T.i&&gt-E.lastT<2)s+=40;
-      if(s>bs&&(lv>0||d<150)){bs=s;const k=lv>1?Math.min(.3,d/900):0;best={x:E.x+E.vx*k,y:E.y+E.vy*k}}
+      if(s>bs&&(lv>0||d<150)){bs=s;const k=lv>1?Math.min(.55,d/520):0;best={x:E.x+E.vx*k,y:E.y+E.vy*k}}
     }
     if(!best||bs<-60)best={x:W/2+(Math.random()-.5)*160,y:H/2+(Math.random()-.5)*200};
     /* стоять на трескающемся льду нельзя: уходим на целый лёд */
@@ -146,7 +146,7 @@ const GAME={key:'ice',maxP:4,fill:4,overDelay:2200,
       const edge=T.hold&&!T.prev;T.prev=T.hold;
       if(edge)T.dir=-T.dir;
       const turbo=T.fx.turbo>0,maxV=turbo?430:330;
-      if(T.hold){const ac=turbo?680:520;T.vx+=Math.cos(T.a)*ac*dt;T.vy+=Math.sin(T.a)*ac*dt;if(Math.random()<dt*14)parts.push({x:T.x-Math.cos(T.a)*18,y:T.y-Math.sin(T.a)*18,vx:-Math.cos(T.a)*40,vy:-Math.sin(T.a)*40,r:2.5,life:.3,max:.3,col:'rgba(255,255,255,.8)',grow:0})}
+      if(T.hold){const ac=(turbo?680:520)*(T.bot?[1,1.1,1.35][T.bl!==undefined?T.bl:mini.bl]:1);T.vx+=Math.cos(T.a)*ac*dt;T.vy+=Math.sin(T.a)*ac*dt;if(Math.random()<dt*14)parts.push({x:T.x-Math.cos(T.a)*18,y:T.y-Math.sin(T.a)*18,vx:-Math.cos(T.a)*40,vy:-Math.sin(T.a)*40,r:2.5,life:.3,max:.3,col:'rgba(255,255,255,.8)',grow:0})}
       else T.a+=T.dir*2.7*dt;
       const f=Math.exp(-1.45*dt);T.vx*=f;T.vy*=f;
       const sp=Math.hypot(T.vx,T.vy);if(sp>maxV){T.vx*=maxV/sp;T.vy*=maxV/sp}

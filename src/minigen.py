@@ -21,10 +21,10 @@ META={
          '<b>Управление.</b> Держишь экран (или Пробел): тяга вперёд. Отпустил: танк поворачивается. Лёд скользкий!'],
    opts='',online=True,color='#35b6e6',dk='#1a7aa8',gdesc='Держишь: тяга, отпускаешь: поворот. Столкни соперника в лужу, собирай звёзды и бонусы, лёд ломается под тобой и снова замерзает. Онлайн и боты.'),
  'jet':dict(w=800,h=400,title='Реактивный танк',bg='#2b2f45',edge='#171a2b',tag='',
-   desc=['Держишь: летишь вверх, отпустил: падаешь. Шипы, пилы, коридоры, липкие блоки и ритм-участки. Уровень каждый раз новый. Играем, пока не останется один.',
+   desc=['Держишь: летишь вверх, отпустил: падаешь. Шипы, пилы, коридоры, липкие блоки и ритм-участки. 10 готовых уровней, на десятом босс. Играй один или онлайн: до 4 танков стартуют из ворот, побеждает тот, кто первым доберётся до финиша. Стена тормозит, шип убивает. Выбери уровень и сложность.',
          '<b>Управление.</b> Держи экран (или Пробел), чтобы лететь вверх.'],
-   opts='<div data-opts><div class="lbl">Режим</div><div class="row">%s</div></div>'%chips('mode',[('solo','Один'),('bots','С ботами')],'bots'),
-   online=True,color='#e0782f',dk='#a84f12',gdesc='Держишь: вверх, отпускаешь: вниз. Шипы, пилы, липкие блоки и коридоры, уровень генерируется сам. Один, с ботами или онлайн: играем, пока не останется один.'),
+   opts='<div data-opts><div class="lbl">Уровень</div><div class="row wrap">%s</div><div class="lbl">Соперники</div><div class="row">%s</div><div class="lbl">Сложность уровней</div><input class="rng" type="range" data-range="df" min="0" max="100" value="40" aria-label="Сложность"><div class="rv">40%%</div></div>'%(chips('lvl',[('c','Дальше')]+[(str(i),str(i)) for i in range(1,11)],'c'),chips('bots',[('0','Без ботов'),('1','С ботами')],'0')),
+   online=True,color='#e0782f',dk='#a84f12',gdesc='Держишь: вверх, отпускаешь: вниз. 10 готовых уровней с шипами, лазерами, турелями и батутами, на десятом большой босс. Один или онлайн-гонка.'),
  'golf':dict(title='Рикошет-гольф',bg='#a9d27f',edge='#3f7d34',tag='',
    desc=['Ты неподвижная пушка. Прицел крутится: тык, когда нужно. Потом сила: ещё тык. Пуля отскакивает от стен, попади в мишень за минимум рикошетов. Тык в полёте останавливает пулю (цена 2 рикошета), и ты стреляешь с этого места.',
          '<b>Управление.</b> Только тык по экрану или Пробел.'],
@@ -68,6 +68,22 @@ def build():
         if not m['online']:
             s=s.replace('    <div class="kh" id="hLoc">Против ботов или онлайн: позови друга либо выбери случайного игрока, каждый играет на своём устройстве.</div>\n    <div class="row" data-net></div>\n','')
             s=s.replace('    <div id="bots"><div class="lbl">Сложность ботов</div>\n    <div class="row"><button class="chip" data-bl="0">Легко</button><button class="chip on" data-bl="1">Средне</button><button class="chip" data-bl="2">Сложно</button></div></div>\n','    <div id="bots" hidden></div>\n')
-        s=s.replace('{{MINI}}',mini).replace('{{JS}}',rd('mini/%s.js'%k))
+        js=rd('mini/%s.js'%k)
+        if k=='jet':
+            import json as _j
+            def _prune(o,zone=False):
+                if isinstance(o,dict):
+                    r={}
+                    for a,b in o.items():
+                        if a in('note','hint','game','units','rules'): continue
+                        if zone and a=='random': continue
+                        if a=='boss' and isinstance(b,str): b=True
+                        r[a]=_prune(b,a=='zones')
+                    return r
+                if isinstance(o,list): return [_prune(x,False) if not zone else _prune(x,True) for x in o]
+                return o
+            lv=_j.dumps(_prune(_j.load(open(os.path.join(HERE,'..','levels.json'),encoding='utf8'))),ensure_ascii=False,separators=(',',':'))
+            js=js.replace('/*LVJS*/',rd('mini/jetlv.js').replace('/*LVJSON*/null',lv))
+        s=s.replace('{{MINI}}',mini).replace('{{JS}}',js)
         open(os.path.join(HERE,'games',k+'.html'),'w',encoding='utf8').write(s)
 if __name__=='__main__': build();print('ok',KEYS)

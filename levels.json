@@ -1,0 +1,2324 @@
+{
+ "game": "Jet Tank, Tanks World",
+ "units": {
+  "cell": "ширина танка",
+  "corridorHeight": 4,
+  "length": 36,
+  "origin": "x вправо от старта, y вниз от потолка"
+ },
+ "rules": {
+  "control": "держишь: вверх, отпустил: вниз",
+  "random": "всё с полем random выбирается заново при каждом запуске уровня, независимо",
+  "zones": "предметы с полем zone меняются вместе, когда зона сработала",
+  "spike": "dir down/up: y это основание шипа; dir left: y это клетка",
+  "start": "4 танка в 4 коридорах (x 0..1), ворота открываются на старте",
+  "finish": "x 35..36"
+ },
+ "levels": [
+  {
+   "number": 1,
+   "start": true,
+   "finish": true,
+   "zones": [],
+   "items": [
+    {
+     "type": "platform",
+     "x": 3,
+     "y": 2,
+     "w": 9
+    },
+    {
+     "type": "spike",
+     "x": 3,
+     "y": 0,
+     "dir": "down",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 3,
+     "y": 2,
+     "dir": "down",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 7,
+     "y": 0,
+     "dir": "down",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 7,
+     "y": 2,
+     "dir": "down",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 11,
+     "y": 0,
+     "dir": "down",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 11,
+     "y": 2,
+     "dir": "down",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 5,
+     "y": 2,
+     "dir": "up",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 5,
+     "y": 4,
+     "dir": "up",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 9,
+     "y": 2,
+     "dir": "up",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 9,
+     "y": 4,
+     "dir": "up",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "x_column",
+     "x": 15,
+     "y": 0,
+     "h": 4,
+     "random": {
+      "freeCell": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "note": "остальные 3 клетки с шипом влево"
+     }
+    },
+    {
+     "type": "x_column",
+     "x": 18,
+     "y": 0,
+     "h": 4,
+     "random": {
+      "freeCell": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "note": "остальные 3 клетки с шипом влево"
+     }
+    },
+    {
+     "type": "x_column",
+     "x": 21,
+     "y": 0,
+     "h": 4,
+     "random": {
+      "freeCell": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "note": "остальные 3 клетки с шипом влево"
+     }
+    },
+    {
+     "type": "x_column",
+     "x": 24,
+     "y": 0,
+     "h": 4,
+     "random": {
+      "freeCell": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "note": "остальные 3 клетки с шипом влево"
+     }
+    },
+    {
+     "type": "platform",
+     "x": 27,
+     "y": 2,
+     "w": 8
+    },
+    {
+     "type": "block",
+     "x": 27,
+     "y": 0,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "type": "block",
+     "x": 31,
+     "y": 0,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "type": "block",
+     "x": 27,
+     "y": 3,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "type": "block",
+     "x": 31,
+     "y": 3,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "type": "block",
+     "x": 29,
+     "y": 1,
+     "w": 1,
+     "h": 2
+    },
+    {
+     "type": "block",
+     "x": 33,
+     "y": 1,
+     "w": 1,
+     "h": 2
+    }
+   ]
+  },
+  {
+   "number": 2,
+   "start": true,
+   "finish": true,
+   "zones": [
+    {
+     "from": 27,
+     "to": 34,
+     "random": "50% да / 50% нет",
+     "mode": "mirror_top_bottom"
+    }
+   ],
+   "items": [
+    {
+     "type": "corridors",
+     "x": 3,
+     "w": 5,
+     "lanes": 4,
+     "random": {
+      "openLane": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "note": "остальные коридоры заканчиваются шипом в клетке x+w-1"
+     }
+    },
+    {
+     "type": "spike",
+     "x": 10,
+     "y": 0,
+     "dir": "down"
+    },
+    {
+     "type": "spike",
+     "x": 10,
+     "y": 4,
+     "dir": "up"
+    },
+    {
+     "type": "x_column",
+     "x": 11,
+     "y": 1,
+     "h": 2,
+     "random": {
+      "spikeCell": [
+       0,
+       1
+      ],
+      "note": "1 шип влево из 2 клеток"
+     }
+    },
+    {
+     "type": "corridors",
+     "x": 14,
+     "w": 5,
+     "lanes": 4,
+     "random": {
+      "openLane": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "note": "остальные коридоры заканчиваются шипом в клетке x+w-1"
+     }
+    },
+    {
+     "type": "x_column",
+     "x": 22,
+     "y": 0,
+     "h": 2,
+     "random": {
+      "spikeCell": [
+       0,
+       1
+      ],
+      "note": "1 шип влево из 2 клеток"
+     }
+    },
+    {
+     "type": "x_column",
+     "x": 22,
+     "y": 2,
+     "h": 2,
+     "random": {
+      "spikeCell": [
+       0,
+       1
+      ],
+      "note": "1 шип влево из 2 клеток"
+     }
+    },
+    {
+     "type": "x_column",
+     "x": 25,
+     "y": 0,
+     "h": 2,
+     "random": {
+      "spikeCell": [
+       0,
+       1
+      ],
+      "note": "1 шип влево из 2 клеток"
+     }
+    },
+    {
+     "type": "x_column",
+     "x": 25,
+     "y": 2,
+     "h": 2,
+     "random": {
+      "spikeCell": [
+       0,
+       1
+      ],
+      "note": "1 шип влево из 2 клеток"
+     }
+    },
+    {
+     "type": "block",
+     "x": 28,
+     "y": 3,
+     "w": 1,
+     "h": 1,
+     "zone": 0
+    },
+    {
+     "type": "block",
+     "x": 29,
+     "y": 2,
+     "w": 3,
+     "h": 2,
+     "zone": 0
+    },
+    {
+     "type": "block",
+     "x": 32,
+     "y": 3,
+     "w": 1,
+     "h": 1,
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 27,
+     "y": 4,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 28,
+     "y": 3,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 32,
+     "y": 3,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 33,
+     "y": 4,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 29,
+     "y": 0,
+     "dir": "down",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 30,
+     "y": 0,
+     "dir": "down",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 31,
+     "y": 0,
+     "dir": "down",
+     "zone": 0
+    }
+   ]
+  },
+  {
+   "number": 3,
+   "start": true,
+   "finish": true,
+   "zones": [
+    {
+     "from": 6,
+     "to": 12,
+     "random": "50% да / 50% нет",
+     "mode": "mirror_top_bottom"
+    },
+    {
+     "from": 26,
+     "to": 35,
+     "random": "50% да / 50% нет",
+     "mode": "mirror_top_bottom"
+    }
+   ],
+   "items": [
+    {
+     "type": "spike",
+     "x": 3,
+     "y": 0,
+     "dir": "down"
+    },
+    {
+     "type": "spike",
+     "x": 3,
+     "y": 4,
+     "dir": "up"
+    },
+    {
+     "type": "x_column",
+     "x": 4,
+     "y": 1,
+     "h": 2,
+     "random": {
+      "spikeCell": [
+       0,
+       1
+      ],
+      "note": "1 шип влево из 2 клеток"
+     }
+    },
+    {
+     "type": "block",
+     "x": 6,
+     "y": 0,
+     "w": 6,
+     "h": 1,
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 6,
+     "y": 1,
+     "dir": "down",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 7,
+     "y": 1,
+     "dir": "down",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 8,
+     "y": 1,
+     "dir": "down",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 9,
+     "y": 1,
+     "dir": "down",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 10,
+     "y": 1,
+     "dir": "down",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 11,
+     "y": 1,
+     "dir": "down",
+     "zone": 0
+    },
+    {
+     "type": "trampoline",
+     "x": 6,
+     "y": 4,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "trampoline",
+     "x": 7,
+     "y": 4,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "trampoline",
+     "x": 8,
+     "y": 4,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "trampoline",
+     "x": 9,
+     "y": 4,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "trampoline",
+     "x": 10,
+     "y": 4,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "trampoline",
+     "x": 11,
+     "y": 4,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "block",
+     "x": 16,
+     "y": 1,
+     "w": 1,
+     "h": 2
+    },
+    {
+     "type": "block",
+     "x": 19,
+     "y": 1,
+     "w": 4,
+     "h": 0.5
+    },
+    {
+     "type": "block",
+     "x": 19,
+     "y": 2.5,
+     "w": 4,
+     "h": 0.5
+    },
+    {
+     "type": "spike",
+     "x": 22,
+     "y": 0,
+     "dir": "left"
+    },
+    {
+     "type": "spike",
+     "x": 22,
+     "y": 3,
+     "dir": "left"
+    },
+    {
+     "type": "ramp",
+     "zone": 1,
+     "points": [
+      [
+       26,
+       1
+      ],
+      [
+       31,
+       4
+      ],
+      [
+       26,
+       4
+      ]
+     ]
+    },
+    {
+     "type": "platform",
+     "x": 29,
+     "y": 1,
+     "w": 6,
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 29,
+     "y": 1,
+     "dir": "down",
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 30,
+     "y": 1,
+     "dir": "down",
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 31,
+     "y": 1,
+     "dir": "down",
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 32,
+     "y": 1,
+     "dir": "down",
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 33,
+     "y": 1,
+     "dir": "down",
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 34,
+     "y": 1,
+     "dir": "down",
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 31,
+     "y": 4,
+     "dir": "up",
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 32,
+     "y": 4,
+     "dir": "up",
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 33,
+     "y": 4,
+     "dir": "up",
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 34,
+     "y": 4,
+     "dir": "up",
+     "zone": 1
+    },
+    {
+     "type": "arrows",
+     "x": 31,
+     "y": 2.5,
+     "w": 1.2,
+     "zone": 1
+    },
+    {
+     "type": "arrows",
+     "x": 33,
+     "y": 2.5,
+     "w": 1.2,
+     "zone": 1
+    }
+   ]
+  },
+  {
+   "number": 4,
+   "start": true,
+   "finish": true,
+   "zones": [
+    {
+     "from": 16,
+     "to": 21,
+     "random": "50% да / 50% нет",
+     "mode": "mirror_top_bottom"
+    }
+   ],
+   "items": [
+    {
+     "type": "laser_cross",
+     "x": 4.6,
+     "y": 2,
+     "r": 1.85,
+     "random": {
+      "direction": [
+       "cw",
+       "ccw"
+      ]
+     }
+    },
+    {
+     "type": "laser_cross",
+     "x": 11.4,
+     "y": 2,
+     "r": 1.85,
+     "random": {
+      "direction": [
+       "cw",
+       "ccw"
+      ]
+     }
+    },
+    {
+     "type": "block",
+     "x": 16,
+     "y": 0.8,
+     "w": 5,
+     "h": 0.25,
+     "zone": 0
+    },
+    {
+     "type": "block",
+     "x": 16,
+     "y": 2.95,
+     "w": 5,
+     "h": 0.25,
+     "zone": 0
+    },
+    {
+     "type": "peg",
+     "x": 18,
+     "y": 1.05,
+     "dir": "down",
+     "zone": 0
+    },
+    {
+     "type": "peg",
+     "x": 20,
+     "y": 1.05,
+     "dir": "down",
+     "zone": 0
+    },
+    {
+     "type": "peg",
+     "x": 16.5,
+     "y": 2.95,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "peg",
+     "x": 18.7,
+     "y": 2.95,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 20,
+     "y": 0,
+     "dir": "down",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 20,
+     "y": 4,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "laser_vertical",
+     "x": 26.4,
+     "random": {
+      "safeCell": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "note": "безопасная клетка светится слабее"
+     }
+    },
+    {
+     "type": "laser_horizontal",
+     "x": 29.5,
+     "y": 2,
+     "w": 4
+    }
+   ]
+  },
+  {
+   "number": 5,
+   "start": true,
+   "finish": true,
+   "zones": [
+    {
+     "from": 4,
+     "to": 17,
+     "random": "50% да / 50% нет",
+     "mode": "mirror_top_bottom"
+    },
+    {
+     "from": 28,
+     "to": 34,
+     "random": "50% да / 50% нет",
+     "mode": "swap_middle_and_edges"
+    }
+   ],
+   "items": [
+    {
+     "type": "turret",
+     "x": 5.7,
+     "y": 4,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "turret",
+     "x": 10.2,
+     "y": 0,
+     "dir": "down",
+     "zone": 0
+    },
+    {
+     "type": "turret",
+     "x": 15.2,
+     "y": 4,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "platform",
+     "x": 19,
+     "y": 2,
+     "w": 15
+    },
+    {
+     "type": "spike",
+     "x": 19,
+     "y": 2,
+     "dir": "up",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 19,
+     "y": 2,
+     "dir": "down",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 23,
+     "y": 2,
+     "dir": "up",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 23,
+     "y": 2,
+     "dir": "down",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 27,
+     "y": 2,
+     "dir": "up",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 27,
+     "y": 2,
+     "dir": "down",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 21,
+     "y": 0,
+     "dir": "down",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 25,
+     "y": 0,
+     "dir": "down",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 21,
+     "y": 4,
+     "dir": "up",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "spike",
+     "x": 25,
+     "y": 4,
+     "dir": "up",
+     "random": {
+      "present": [
+       true,
+       false
+      ]
+     }
+    },
+    {
+     "type": "block",
+     "x": 29,
+     "y": 0,
+     "w": 1,
+     "h": 1,
+     "zone": 1
+    },
+    {
+     "type": "block",
+     "x": 31,
+     "y": 0,
+     "w": 1,
+     "h": 1,
+     "zone": 1
+    },
+    {
+     "type": "block",
+     "x": 29,
+     "y": 3,
+     "w": 1,
+     "h": 1,
+     "zone": 1
+    },
+    {
+     "type": "block",
+     "x": 31,
+     "y": 3,
+     "w": 1,
+     "h": 1,
+     "zone": 1
+    },
+    {
+     "type": "block",
+     "x": 33,
+     "y": 1,
+     "w": 1,
+     "h": 2,
+     "zone": 1
+    }
+   ]
+  },
+  {
+   "number": 6,
+   "start": true,
+   "finish": true,
+   "zones": [
+    {
+     "from": 5,
+     "to": 17,
+     "random": "50% да / 50% нет",
+     "mode": "mirror_top_bottom"
+    },
+    {
+     "from": 19,
+     "to": 26,
+     "random": "50% да / 50% нет",
+     "mode": "mirror_top_bottom"
+    },
+    {
+     "from": 29,
+     "to": 34,
+     "random": "50% да / 50% нет",
+     "mode": "mirror_top_bottom"
+    }
+   ],
+   "items": [
+    {
+     "type": "shuriken",
+     "x": 6.9,
+     "y": 2.4,
+     "r": 1.3,
+     "zone": 0
+    },
+    {
+     "type": "shuriken",
+     "x": 10.8,
+     "y": 1.7,
+     "r": 1.3,
+     "missingPoint": "up",
+     "zone": 0
+    },
+    {
+     "type": "shuriken",
+     "x": 15.6,
+     "y": 2.4,
+     "r": 1.3,
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 13,
+     "y": 0,
+     "dir": "down",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 11.3,
+     "y": 4,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "platform",
+     "x": 19,
+     "y": 2,
+     "w": 8,
+     "zone": 1
+    },
+    {
+     "type": "trampoline",
+     "x": 19,
+     "y": 0,
+     "dir": "down",
+     "zone": 1
+    },
+    {
+     "type": "trampoline",
+     "x": 21,
+     "y": 0,
+     "dir": "down",
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 23,
+     "y": 0,
+     "dir": "down",
+     "zone": 1
+    },
+    {
+     "type": "trampoline",
+     "x": 20,
+     "y": 2,
+     "dir": "up",
+     "zone": 1
+    },
+    {
+     "type": "trampoline",
+     "x": 22,
+     "y": 2,
+     "dir": "up",
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 25,
+     "y": 2,
+     "dir": "up",
+     "zone": 1
+    },
+    {
+     "type": "trampoline",
+     "x": 19,
+     "y": 2,
+     "dir": "down",
+     "zone": 1
+    },
+    {
+     "type": "trampoline",
+     "x": 21,
+     "y": 2,
+     "dir": "down",
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 23,
+     "y": 2,
+     "dir": "down",
+     "zone": 1
+    },
+    {
+     "type": "trampoline",
+     "x": 20,
+     "y": 4,
+     "dir": "up",
+     "zone": 1
+    },
+    {
+     "type": "trampoline",
+     "x": 22,
+     "y": 4,
+     "dir": "up",
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 25,
+     "y": 4,
+     "dir": "up",
+     "zone": 1
+    },
+    {
+     "type": "hanging_turret",
+     "x": 30,
+     "y": 0.9,
+     "zone": 2
+    },
+    {
+     "type": "hanging_turret",
+     "x": 32.4,
+     "y": 0.9,
+     "zone": 2
+    },
+    {
+     "type": "turret",
+     "x": 31.4,
+     "y": 4,
+     "dir": "up",
+     "zone": 2
+    }
+   ]
+  },
+  {
+   "number": 7,
+   "start": true,
+   "finish": true,
+   "zones": [
+    {
+     "from": 4,
+     "to": 15,
+     "random": "50% да / 50% нет",
+     "mode": "mirror_top_bottom"
+    },
+    {
+     "from": 17,
+     "to": 23,
+     "random": "50% да / 50% нет",
+     "mode": "mirror_top_bottom"
+    }
+   ],
+   "items": [
+    {
+     "type": "bouncing_ball",
+     "x": 4.9,
+     "y": 1,
+     "r": 0.9,
+     "zone": 0
+    },
+    {
+     "type": "bouncing_ball",
+     "x": 10,
+     "y": 3,
+     "r": 0.9,
+     "zone": 0
+    },
+    {
+     "type": "bouncing_ball",
+     "x": 14.1,
+     "y": 1,
+     "r": 0.9,
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 7,
+     "y": 0,
+     "dir": "down",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 7,
+     "y": 4,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 12,
+     "y": 0,
+     "dir": "down",
+     "zone": 0
+    },
+    {
+     "type": "spike",
+     "x": 12,
+     "y": 4,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "block",
+     "x": 18,
+     "y": 0,
+     "w": 5,
+     "h": 1,
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 17,
+     "y": 0,
+     "dir": "left",
+     "zone": 1
+    },
+    {
+     "type": "ramp",
+     "zone": 1,
+     "points": [
+      [
+       18,
+       2
+      ],
+      [
+       20,
+       4
+      ],
+      [
+       18,
+       4
+      ]
+     ]
+    },
+    {
+     "type": "spike",
+     "x": 17,
+     "y": 2,
+     "dir": "left",
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 17,
+     "y": 3,
+     "dir": "left",
+     "zone": 1
+    },
+    {
+     "type": "platform",
+     "x": 20,
+     "y": 2,
+     "w": 3,
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 22,
+     "y": 2,
+     "dir": "left",
+     "zone": 1
+    },
+    {
+     "type": "spike",
+     "x": 22,
+     "y": 3,
+     "dir": "left",
+     "zone": 1
+    },
+    {
+     "type": "x_column",
+     "x": 25,
+     "y": 0,
+     "h": 4,
+     "random": {
+      "freeCell": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "note": "остальные 3 клетки с шипом влево"
+     }
+    },
+    {
+     "type": "x_column",
+     "x": 28,
+     "y": 0,
+     "h": 4,
+     "random": {
+      "freeCell": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "note": "остальные 3 клетки с шипом влево"
+     }
+    },
+    {
+     "type": "x_column",
+     "x": 31,
+     "y": 0,
+     "h": 4,
+     "random": {
+      "freeCell": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "note": "остальные 3 клетки с шипом влево"
+     }
+    },
+    {
+     "type": "spike",
+     "x": 33,
+     "y": 0,
+     "dir": "down"
+    },
+    {
+     "type": "spike",
+     "x": 33,
+     "y": 4,
+     "dir": "up"
+    }
+   ]
+  },
+  {
+   "number": 8,
+   "start": true,
+   "finish": true,
+   "zones": [
+    {
+     "from": 24,
+     "to": 33,
+     "random": "50% да / 50% нет",
+     "mode": "swap_middle_and_edges"
+    }
+   ],
+   "items": [
+    {
+     "type": "laser_cross",
+     "x": 4,
+     "y": 2,
+     "r": 1.85,
+     "random": {
+      "direction": [
+       "cw",
+       "ccw"
+      ]
+     }
+    },
+    {
+     "type": "laser_cross",
+     "x": 10,
+     "y": 2,
+     "r": 1.85,
+     "random": {
+      "direction": [
+       "cw",
+       "ccw"
+      ]
+     }
+    },
+    {
+     "type": "block",
+     "x": 16,
+     "y": 1,
+     "w": 1,
+     "h": 1
+    },
+    {
+     "type": "bomb",
+     "x": 16.5,
+     "y": 1
+    },
+    {
+     "type": "bomb",
+     "x": 14.5,
+     "y": 4
+    },
+    {
+     "type": "bomb",
+     "x": 19.2,
+     "y": 4
+    },
+    {
+     "type": "block",
+     "x": 21.4,
+     "y": 2.5,
+     "w": 1,
+     "h": 0.5
+    },
+    {
+     "type": "bomb",
+     "x": 21.9,
+     "y": 2.5
+    },
+    {
+     "type": "platform",
+     "x": 24,
+     "y": 2,
+     "w": 10,
+     "zone": 0
+    },
+    {
+     "type": "block",
+     "x": 24,
+     "y": 1,
+     "w": 1,
+     "h": 2,
+     "zone": 0
+    },
+    {
+     "type": "block",
+     "x": 28,
+     "y": 1,
+     "w": 1,
+     "h": 2,
+     "zone": 0
+    },
+    {
+     "type": "block",
+     "x": 32,
+     "y": 1,
+     "w": 1,
+     "h": 2,
+     "zone": 0
+    },
+    {
+     "type": "block",
+     "x": 26,
+     "y": 0,
+     "w": 1,
+     "h": 1,
+     "zone": 0
+    },
+    {
+     "type": "block",
+     "x": 30,
+     "y": 0,
+     "w": 1,
+     "h": 1,
+     "zone": 0
+    },
+    {
+     "type": "block",
+     "x": 26,
+     "y": 3,
+     "w": 1,
+     "h": 1,
+     "zone": 0
+    },
+    {
+     "type": "block",
+     "x": 30,
+     "y": 3,
+     "w": 1,
+     "h": 1,
+     "zone": 0
+    }
+   ]
+  },
+  {
+   "number": 9,
+   "start": true,
+   "finish": true,
+   "zones": [
+    {
+     "from": 25,
+     "to": 28,
+     "random": "50% да / 50% нет",
+     "mode": "mirror_top_bottom"
+    }
+   ],
+   "items": [
+    {
+     "type": "swing_ball",
+     "ax": 6.2,
+     "ay": 0,
+     "x": 4.1,
+     "y": 2.4,
+     "r": 0.8
+    },
+    {
+     "type": "swing_ball",
+     "ax": 13,
+     "ay": 0,
+     "x": 15.1,
+     "y": 2.7,
+     "r": 0.8
+    },
+    {
+     "type": "swing_ball",
+     "ax": 20,
+     "ay": 0,
+     "x": 18.8,
+     "y": 2.3,
+     "r": 0.8
+    },
+    {
+     "type": "spike",
+     "x": 7.5,
+     "y": 0,
+     "dir": "down"
+    },
+    {
+     "type": "spike",
+     "x": 8.5,
+     "y": 0,
+     "dir": "down"
+    },
+    {
+     "type": "spike",
+     "x": 9.5,
+     "y": 0,
+     "dir": "down"
+    },
+    {
+     "type": "spike",
+     "x": 7,
+     "y": 4,
+     "dir": "up"
+    },
+    {
+     "type": "spike",
+     "x": 8,
+     "y": 4,
+     "dir": "up"
+    },
+    {
+     "type": "spike",
+     "x": 9,
+     "y": 4,
+     "dir": "up"
+    },
+    {
+     "type": "spike",
+     "x": 16,
+     "y": 0,
+     "dir": "down"
+    },
+    {
+     "type": "spike",
+     "x": 16,
+     "y": 4,
+     "dir": "up"
+    },
+    {
+     "type": "spike",
+     "x": 22,
+     "y": 0,
+     "dir": "down"
+    },
+    {
+     "type": "spike",
+     "x": 22,
+     "y": 4,
+     "dir": "up"
+    },
+    {
+     "type": "turret",
+     "x": 26.3,
+     "y": 4,
+     "dir": "up",
+     "zone": 0
+    },
+    {
+     "type": "platform",
+     "x": 29.5,
+     "y": 2,
+     "w": 4.5
+    },
+    {
+     "type": "trampoline",
+     "x": 30,
+     "y": 0,
+     "dir": "down"
+    },
+    {
+     "type": "trampoline",
+     "x": 32,
+     "y": 0,
+     "dir": "down"
+    },
+    {
+     "type": "spike",
+     "x": 34,
+     "y": 0,
+     "dir": "down"
+    },
+    {
+     "type": "trampoline",
+     "x": 31,
+     "y": 2,
+     "dir": "up"
+    },
+    {
+     "type": "trampoline",
+     "x": 31,
+     "y": 2,
+     "dir": "down"
+    },
+    {
+     "type": "trampoline",
+     "x": 33,
+     "y": 2,
+     "dir": "up"
+    },
+    {
+     "type": "trampoline",
+     "x": 33,
+     "y": 2,
+     "dir": "down"
+    },
+    {
+     "type": "trampoline",
+     "x": 30,
+     "y": 4,
+     "dir": "up"
+    },
+    {
+     "type": "trampoline",
+     "x": 32,
+     "y": 4,
+     "dir": "up"
+    },
+    {
+     "type": "spike",
+     "x": 34,
+     "y": 4,
+     "dir": "up"
+    }
+   ]
+  },
+  {
+   "number": 10,
+   "boss": "большой танк, летит задом",
+   "hiddenTunnel": {
+    "x": 15,
+    "width": 1,
+    "from": {
+     "part": 1,
+     "side": "floor"
+    },
+    "to": {
+     "part": 2,
+     "side": "ceiling"
+    },
+    "visibleOnMap": false,
+    "hint": "тусклый шип на обоих концах"
+   },
+   "parts": [
+    {
+     "part": 1,
+     "start": true,
+     "finish": false,
+     "zones": [
+      {
+       "from": 21,
+       "to": 32,
+       "random": "50% да / 50% нет",
+       "mode": "mirror_top_bottom"
+      }
+     ],
+     "items": [
+      {
+       "type": "boss_target",
+       "x": 6,
+       "y": 0.5
+      },
+      {
+       "type": "boss_target",
+       "x": 6.9,
+       "y": 1.5
+      },
+      {
+       "type": "boss_target",
+       "x": 8.8,
+       "y": 2.5
+      },
+      {
+       "type": "boss_target",
+       "x": 10.7,
+       "y": 3.45
+      },
+      {
+       "type": "arrows",
+       "x": 13.5,
+       "y": 1,
+       "w": 4.5
+      },
+      {
+       "type": "platform",
+       "x": 13,
+       "y": 2,
+       "w": 5
+      },
+      {
+       "type": "spike",
+       "x": 13.3,
+       "y": 2,
+       "dir": "down"
+      },
+      {
+       "type": "spike",
+       "x": 16.7,
+       "y": 2,
+       "dir": "down"
+      },
+      {
+       "type": "spike",
+       "x": 21,
+       "y": 0,
+       "dir": "down",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 22,
+       "y": 0,
+       "dir": "down",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 23,
+       "y": 0,
+       "dir": "down",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 24,
+       "y": 0,
+       "dir": "down",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 25,
+       "y": 0,
+       "dir": "down",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 26,
+       "y": 0,
+       "dir": "down",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 27,
+       "y": 0,
+       "dir": "down",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 28,
+       "y": 0,
+       "dir": "down",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 29,
+       "y": 0,
+       "dir": "down",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 30,
+       "y": 0,
+       "dir": "down",
+       "zone": 0
+      },
+      {
+       "type": "block",
+       "x": 21,
+       "y": 3,
+       "w": 11,
+       "h": 1,
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 21,
+       "y": 3,
+       "dir": "up",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 22,
+       "y": 3,
+       "dir": "up",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 23,
+       "y": 3,
+       "dir": "up",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 24,
+       "y": 3,
+       "dir": "up",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 25,
+       "y": 3,
+       "dir": "up",
+       "zone": 0
+      },
+      {
+       "type": "trampoline",
+       "x": 26,
+       "y": 3,
+       "dir": "up",
+       "zone": 0
+      },
+      {
+       "type": "trampoline",
+       "x": 27,
+       "y": 3,
+       "dir": "up",
+       "zone": 0
+      },
+      {
+       "type": "trampoline",
+       "x": 28,
+       "y": 3,
+       "dir": "up",
+       "zone": 0
+      },
+      {
+       "type": "trampoline",
+       "x": 29,
+       "y": 3,
+       "dir": "up",
+       "zone": 0
+      },
+      {
+       "type": "trampoline",
+       "x": 30,
+       "y": 3,
+       "dir": "up",
+       "zone": 0
+      },
+      {
+       "type": "turret",
+       "x": 33.4,
+       "y": 4,
+       "dir": "up"
+      }
+     ]
+    },
+    {
+     "part": 2,
+     "start": false,
+     "finish": false,
+     "zones": [],
+     "items": [
+      {
+       "type": "turret",
+       "x": 1.4,
+       "y": 0,
+       "dir": "down"
+      },
+      {
+       "type": "turret",
+       "x": 4.6,
+       "y": 4,
+       "dir": "up"
+      },
+      {
+       "type": "turret",
+       "x": 7.2,
+       "y": 0,
+       "dir": "down"
+      },
+      {
+       "type": "turret",
+       "x": 10.4,
+       "y": 4,
+       "dir": "up"
+      },
+      {
+       "type": "spike",
+       "x": 12,
+       "y": 0,
+       "dir": "down"
+      },
+      {
+       "type": "spike",
+       "x": 13,
+       "y": 0,
+       "dir": "down"
+      },
+      {
+       "type": "spike",
+       "x": 14,
+       "y": 0,
+       "dir": "down"
+      },
+      {
+       "type": "spike",
+       "x": 16,
+       "y": 0,
+       "dir": "down"
+      },
+      {
+       "type": "spike",
+       "x": 17,
+       "y": 0,
+       "dir": "down"
+      },
+      {
+       "type": "boss_laser",
+       "x": 12.4,
+       "y": 1.9,
+       "w": 5.2
+      },
+      {
+       "type": "spike",
+       "x": 13,
+       "y": 4,
+       "dir": "up",
+       "random": {
+        "present": [
+         true,
+         false
+        ]
+       }
+      },
+      {
+       "type": "spike",
+       "x": 14,
+       "y": 4,
+       "dir": "up",
+       "random": {
+        "present": [
+         true,
+         false
+        ]
+       }
+      },
+      {
+       "type": "spike",
+       "x": 15,
+       "y": 4,
+       "dir": "up",
+       "random": {
+        "present": [
+         true,
+         false
+        ]
+       }
+      },
+      {
+       "type": "spike",
+       "x": 16,
+       "y": 4,
+       "dir": "up",
+       "random": {
+        "present": [
+         true,
+         false
+        ]
+       }
+      },
+      {
+       "type": "spike",
+       "x": 17,
+       "y": 4,
+       "dir": "up",
+       "random": {
+        "present": [
+         true,
+         false
+        ]
+       }
+      },
+      {
+       "type": "laser_cross",
+       "x": 21.5,
+       "y": 2,
+       "r": 1.85,
+       "random": {
+        "direction": [
+         "cw",
+         "ccw"
+        ]
+       }
+      },
+      {
+       "type": "boss_target",
+       "x": 23.6,
+       "y": 1.8
+      },
+      {
+       "type": "laser_cross",
+       "x": 26.6,
+       "y": 2,
+       "r": 1.85,
+       "random": {
+        "direction": [
+         "cw",
+         "ccw"
+        ]
+       }
+      },
+      {
+       "type": "boss_target",
+       "x": 28.7,
+       "y": 1.8
+      },
+      {
+       "type": "laser_cross",
+       "x": 31.8,
+       "y": 2,
+       "r": 1.85,
+       "random": {
+        "direction": [
+         "cw",
+         "ccw"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "part": 3,
+     "start": false,
+     "finish": true,
+     "zones": [
+      {
+       "from": 14,
+       "to": 23,
+       "random": "50% да / 50% нет",
+       "mode": "mirror_top_bottom"
+      },
+      {
+       "from": 24,
+       "to": 31,
+       "random": "50% да / 50% нет",
+       "mode": "mirror_top_bottom"
+      }
+     ],
+     "items": [
+      {
+       "type": "boss_target",
+       "x": 3.4,
+       "y": 1.5
+      },
+      {
+       "type": "shoot_point",
+       "x": 5.3,
+       "y": 1.5
+      },
+      {
+       "type": "boss_target",
+       "x": 6.4,
+       "y": 3.4
+      },
+      {
+       "type": "boss_target",
+       "x": 8.3,
+       "y": 1.4
+      },
+      {
+       "type": "boss_target",
+       "x": 9.3,
+       "y": 3.4
+      },
+      {
+       "type": "shoot_point",
+       "x": 10.2,
+       "y": 2.4
+      },
+      {
+       "type": "boss_target",
+       "x": 11.3,
+       "y": 1.4
+      },
+      {
+       "type": "arrows",
+       "x": 14.5,
+       "y": 1,
+       "w": 7,
+       "zone": 0
+      },
+      {
+       "type": "platform",
+       "x": 14,
+       "y": 2,
+       "w": 8.5,
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 22,
+       "y": 0,
+       "dir": "left",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 22,
+       "y": 1,
+       "dir": "left",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 19,
+       "y": 2,
+       "dir": "down",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 15,
+       "y": 4,
+       "dir": "up",
+       "zone": 0
+      },
+      {
+       "type": "spike",
+       "x": 24,
+       "y": 0,
+       "dir": "down",
+       "zone": 1
+      },
+      {
+       "type": "spike",
+       "x": 26,
+       "y": 0,
+       "dir": "down",
+       "zone": 1
+      },
+      {
+       "type": "spike",
+       "x": 29,
+       "y": 0,
+       "dir": "down",
+       "zone": 1
+      },
+      {
+       "type": "arrows",
+       "x": 24,
+       "y": 2,
+       "w": 5,
+       "zone": 1
+      },
+      {
+       "type": "spike",
+       "x": 24,
+       "y": 4,
+       "dir": "up",
+       "zone": 1
+      },
+      {
+       "type": "spike",
+       "x": 26,
+       "y": 4,
+       "dir": "up",
+       "zone": 1
+      },
+      {
+       "type": "spike",
+       "x": 28,
+       "y": 4,
+       "dir": "up",
+       "zone": 1
+      },
+      {
+       "type": "spike",
+       "x": 30,
+       "y": 1,
+       "dir": "left",
+       "zone": 1
+      },
+      {
+       "type": "spike",
+       "x": 30,
+       "y": 2,
+       "dir": "left",
+       "zone": 1
+      },
+      {
+       "type": "shoot_point",
+       "x": 33.3,
+       "y": 0.5
+      },
+      {
+       "type": "shoot_point",
+       "x": 33.3,
+       "y": 1.5
+      },
+      {
+       "type": "shoot_point",
+       "x": 33.3,
+       "y": 2.4
+      },
+      {
+       "type": "shoot_point",
+       "x": 33.3,
+       "y": 3.5
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

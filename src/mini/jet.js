@@ -129,7 +129,7 @@ function decorate(g0,o0,t,rnd){
     if(best<0)continue;
     py=best*BKT;obs.push({k:'star',x1:i*CW+20-10,x2:i*CW+30,x:i*CW+20,y:py,got:false});
   }
-  if(rnd()<.4&&gx-g0>8){const i=g0+4+(rnd()*(gx-g0-8)|0),r=reachAt[i];if(r){const ys=[];for(let b=0;b<NB;b++)if(r[b])ys.push(b*BKT);if(ys.length)obs.push({k:'shield',x1:i*CW,x2:i*CW+30,x:i*CW+20,y:ys[ys.length>>1],got:false,b:rnd()<.5})}}
+  /* бонусы (щит/турбо) убраны */
   for(const k in reachAt)delete reachAt[k];
 }
 function ensure(x){
@@ -142,10 +142,9 @@ function sawPos(o,t){const s=Math.sin(t*o.w+o.ph);return[o.cx+o.ox*s,o.cy+o.oy*s
 const laserOn=(o,t)=>((t+o.ph)%o.per+o.per)%o.per<o.on;
 const pisLen=(o,t)=>o.mn+(o.mx-o.mn)*(.5+.5*Math.sin(t*2*Math.PI/o.per+o.ph));
 /* столкновения игроков: каждый клиент толкает только свои танки (свой и ботов хоста) */
-function bump(a){if(tt<3)return;
-  if(a.dsh>0||a.bo>0)return;
+function bump(a){
   for(const b of mini.roster){
-    if(b===a||!b.alive||b.left||(a.bot&&b.bot))continue;
+    if(b===a||!b.alive||b.left)continue;
     const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy),m=R*2+1;
     if(d>=m)continue;
     const nx=d>.01?dx/d:0,ny=d>.01?dy/d:(a.i<b.i?-1:1),ov=m-d;
@@ -155,11 +154,11 @@ function bump(a){if(tt<3)return;
 }
 /* шаг танка; возвращает причину смерти или '' */
 function stepTank(q,hold,dt,t,real){
-  if(q.dsh>0){q.vy=0}else q.vy+=(hold?UP:GRAV)*dt;
+  q.vy+=(hold?UP:GRAV)*dt;
   const sp=spdAt(t),cam=camAt(t);
   let f=q.slow?.35:1;if(q.sup)f=Math.min(f,.6);
   if(q.x<cam+ANCH&&f===1&&!q.blk)f=1.22;
-  q.x+=sp*f*(q.dsh>0?1.9:1)*dt;
+  q.x+=sp*f*dt;
   q.slow=false;q.sup=false;q.blk=false;
   /* ветер */
   for(let i=obsFrom;i<obs.length;i++){const o=obs[i];if(o.k==='wind'&&q.x>o.x1&&q.x<o.x2)q.vy+=o.dir*1150*dt}
@@ -207,7 +206,8 @@ function botHold(r,t){
       tm+=1/30;
     }
     let mid=0;for(const dx of[60,150,260]){const col=cols[Math.floor((c.x+dx)/CW)]||OPEN;mid+=(col.c+col.f)/2}mid/=3;
-    const s=(ok?1000:tm*100)-bad*40-Math.abs(c.y-mid-((r.i%4)-1.5)*22)*.35;
+    let near=0;for(const o of mini.roster)if(o!==r&&o.alive&&Math.abs(o.x-c.x)<40&&Math.abs(o.y-c.y)<34)near+=1;
+    const s=(ok?1000:tm*100)-bad*40-near*60-Math.abs(c.y-mid-((r.i%4)-1.5)*34)*.35;
     if(s>bs){bs=s;bh=!!p}
   }
   noGen=false;return bh;
@@ -240,9 +240,12 @@ const THEMES=[
 function hex(c){return[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)]}
 function mix(a,b,k){if(a[0]==='r')return b;const A=hex(a),B=hex(b);return'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*k)).join()+')'}
 function themeAt(x){const i=Math.floor(x/THEME),k=clamp((x-i*THEME)/THEME,0,1),a=THEMES[i%5],b=THEMES[(i+1)%5],f=clamp((k-.88)/.12,0,1);return{a,b,f,idx:i%5}}
-const GAME={key:'jet',maxP:4,fill:4,overDelay:2200,menuAnim:false,
-  nbLocal:o=>o.mode==='solo'?0:3,
+/*LVJS*/
+const GAME={key:'jet',maxP:4,get fill(){return mini.opt&&mini.opt.bots==='1'?4:0},playLabel:'Играть',overDelay:2200,menuAnim:false,
+  nbLocal:o=>o.bots==='1'?3:0,
   start(m){
+    LV.on=false;
+    if(LVDATA){lvStart(m);return}
     cols=[];obs=[];obsFrom=0;gx=0;lastT=[];rw=rngOf(m.seed>>>0);gt=0;tt=0;cd=2.6;msgs=[];endT=-1;stT=0;stars=0;reach=null;reachAt={};noGen=false;
     solo=mini.roster.length===1;
     try{jetBest=+localStorage.getItem('twjet_best')||0}catch(e){}
@@ -252,11 +255,14 @@ const GAME={key:'jet',maxP:4,fill:4,overDelay:2200,menuAnim:false,
     takeTap();
   },
   net:{
-    st:m=>{if(mini.state!=='play')return;for(const[i,x,y,vy,h,sh]of m.a){const r=mini.roster[i];if(r&&!r.mine&&!(r.bot&&mini.isHost())&&r.alive){r.tx=x;r.ty=y;r.vy=vy;r.hold=!!h;r.sh=!!sh}}},
+    st:m=>{if(mini.state!=='play')return;for(const[i,x,y,vy,h,sh,pi]of m.a){const r=mini.roster[i];if(r&&!r.mine&&!(r.bot&&mini.isHost())&&r.alive){r.tx=x;r.ty=y;r.vy=vy;r.hold=!!h;r.sh=!!sh;if(pi!==undefined)r.pi=pi;if(LV.on&&r.x===undefined)r.x=x}}},
     dead:m=>{if(mini.state!=='play')return;const r=mini.roster[m.i];if(r&&!r.mine&&r.alive){r.x=m.x;r.y=m.y;r.dtm=m.t;kill(r,m.w)}},
   },
-  onFin(m){mini.finish(m.w===mini.my,m.w===mini.my?'Победа! Ты остался один':'Победитель: '+mini.nameOf(m.w),m.w===mini.my?mini.roster.length-1:mini.roster.filter(r=>r.dtm<mini.me().dtm).length)},
+  onFin(m){
+    if(LV.on){const w=m.w===mini.my;LV.over=1;mini.finish(w,w?'Победа! Ты первым доехал до финиша':'Победитель: '+mini.nameOf(m.w),w?mini.roster.length-1:0);return}
+    mini.finish(m.w===mini.my,m.w===mini.my?'Победа! Ты остался один':'Победитель: '+mini.nameOf(m.w),m.w===mini.my?mini.roster.length-1:mini.roster.filter(r=>r.dtm<mini.me().dtm).length)},
   update(dt,state){
+    if(LV.on)return lvUpdate(dt,state);
     gt+=dt;stepParts(dt);
     for(let i=msgs.length-1;i>=0;i--){msgs[i].t-=dt;if(msgs[i].t<=0)msgs.splice(i,1)}
     if(state!=='play')return;
@@ -265,10 +271,10 @@ const GAME={key:'jet',maxP:4,fill:4,overDelay:2200,menuAnim:false,
     const host=mini.isHost();
     for(const r of mini.roster){
       if(!r.alive||r.left)continue;
-      r.inv=Math.max(0,(r.inv||0)-dt);r.bo=Math.max(0,(r.bo||0)-dt);r.dsh=Math.max(0,(r.dsh||0)-dt);r.dcd=Math.max(0,(r.dcd||0)-dt);
+      r.inv=Math.max(0,(r.inv||0)-dt);r.bo=Math.max(0,(r.bo||0)-dt);
       if(r.mine){
         r.hold=holdNow();
-        {const n=takeTap();if(n>0){if(n>1||(r.lp!==undefined&&gt-r.lp<.3)){if(r.dcd<=0){r.dsh=.4;r.dcd=2.6;r.inv=Math.max(r.inv,.5);sfx('bonus');burst(r.x,r.y,['#fff','#9bd0f7'],10,40,160)}r.lp=-9}else r.lp=gt}}
+        takeTap();
         const why=hit(r,stepTank(r,r.hold,dt,tt,true));bump(r);collect(r);
         if(why){kill(r,why);mini.send('dead',{i:r.i,x:r.x,y:r.y,t:tt,w:why})}
       }else if(r.bot&&host){
@@ -309,6 +315,7 @@ const GAME={key:'jet',maxP:4,fill:4,overDelay:2200,menuAnim:false,
     }
   },
   draw(state){
+    if(LV.on)return lvDraw(state);
     const cam=camAt(Math.max(0,tt));
     const th=themeAt(cam+W/2),A=th.a,B=th.b,f=th.f;
     g.fillStyle='#1d2038';g.fillRect(0,0,W,H+HUD);
@@ -392,7 +399,6 @@ const GAME={key:'jet',maxP:4,fill:4,overDelay:2200,menuAnim:false,
       const a=clamp(r.vy/600,-.45,.45);
       if(r.hold){const fl=6+Math.random()*7;g.fillStyle='#ffd23f';g.beginPath();g.moveTo(r.x-14,r.y+3);g.lineTo(r.x-14-fl-8,r.y+7);g.lineTo(r.x-14,r.y+11);g.fill();g.fillStyle='#ff7a2e';g.beginPath();g.moveTo(r.x-14,r.y+5);g.lineTo(r.x-14-fl,r.y+7);g.lineTo(r.x-14,r.y+9);g.fill()}
       drawTank(r.x,r.y,a,r.pal,{s:.66,alpha:(r.inv>0&&Math.floor(gt*14)%2)?.4:(r.mine?1:.88),tread:r.x*.3});
-      if(r.dsh>0){g.strokeStyle='rgba(255,255,255,.8)';g.lineWidth=3;for(let k=-1;k<=1;k++){g.beginPath();g.moveTo(r.x-20,r.y+k*7);g.lineTo(r.x-70-Math.random()*20,r.y+k*7);g.stroke()}}
       if(r.bo>0){for(let k=0;k<3;k++){g.fillStyle=['#fff3c4','#ffb02e','#ff5d2e'][k];g.beginPath();g.ellipse(r.x-18-k*7,r.y,12-k*2+Math.sin(gt*30+k)*2,6-k,0,0,7);g.fill()}g.strokeStyle='rgba(255,170,46,.9)';g.lineWidth=3;g.beginPath();g.arc(r.x,r.y,20,0,7);g.stroke()}
       if(r.sh){g.strokeStyle='rgba(155,208,247,.9)';g.lineWidth=3;g.beginPath();g.arc(r.x,r.y,19,0,7);g.stroke()}
       if(!r.mine){g.font='800 10px '+FONT;g.textAlign='center';g.fillStyle='#fff';g.fillText(r.name,r.x,r.y-20)}
@@ -401,7 +407,6 @@ const GAME={key:'jet',maxP:4,fill:4,overDelay:2200,menuAnim:false,
     g.restore();
     const me=mini.me();
     g.textBaseline='middle';g.fillStyle='#2b3a2f';g.font='800 15px '+FONT;g.textAlign='left';
-    if(me.alive){g.font='700 12px '+FONT;g.textAlign='right';g.fillText((me.dcd||0)>0?'Рывок: '+me.dcd.toFixed(1)+' с':'Рывок готов — двойной тык',W-14,40);g.font='800 14px '+FONT}
     g.fillText('Дистанция: '+Math.round(me.dist/20)+' м   ★ '+stars,14,18);
     g.textAlign='right';
     if(!solo)g.fillText('Живых: '+alive().length+' из '+mini.roster.length,W-14,18);else g.fillText('Рекорд: '+jetBest,W-14,18);

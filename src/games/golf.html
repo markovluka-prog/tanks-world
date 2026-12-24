@@ -23,6 +23,9 @@ canvas{border-radius:14px;box-shadow:0 5px 0 #3f7d34;display:block}
 .row .chip{flex:1}
 .btn:disabled{opacity:.5}
 .lbl{font-size:12px;opacity:.7;text-align:left;margin-bottom:-6px}
+.rng{width:100%;accent-color:#e0782f;margin:2px 0}
+.rv{font-size:12px;opacity:.75;text-align:right;margin-top:-4px}
+.row.wrap{flex-wrap:wrap}.row.wrap .chip{flex:1 0 17%}
 .chip.on{background:#ffd23f;border-color:#a8761a}
 #res{font-size:21px;color:#2b3a2f}
 #best{font-size:13px;opacity:.85}
@@ -244,11 +247,11 @@ const mini={
     const G=this.G,goB=document.getElementById('go'),stEl=document.getElementById('st'),botsEl=document.getElementById('bots'),hLoc=document.getElementById('hLoc');
     const room=N&&N.active(G.key);
     stEl.hidden=!room;
-    if(!room){botsEl.hidden=false;goB.disabled=false;goB.textContent=G.playLabel||'Играть с ботами';if(hLoc)hLoc.hidden=false;this.optsVis(true);return}
+    if(!room){botsEl.hidden=!!G.noBots;goB.disabled=false;goB.textContent=G.playLabel||'Играть с ботами';if(hLoc)hLoc.hidden=false;this.optsVis(true);return}
     if(hLoc)hLoc.hidden=true;
     const Pl=N.players(),host=N.host();
-    botsEl.hidden=!host;this.optsVis(host);
-    stEl.innerHTML='Комната <b>'+esc(N.code())+'</b>. В комнате: '+Pl.map(p=>esc(p.name)).join(', ')+(Pl.length<2?'<br>Ждём второго игрока: позови друга или дай ему код.':'')+'<br>Свободные места займут боты.';
+    botsEl.hidden=!host||!!G.noBots;this.optsVis(host);
+    stEl.innerHTML='Комната <b>'+esc(N.code())+'</b>. В комнате: '+Pl.map(p=>esc(p.name)).join(', ')+(Pl.length<2?'<br>Ждём второго игрока: позови друга или дай ему код.':'')+(G.noBots?'':'<br>Свободные места займут боты.');
     goB.disabled=!host||Pl.length<2;
     goB.textContent=!host?'Ждём, пока хост начнёт':Pl.length<2?'Ждём соперника':(resEl.hidden?'Начать матч':'Реванш');
   },
@@ -272,6 +275,9 @@ const mini={
       if(G.onOpt)G.onOpt(this.opt);
     }));
     document.querySelectorAll('#menu [data-opt].on').forEach(b=>{this.opt[b.dataset.opt]=b.dataset.v});
+    document.querySelectorAll('#menu [data-range]').forEach(r=>{
+      const set=()=>{this.opt[r.dataset.range]=r.value;const v=r.nextElementSibling;if(v&&v.classList.contains('rv'))v.textContent=r.value+'%';if(G.onOpt)G.onOpt(this.opt)};
+      r.addEventListener('input',set);set()});
     document.getElementById('go').addEventListener('click',()=>this.go());
     const H2={
       players:()=>{this.lobby();if(this.net&&this.state==='play'){

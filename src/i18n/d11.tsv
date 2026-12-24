@@ -47,7 +47,7 @@
 столкнул	knocked	撞下水	empujó a	stieß	a poussé
 в воду	into the water	入水	al agua	ins Wasser	dans l'eau
 провалился	fell through	掉了下去	se hundió	brach ein	est tombé
-Держишь: летишь вверх, отпустил: падаешь. Шипы, пилы, коридоры, липкие блоки и ритм-участки. Уровень каждый раз новый. Играем, пока не останется один.	Hold to fly up, release to fall. Spikes, saws, corridors, sticky blocks and rhythm sections. The level is new every time. We play until only one is left.	按住上升，松开下落。尖刺、锯片、走廊、粘性方块和节奏段。每次关卡都不同。一直玩到只剩一人。	Mantén para subir, suelta para caer. Pinchos, sierras, pasillos, bloques pegajosos y tramos de ritmo. El nivel es nuevo cada vez. Se juega hasta que quede uno.	Halten zum Steigen, loslassen zum Fallen. Stacheln, Sägen, Gänge, klebrige Blöcke und Rhythmusabschnitte. Das Level ist jedes Mal neu. Gespielt wird, bis nur einer übrig ist.	Maintiens pour monter, relâche pour tomber. Pointes, scies, couloirs, blocs collants et passages rythmés. Le niveau est nouveau à chaque fois. On joue jusqu'à ce qu'il n'en reste qu'un.
+Держишь: летишь вверх, отпустил: падаешь. Шипы, пилы, коридоры, липкие блоки и ритм-участки. 10 готовых уровней, на десятом босс. Играй один или онлайн: до 4 танков стартуют из ворот, побеждает тот, кто первым доберётся до финиша. Стена тормозит, шип убивает. Выбери уровень и сложность.	Hold to fly up, release to fall. Spikes, saws, corridors, sticky blocks and rhythm sections. 10 hand-made levels, a boss on the tenth. Play solo or online: up to 4 tanks start from the gates and the first to reach the finish wins. A wall slows you down, a spike kills. Pick a level and difficulty.	按住向上飞，松开下落。尖刺、锯片、走廊、粘性方块和节奏路段。10个手工关卡，第10关有首领。单人或联机：最多4辆坦克从闸门出发，最先到达终点者获胜。撞墙会减速，碰尖刺会死。可选择关卡和难度。	Mantén para subir, suelta para caer. Pinchos, sierras, pasillos, bloques pegajosos y tramos de ritmo. 10 niveles hechos a mano, un jefe en el décimo. Juega solo u online: hasta 4 tanques salen de las puertas y gana el primero en llegar a la meta. La pared te frena, el pincho mata. Elige nivel y dificultad.	Halten: aufwärts fliegen, loslassen: fallen. Stacheln, Sägen, Korridore, klebrige Blöcke und Rhythmus-Abschnitte. 10 fertige Level, im zehnten ein Boss. Solo oder online: bis zu 4 Panzer starten aus den Toren, wer zuerst das Ziel erreicht, gewinnt. Eine Wand bremst, ein Stachel tötet. Wähle Level und Schwierigkeit.	Maintiens pour monter, relâche pour tomber. Piques, scies, couloirs, blocs collants et passages rythmés. 10 niveaux faits main, un boss au dixième. Seul ou en ligne : jusqu’à 4 chars partent des portes, le premier à l’arrivée gagne. Un mur te ralentit, un pique tue. Choisis le niveau et la difficulté.
 Держи экран (или Пробел), чтобы лететь вверх.	Hold the screen (or Space) to fly up.	按住屏幕（或空格）向上飞。	Mantén la pantalla (o Espacio) para subir.	Halte den Bildschirm (oder die Leertaste), um nach oben zu fliegen.	Maintiens l'écran (ou Espace) pour monter.
 Держишь: вверх, отпускаешь: вниз. Шипы, пилы, липкие блоки и коридоры, уровень генерируется сам. Один, с ботами или онлайн: играем, пока не останется один.	Hold to go up, release to go down. Spikes, saws, sticky blocks and corridors, the level generates itself. Solo, with bots or online: we play until only one is left.	按住上升，松开下降。尖刺、锯片、粘性方块和走廊，关卡自动生成。单人、对战机器人或联机：一直玩到只剩一人。	Mantén para subir, suelta para bajar. Pinchos, sierras, bloques pegajosos y pasillos, el nivel se genera solo. Solo, con bots u online: se juega hasta que quede uno.	Halten: hoch, loslassen: runter. Stacheln, Sägen, klebrige Blöcke und Gänge, das Level generiert sich selbst. Allein, mit Bots oder online: Gespielt wird, bis nur einer übrig ist.	Maintiens : monter, relâche : descendre. Pointes, scies, blocs collants et couloirs, le niveau se génère seul. Seul, avec des bots ou en ligne : on joue jusqu'à ce qu'il n'en reste qu'un.
 Держи: вверх, отпусти: вниз	Hold: up, release: down	按住：上升，松开：下降	Mantén: subir, suelta: bajar	Halten: hoch, loslassen: runter	Maintiens : monter, relâche : descendre
@@ -122,3 +122,30 @@
 Рывок готов — двойной тык	Dash ready — double tap	冲刺就绪——双击	Embestida lista: toque doble	Dash bereit – Doppeltippen	Accélération prête : double tap
 Рывок:	Dash:	冲刺：	Embestida:	Dash:	Accélération :
 Турбо! Неуязвим 4 с	Turbo! Invincible for 4 s	涡轮！无敌4秒	¡Turbo! Invulnerable 4 s	Turbo! 4 s unverwundbar	Turbo ! Invincible 4 s
+Продолжить	Continue	继续	Continuar	Weiter	Continuer
+С первого	From level 1	从第1关	Desde el 1	Ab Level 1	Depuis le niveau 1
+Уровни: старт	Levels: start	关卡：起点	Niveles: inicio	Level: Start	Niveaux : départ
+· красные точки: тут босс бьёт точно	· red dots: the boss never misses here	· 红点：首领在此必中	· puntos rojos: aquí el jefe no falla	· rote Punkte: hier trifft der Boss genau	· points rouges : ici le boss ne rate pas
+· часть	· part	· 部分	· parte	· Teil	· partie
+Часть	Part	部分	Parte	Teil	Partie
+из 10	of 10	共10关	de 10	von 10	en 10
+Бомба!	Bomb!	炸弹！	¡Bomba!	Bombe!	Bombe !
+Босс побеждён!	Boss defeated!	首领被击败！	¡Jefe derrotado!	Boss besiegt!	Boss vaincu !
+Босс подбит!	Boss hit!	首领被击中！	¡Jefe herido!	Boss getroffen!	Boss touché !
+Врезался в стену	Crashed into a wall	撞墙了	Chocaste con la pared	In die Wand gekracht	Crash contre le mur
+Все 10 уровней пройдены!	All 10 levels cleared!	10个关卡全部通关！	¡Los 10 niveles superados!	Alle 10 Level geschafft!	Les 10 niveaux terminés !
+Жизней осталось:	Lives left:	剩余生命：	Vidas restantes:	Leben übrig:	Vies restantes :
+Жизни кончились на уровне	Out of lives on level	生命耗尽于关卡	Sin vidas en el nivel	Keine Leben mehr in Level	Plus de vies au niveau
+Лазер!	Laser!	激光！	¡Láser!	Laser!	Laser !
+Попал босс!	Hit by the boss!	被首领击中！	¡Te dio el jefe!	Vom Boss getroffen!	Touché par le boss !
+Пуля!	Bullet!	子弹！	¡Bala!	Kugel!	Balle !
+Шар!	Ball!	球！	¡Bola!	Kugel!	Boule !
+Шип!	Spike!	尖刺！	¡Pincho!	Stachel!	Pique !
+Босс (10)	Boss (10)	首领（第10关）	Jefe (10)	Boss (10)	Boss (10)
+
+Держишь: вверх, отпускаешь: вниз. 10 готовых уровней с шипами, лазерами, турелями и батутами, на десятом большой босс. Один или онлайн-гонка.	Hold: up, release: down. 10 hand-made levels with spikes, lasers, turrets and trampolines, and a big boss on the tenth. Solo or an online race.	按住：向上，松开：向下。10个手工关卡，有尖刺、激光、炮塔和蹦床，第10关有大首领。单人或联机竞速。	Mantén: arriba, suelta: abajo. 10 niveles hechos a mano con pinchos, láseres, torretas y trampolines, y un gran jefe en el décimo. Solo u online.	Halten: hoch, loslassen: runter. 10 fertige Level mit Stacheln, Lasern, Türmen und Trampolinen, im zehnten ein großer Boss. Solo oder Online-Rennen.	Maintiens : haut, relâche : bas. 10 niveaux faits main avec piques, lasers, tourelles et trampolines, un gros boss au dixième. Seul ou course en ligne.
+Старт	Start	起点	Inicio	Start	Départ
+Сложность уровней	Level difficulty	关卡难度	Dificultad de los niveles	Level-Schwierigkeit	Difficulté des niveaux
+Все вылетели, финиш никто не достиг	Everyone crashed, nobody reached the finish	全部出局，无人到达终点	Todos se estrellaron, nadie llegó a la meta	Alle ausgeschieden, niemand hat das Ziel erreicht	Tout le monde est éliminé, personne n’a atteint l’arrivée
+Победа! Ты первым доехал до финиша	Victory! You reached the finish first	胜利！你第一个到达终点	¡Victoria! Llegaste primero a la meta	Sieg! Du warst als Erster im Ziel	Victoire ! Tu es arrivé le premier
+Смотри гонку	Watch the race	观看比赛	Mira la carrera	Schau dem Rennen zu	Regarde la course
