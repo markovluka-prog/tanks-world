@@ -15,6 +15,7 @@ function lvZoneIt(it,Z){
   else if(o.y!==undefined){
     if((o.type==='block'||o.type==='x_column')&&mir)o.y=CORR-(o.y+o.h);
     else if(o.type==='spike'&&o.dir==='left')o.y=mir?CORR-1-o.y:Math.floor(mp(o.y+.5));
+    else if(o.type==='platform'&&!mir){/* перегородка — линия, при обмене остаётся посередине */}
     else o.y=mp(o.y);
   }
   if(o.ay!==undefined)o.ay=mp(o.ay);
