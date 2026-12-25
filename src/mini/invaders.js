@@ -273,11 +273,14 @@ const GAME={key:'invaders',maxP:4,fill:4,overDelay:2200,
       const o=mini.roster[b.o];if(!o)continue;
       g.save();g.translate(b.x,y);g.rotate(-Math.PI/2);g.scale(1.4,1.4);twBullet({o,twn:Math.max(0,(GY-20-y)/9.3)},o.pal.l,o.pal.d);g.restore();
     }
-    for(const T of mini.roster){
+    for(const T of mini.roster.slice().sort((a,b)=>(a.mine?1:0)-(b.mine?1:0))){
       if(!T.alive)continue;
       const x=host?T.x:(T.rx===undefined?T.x:T.rx);
-      const al=T.inv>0&&Math.floor(gt*14)%2?.4:1;
+      let al=T.inv>0&&Math.floor(gt*14)%2?.4:1;
+      if(!T.mine)al*=.55;
+      g.save();if(!T.mine)g.filter='brightness(.72) saturate(.8)';
       drawTank(x,GY,-Math.PI/2,T.pal,{tread:T.tread,alpha:al});
+      g.restore();
       if(T.mine){g.fillStyle='#ffd23f';g.beginPath();g.moveTo(x,GY+30);g.lineTo(x-6,GY+39);g.lineTo(x+6,GY+39);g.fill()}
       else{g.font='800 10px '+FONT;g.textAlign='center';g.fillStyle='#fff';g.fillText(T.name,x,GY+36)}
     }

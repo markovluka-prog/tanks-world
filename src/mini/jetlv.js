@@ -22,7 +22,7 @@ function lvZoneIt(it,Z){
   return o;
 }
 /* время опасностей привязано к пути, а не к часам: встреча с каждой пилой одинакова на любой скорости */
-const LVB=150,lvVT=q=>Math.max(0,(q.x-CEL*.5)/LVB);
+const SPR=640,LVB=150,lvVT=q=>Math.max(0,(q.x-CEL*.5)/LVB);
 const lvR=()=>LV.rnd?LV.rnd():Math.random();
 const lvPick=a=>a[lvR()*a.length|0];
 /* собираем часть уровня в пиксельную геометрию */
@@ -67,9 +67,9 @@ function lvBuild(n,pi){
     else if(t==='bouncing_ball')L.ents.push({k:'bb',x:lvX(o.x),y0:o.y,r:o.r*CEL*.5,ph:0});
     else if(t==='bomb')L.ents.push({k:'bo',x:lvX(o.x),y:lvY(o.y),f:-1,ex:0});
     else if(t==='swing_ball'){const ax=lvX(o.ax),ay=lvY(o.ay),bx=lvX(o.x),by=lvY(o.y);L.ents.push({k:'sw',ax,ay,len:Math.hypot(bx-ax,by-ay),a:Math.atan2(bx-ax,by-ay),r:o.r*CEL*.5})}
-    else if(t==='boss_target')L.tars.push({x:lvX(o.x),y:lvY(o.y),got:false});
+    else if(t==='shoot_point')L.tars.push({x:lvX(o.x),y:lvY(o.y),got:false});
     else if(t==='boss_laser')L.ents.push({k:'bl',x:lvX(o.x),y:lvY(o.y),w:o.w*CEL});
-    else if(t==='shoot_point')L.pads.push({x:lvX(o.x),y:lvY(o.y),hot:false});
+    else if(t==='boss_target')L.pads.push({x:lvX(o.x),y:lvY(o.y),hot:false});
   }
   if(D.hiddenTunnel){
     const h=D.hiddenTunnel;
@@ -85,52 +85,57 @@ function lvLoad(n,pi,keepY){
   LV.q={x:CEL*.5,y:keepY!==undefined?keepY:lvY(lane+.5),vy:0,hold:false,dead:false};
   LV.cd=pi===0?(LV.net?2.8:1.6):.9;LV.done=-1;LV.dead=-1;LV.gate=pi===0&&LV.cd>1;LV.stT=0;
   mini.roster.forEach((r,i)=>{if(!r.mine){r.x=CEL*.5;r.y=lvY(i%4+.5);r.tx=undefined;r.ty=undefined;r.pi=pi;r.vy=0;if(r.bot&&!r.left){r.q={x:r.x,y:r.y,vy:0,hold:false,dead:false};r.alive=true;r.b=null}}});
-  if(LV.L.boss){if(pi===0){LV.bhp=LV.bmax=11;LV.bdead=false}LV.bt=2.2}
+  if(LV.L.boss){if(pi===0){LV.bhp=LV.bmax=Math.max(3,(LVDATA.levels[n-1].parts||[]).reduce((a,p)=>a+p.items.filter(i=>i.type==='shoot_point').length,0));LV.bdead=false}LV.bt=2.2}
   LV.msg=pi===0?'Уровень '+n:'Часть '+(pi+1);LV.msgT=1.3;
   if(LV.noBotMsg&&pi===0){LV.msg='Уровень '+n+': без ботов';LV.noBotMsg=false}
 }
 function lvStart(m){
-  LV.on=true;LV.lives=LIVES0;LV.bhp=undefined;LV.seed=(m.seed>>>0)||1;
+  LV.on=true;LV.pl=[];LV.myFin=0;LV.over=0;mini.roster.forEach(r=>r.fin=0);LV.lives=LIVES0;LV.bhp=undefined;LV.seed=(m.seed>>>0)||1;
   const df=clamp((+(m.opt&&m.opt.df)||40)/100,0,1);LV.df=df;LV.sp=150+df*65;LV.hs=.75+df*.6;
   let un=1;try{un=Math.min(10,(+localStorage.getItem('twjetlv')||0)+1)}catch(e){}
   const sl=m.opt&&m.opt.lvl;
-  const n=sl&&sl!=='c'?(+sl||1):(LV.net?1:un);
+  const humans=mini.roster.filter(r=>!r.bot).length;
+  LV.mar=sl==='m'&&humans===1;LV.cnt=0;
+  if(LV.mar){mini.roster.forEach(r=>{if(r.bot){r.alive=false;r.left=true}})}
+  const n=LV.mar?1+((Math.random()*10)|0):sl&&sl!=='c'&&sl!=='m'?(+sl||1):(LV.net?1:un);
   LV.un=un;LV.noBotMsg=false;
   const D=LVDATA.levels[n-1];
-  mini.roster.forEach(r=>{r.alive=true;r.pi=0;r.q=null;if(r.bot&&(D.parts||D.boss)){r.alive=false;r.left=true;LV.noBotMsg=true}});
+  mini.roster.forEach(r=>{if(LV.mar)return;r.alive=true;r.pi=0;r.q=null;if(r.bot&&(D.parts||D.boss)){r.alive=false;r.left=true;LV.noBotMsg=true}});
+  if(LV.mar)mini.roster.forEach(r=>{if(!r.bot){r.alive=true;r.pi=0;r.q=null}});
   LV.net=mini.roster.filter(r=>!r.left).length>1;
   lvLoad(n,0);takeTap();
 }
 function lvDie(why){
   const q=LV.q;if(q.dead)return;
   q.dead=true;blast(q.x,q.y,mini.player,true);LV.msg=why;LV.msgT=1.2;
-  if(LV.net){const me=mini.me();me.alive=false;me.dtm=LV.t;mini.send('dead',{i:mini.my,x:q.x,y:q.y,t:LV.t,w:why});LV.msg=why+' Смотри гонку';LV.msgT=2.5}
+  if(LV.net){const me=mini.me();me.alive=false;me.dtm=LV.t;mini.send('dead',{i:mini.my,x:q.x,y:q.y,t:LV.t,w:why});LV.msg=why+' Смотри гонку';LV.msgT=2.5;if(LV.pl&&LV.pl.length&&!LV.over)GAME.onFin({w:LV.pl[0]})}
   else{LV.lives--;LV.dead=1.2}
 }
 function lvPlan(r,lv){
-  const q0=r.q,T=[.5,.8,1.2][lv],N=Math.round(T*60),save=LV.q,st=LV.t;
+  const q0=r.q,T=[1.8,2.6,3][lv],N=Math.round(T*60),save=LV.q,st=LV.t;
   const trs=LV.L.ents.filter(e=>e.k==='tr'),sqs=trs.map(e=>e.sq);
-  let best=false,bs=-1e9;
+  let best=false,bs=-1e9;LV.plan=1;LV.L.ents.forEach(e=>{if(e.k==='bo')e.pf=undefined});
   for(let a=0;a<2;a++)for(let k=0;k<=Math.round(T*10);k+=2){
+    LV.L.ents.forEach(e=>{if(e.k==='bo')e.pf=undefined});
     const q={x:q0.x,y:q0.y,vy:q0.vy,hold:false,dead:false};LV.q=q;let ok=true,i=0,tt=st;
     for(;i<N;i++){q.hold=i<k*3?!!a:!a;tt+=1/60;LV.t=tt;const w=lvStep(1/60);if(w||LV.nextPart){LV.nextPart=0;ok=false;break}}
-    const s=(ok?1000:i*10)-Math.abs(q.y-lvY(2))*.05;
+    const s=(ok?1000+q.x:q.x*.5+i*10)-Math.abs(q.y-lvY(2))*.01;
     if(s>bs){bs=s;best=k*3>0?!!a:!a}
   }
-  trs.forEach((e,i)=>e.sq=sqs[i]);LV.q=save;LV.t=st;return best;
+  LV.L.ents.forEach(e=>{if(e.k==='bo')e.pf=undefined});trs.forEach((e,i)=>e.sq=sqs[i]);LV.plan=0;LV.q=save;LV.t=st;return best;
 }
 function lvBot(r,dt){
   const q=r.q,B=r.b||(r.b={t:0,h:false}),lv=r.bl!==undefined?r.bl:mini.bl;
-  B.t-=dt;
+  B.t-=dt;LV.self=r;LV.mq=LV.q;
   if(B.t<=0){B.t=[.16,.1,.05][lv]*(.8+Math.random()*.4);B.h=lvPlan(r,lv);if(lv===0&&Math.random()<.05)B.h=!B.h}
   q.hold=B.h;
   const save=LV.q;LV.q=q;let why='';
   for(let s=0;s<2&&!why;s++){why=lvStep(dt/2);if(LV.nextPart){LV.nextPart=0;why='Туннель'}}
-  LV.q=save;
+  LV.q=save;LV.self=null;LV.mq=null;
   if(!why)for(const b of LV.bul)if(Math.hypot(q.x-b.x,q.y-b.y)<LR*.7+6){why='Пуля!';break}
   r.x=q.x;r.y=q.y;r.vy=q.vy;
   if(why){r.alive=false;r.dtm=LV.t;mini.send('dead',{i:r.i,x:q.x,y:q.y,t:LV.t,w:why});blast(q.x,q.y,r,true)}
-  else if(q.x>=LEN-4&&!LV.over){LV.over=1;mini.send('fin',{w:r.i});GAME.onFin({w:r.i})}
+  else if(q.x>=LEN-4&&!r.fin){r.fin=1;mini.send('fin',{w:r.i});GAME.onFin({w:r.i})}
 }
 function lvSend(dt){
   if(!LV.net||!mini.net)return;
@@ -153,7 +158,7 @@ function lvStep(dt){
   const q=LV.q,L=LV.L;
   /* ветер/стрелки */
   let sf=1;for(const e of L.ents)if(e.k==='arr'&&q.x>e.x-LR&&q.x<e.x+e.w&&Math.abs(q.y-e.y)<CEL*.9)sf=1.9;q.fast=sf>1;
-  q.vy+=(q.hold?UP:GRAV)*dt;q.vy=clamp(q.vy,-VMAX,VMAX);
+  q.vy+=(q.hold?UP:GRAV)*dt;if(q.vl&&Math.abs(q.vy)<=VMAX)q.vl=0;const vm=q.vl||VMAX;q.vy=clamp(q.vy,-vm,vm);
   q.x+=LV.sp*sf*dt;q.y+=q.vy*dt;
   /* потолок/пол */
   const tun=L.tun;
@@ -169,11 +174,6 @@ function lvStep(dt){
     if(d<.001){dx=0;dy=-1;d=1}
     const nx=dx/d,ny=dy/d;q.x=cx+nx*LR;q.y=cy+ny*LR;
     if(ny*q.vy<0)q.vy=0;
-  }
-  if(LV.net)for(const r of mini.roster){
-    if(r.mine||!r.alive||r.pi!==LV.pi||r.x===undefined)continue;
-    const dx=q.x-r.x,dy=q.y-r.y,d=Math.hypot(dx,dy),m=LR*1.9;
-    if(d<m&&d>.01){const ov=m-d;q.x+=dx/d*ov*.5;q.y+=dy/d*ov*.5;if((dy/d)*q.vy<0)q.vy*=.5}
   }
   for(const p of L.polys){
     let bd=1e9,bx=0,by=0;
@@ -192,7 +192,8 @@ function lvStep(dt){
     if(Math.abs((e.x||e.ax||0)-q.x)>CEL*7)continue;
     if(e.k==='tr'){
       const x0=e.x,x1=e.x+CEL,y0=e.dir==='up'?e.y-CEL*.3:e.y,y1=e.dir==='up'?e.y:e.y+CEL*.3;
-      if(q.x+LR>x0&&q.x-LR<x1&&q.y+LR>y0&&q.y-LR<y1&&e.sq<=0){q.vy=e.dir==='up'?-VMAX:VMAX;e.sq=.25;sfx('bonus')}
+      const key=e.x+','+e.y,sc=q.sc||(q.sc={});
+      if(q.x+LR>x0&&q.x-LR<x1&&q.y+LR>y0&&q.y-LR<y1&&!(sc[key]>LV.t-.3)){sc[key]=LV.t;q.vl=SPR;q.vy=e.dir==='up'?-SPR:SPR;e.sq=.25;if(!LV.plan)sfx('bonus')}
     }else if(e.k==='lv'){
       if(Math.abs(q.x-e.x)<LR*.5+3){const c=Math.floor((q.y-lvY(0))/CEL);if(c!==e.safe)return'Лазер!'}
     }else if(e.k==='bb'){
@@ -201,8 +202,14 @@ function lvStep(dt){
       const a=e.a*Math.cos(t*1.9),bx=e.ax+Math.sin(a)*e.len,by=e.ay+Math.cos(a)*e.len;
       if(Math.hypot(q.x-bx,q.y-by)<LR*.7+e.r)return'Шар!';
     }else if(e.k==='bo'){
-      if(e.f<0&&Math.hypot(q.x-e.x,q.y-e.y)<CEL*1.5){e.f=.55}
-      if(e.ex>0&&Math.hypot(q.x-e.x,q.y-e.y)<CEL*1.7)return'Бомба!';
+      const bd=Math.hypot(q.x-e.x,q.y-e.y);
+      if(LV.plan){ /* прикидка бота: взрыв через .55 с после того, как подошли */
+        if(e.pf===undefined){if(bd<CEL*1.5)e.pf=LV.t}
+        else{const u=LV.t-e.pf;if(u>.55&&u<.83&&bd<CEL*1.7)return'Бомба!'}
+      }else{
+        if(e.f<0&&bd<CEL*1.5){e.f=.55}
+        if(e.ex>0&&bd<CEL*1.7)return'Бомба!';
+      }
     }else{
       for(const s of lvEntSeg(e,t))if(lvSegD(q.x,q.y,s[0],s[1],s[2],s[3])<LR*.55+3)return'Лазер!';
     }
@@ -219,7 +226,8 @@ function lvUpdate(dt,state){
   for(const r of mini.roster)if(!r.mine&&r.alive&&r.tx!==undefined){r.x+=(r.tx-r.x)*Math.min(1,dt*12);r.y+=(r.ty-r.y)*Math.min(1,dt*12)}
   if(LV.cd>0){LV.cd-=dt;takeTap();LV.cam=Math.max(0,q.x-LANC);return}
   q.hold=holdNow();takeTap();
-  if(LV.net&&mini.isHost())for(const r of mini.roster)if(r.bot&&r.alive&&!r.left&&r.q)lvBot(r,dt);
+  if(LV.net&&mini.isHost())for(const r of mini.roster)if(r.bot&&r.alive&&!r.left&&!r.fin&&r.q)lvBot(r,dt);
+  for(const e of L.ents){if(e.k==='tr')e.sq=Math.max(0,e.sq-dt);if(e.k==='bo'&&e.f>0){e.f-=dt;if(e.f<=0){e.f=-2;e.ex=.28;boomAtLv(e.x,e.y)}}if(e.k==='bo'&&e.ex>0)e.ex-=dt}
   if(LV.net){lvSend(dt);if(!mini.roster.some(r=>r.alive&&!r.left)&&!LV.over){LV.over=1;mini.finish(false,'Все вылетели, финиш никто не достиг',0);return}}
   if(q.dead&&LV.net){
     let lx=0;for(const r of mini.roster)if(r.alive&&!r.mine&&r.pi===LV.pi)lx=Math.max(lx,r.x);
@@ -228,7 +236,7 @@ function lvUpdate(dt,state){
   if(q.dead){
     LV.dead-=dt;
     if(LV.dead<=0){
-      if(LV.lives<=0){let b=LV.n;mini.finish(false,'Жизни кончились на уровне '+LV.n,0);LV.dead=1e9;return}
+      if(LV.lives<=0){let b=LV.n;if(LV.mar){let bb=0;try{bb=+localStorage.getItem('twjetmar')||0;if(LV.cnt>bb){bb=LV.cnt;localStorage.setItem('twjetmar',bb)}}catch(e){}mini.finish(LV.cnt>=10,'Марафон: пройдено уровней: '+LV.cnt+'. Рекорд: '+bb,Math.min(3,LV.cnt>>2))}else mini.finish(false,'Жизни кончились на уровне '+LV.n,0);LV.dead=1e9;return}
       lvLoad(LV.n,0);
     }
     return;
@@ -237,7 +245,8 @@ function lvUpdate(dt,state){
     LV.done-=dt;
     if(LV.done<=0){
       LV.done=-1;
-      if(LV.n>=10){mini.finish(true,'Все 10 уровней пройдены!'+(LV.lives?' Жизней осталось: '+LV.lives:''),3);LV.done=1e9}
+      if(LV.mar){LV.cnt++;lvLoad(1+((Math.random()*10)|0),0)}
+      else if(LV.n>=10){mini.finish(true,'Все 10 уровней пройдены!'+(LV.lives?' Жизней осталось: '+LV.lives:''),3);LV.done=1e9}
       else{lvLoad(LV.n+1,0)}
     }
     return;
@@ -245,16 +254,15 @@ function lvUpdate(dt,state){
   const sub=2,h=dt/sub;
   for(let s=0;s<sub&&!q.dead&&LV.done<0;s++){
     LV.t+=h;
-    for(const e of L.ents){if(e.k==='tr')e.sq=Math.max(0,e.sq-h);if(e.k==='bo'&&e.f>0){e.f-=h;if(e.f<=0){e.f=-2;e.ex=.28;boomAtLv(e.x,e.y)}}if(e.k==='bo'&&e.ex>0)e.ex-=h}
     const why=lvStep(h);
     if(LV.nextPart){LV.nextPart=0;lvLoad(LV.n,Math.min(L.np-1,LV.pi+1),lvY(0)+LR+2);LV.q.vy=q.vy;return}
     if(why){lvDie(why);break}
     if(q.x>=LEN-4){ /* конец части */
       if(!L.fin&&LV.pi+1<L.np){lvLoad(LV.n,LV.pi+1,q.y);return}
-      if(LV.net){if(!LV.over){LV.over=1;mini.send('fin',{w:mini.my});GAME.onFin({w:mini.my})}return}
+      if(LV.net){if(!LV.myFin){LV.myFin=1;mini.send('fin',{w:mini.my});GAME.onFin({w:mini.my})}return}
       LV.done=1.6;LV.msg=LV.n>=10?'Босс побеждён!':'Уровень пройден!';LV.msgT=1.6;sfx('bonus');
       burst(q.x,q.y,['#ffd23f','#fff','#5be07b'],26,60,240);
-      try{const c=+localStorage.getItem('twjetlv')||0;if(LV.n>c)localStorage.setItem('twjetlv',LV.n)}catch(e){}
+      if(!LV.mar)try{const c=+localStorage.getItem('twjetlv')||0;if(LV.n>c)localStorage.setItem('twjetlv',LV.n)}catch(e){}
     }
   }
   const cam=Math.max(0,Math.min(q.x-LANC,LEN-W+60));LV.cam=cam;
@@ -276,17 +284,19 @@ function lvUpdate(dt,state){
   LV.bflash=Math.max(0,(LV.bflash||0)-dt);
   /* красные точки: стоишь на них — босс бьёт точно */
   let onPad=false;
-  for(const p of L.pads){p.hot=Math.hypot(q.x-p.x,q.y-p.y)<CEL*.8;if(p.hot)onPad=true}
+  for(const p of L.pads)if(p.shot>0)p.shot-=dt;
   LV.onPad=onPad;
   /* босс стреляет */
   if(L.boss&&!LV.bdead){
     LV.bt-=dt;
     if(LV.bt<=0){
-      LV.bt=2.1-1.0*LV.df;
-      const ex=onPad;let tx=q.x,ty=q.y;
-      if(!ex){ty+=(Math.random()<.5?-1:1)*(CEL*1.5+Math.random()*CEL*.6);ty=clamp(ty,lvY(.3),lvY(CORR-.3))}
-      const a=Math.atan2(ty-B.y,tx-B.x-30),sp=260+100*LV.df;
-      LV.bul.push({x:B.x-30,y:B.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,boss:true,hom:ex,life:4});sfx('shot');
+      LV.bt=1.25-.5*LV.df;
+      const cand=L.pads.filter(p=>p.x>q.x-CEL*.9&&p.x<cam+W-80).sort((a,b)=>(a.last||0)-(b.last||0));
+      let tx,ty;
+      if(cand.length){const p=cand[0];p.last=LV.t;tx=p.x;ty=p.y;p.shot=.5}
+      else{tx=q.x+LV.sp*.6;ty=clamp(q.y+(Math.random()<.5?-1:1)*(CEL*1.2+Math.random()*CEL*.6),lvY(.3),lvY(CORR-.3))}
+      const a=Math.atan2(ty-B.y,tx-(B.x-30)),sp=300+100*LV.df;
+      LV.bul.push({x:B.x-30,y:B.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,boss:true,life:4});sfx('shot');
       burst(B.x-30,B.y,['#ffd23f','#ff7a2e'],6,30,100);
     }
   }
@@ -297,11 +307,6 @@ function lvUpdate(dt,state){
   }
   for(let i=LV.bul.length-1;i>=0;i--){
     const b=LV.bul[i];
-    if(b.hom&&Math.hypot(q.x-b.x,q.y-b.y)>34){ /* точный выстрел: подруливает в танк */
-      const a=Math.atan2(q.y-b.y,q.x-b.x),sp=Math.hypot(b.vx,b.vy),ca=Math.atan2(b.vy,b.vx);
-      let d=a-ca;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
-      const na=ca+clamp(d,-6*dt,6*dt);b.vx=Math.cos(na)*sp;b.vy=Math.sin(na)*sp;
-    }
     b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
     if(b.life<=0||b.x<cam-40||b.y<lvY(0)-10||b.y>lvY(CORR)+10)LV.bul.splice(i,1);
   }
@@ -329,10 +334,10 @@ function lvDraw(state){
   g.fillStyle='#1d2038';g.fillRect(0,0,W,H+HUD);
   hudBar();
   g.fillStyle='#2b3a2f';g.font='800 15px '+FONT;g.textAlign='left';g.textBaseline='middle';
-  g.fillText('Уровень '+LV.n+' из 10'+(L.np>1?'  ·  часть '+(LV.pi+1)+'/'+L.np:''),14,18);
+  g.fillText(LV.mar?'Марафон: '+LV.cnt+'  ·  уровень '+LV.n:'Уровень '+LV.n+' из 10'+(L.np>1?'  ·  часть '+(LV.pi+1)+'/'+L.np:''),14,18);
   g.textAlign='right';g.fillText(LV.net?'Живых: '+mini.roster.filter(r=>r.alive&&!r.left).length+' из '+mini.roster.length:'Жизни: '+'♥'.repeat(Math.max(0,LV.lives)),W-14,18);
   g.font='800 12px '+FONT;g.fillStyle='rgba(43,58,47,.75)';g.textAlign='left';
-  g.fillText('Держи: вверх, отпусти: вниз'+(L.boss?'   ·   красные точки: тут босс бьёт точно':''),14,40);
+  g.fillText('Держи: вверх, отпусти: вниз'+(L.boss?'   ·   красные точки: босс бьёт по ним, не стой':''),14,40);
   if(L.boss){const x0=W-170,w=150;rr(x0,30,w,12,5,'#d6c8a0','#8a7340',2);rr(x0,30,Math.max(4,w*Math.max(0,LV.bhp||0)/(LV.bmax||11)),12,5,'#e9645a','#2b3a2f',2);g.textAlign='right';g.fillText('Босс',x0-6,37)}
   g.save();g.translate(0,HUD);g.beginPath();g.rect(0,0,W,H);g.clip();
   const grd=g.createLinearGradient(0,0,0,H);grd.addColorStop(0,th.t);grd.addColorStop(1,th.b);g.fillStyle=grd;g.fillRect(0,0,W,H);
@@ -351,7 +356,7 @@ function lvDraw(state){
   /* красные точки */
   for(const p of L.pads){
     const pl=.5+.5*Math.sin(gt*5);
-    g.fillStyle='rgba(255,60,60,'+(p.hot?.5:.22)+')';g.beginPath();g.arc(p.x,p.y,CEL*.7,0,7);g.fill();
+    g.fillStyle='rgba(255,60,60,'+((p.shot>0)?.55:.22)+')';g.beginPath();g.arc(p.x,p.y,CEL*.7,0,7);g.fill();
     circ(p.x,p.y,CEL*.28+pl*3,'#e23a46','#fff',3);circ(p.x,p.y,CEL*.1,'#fff');
   }
   for(const s of L.solids){rr(s.x+2,s.y+3,s.w,s.h,4,'rgba(0,0,0,.2)');rr(s.x,s.y,s.w,s.h,4,th.s,'#0c0e1a',2)}
@@ -359,7 +364,7 @@ function lvDraw(state){
   g.fillStyle='#e9645a';g.strokeStyle='#7a2018';g.lineWidth=1.5;
   for(const s of L.spikes){if(s.p[0][0]<cam-CEL||s.p[0][0]>cam+W+CEL)continue;g.beginPath();s.p.forEach((a,i)=>i?g.lineTo(a[0],a[1]):g.moveTo(a[0],a[1]));g.closePath();g.fill();g.stroke()}
   for(const tg of L.tars)if(!tg.got){const b=Math.sin(gt*4+tg.x)*2;g.strokeStyle='#ffd23f';g.lineWidth=3;g.beginPath();g.arc(tg.x,tg.y+b,13,0,7);g.stroke();g.fillStyle='#ffd23f';starPath(tg.x,tg.y+b,8,3.6,5,gt);g.fill()}
-  const t=lvVT(LV.q);
+  const t=lvVT(LV.q.dead&&LV.net?{x:cam+LANC}:LV.q);
   for(const e of L.ents){
     if(e.k==='tr'){const sq=e.sq>0?.5:1,up=e.dir==='up';g.fillStyle='#5be07b';g.strokeStyle='#1f7a3a';g.lineWidth=2;const h=CEL*.3*sq,y=up?e.y-h:e.y;g.fillRect(e.x+3,y,CEL-6,h);g.strokeRect(e.x+3,y,CEL-6,h);g.fillStyle='#fff';g.fillRect(e.x+3,up?y:y+h-4,CEL-6,4)}
     else if(e.k==='arr'){g.strokeStyle='rgba(255,230,120,'+(.45+.3*Math.sin(gt*6))+')';g.lineWidth=3.5;g.lineCap='round';g.fillStyle='rgba(255,230,120,.08)';g.fillRect(e.x,e.y-CEL*.9,e.w,CEL*1.8);const off=(gt*60)%22;for(let x=e.x+4+off-22;x<e.x+e.w-8;x+=22){if(x<e.x)continue;for(const dy of[-.35,.1,.55]){const y=e.y+dy*CEL;g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.stroke()}}}
@@ -407,7 +412,7 @@ function lvDraw(state){
   for(const r of mini.roster){
     if(r.mine||!r.alive||r.left||r.pi!==LV.pi||r.x===undefined)continue;
     const a=clamp((r.vy||0)/520,-.5,.5);
-    drawTank(r.x,r.y,a,r.pal||palOf(r),{s:LR*.056,alpha:.9,tread:r.x*.3});
+    g.save();g.filter='brightness(.72) saturate(.8)';drawTank(r.x,r.y,a,r.pal||palOf(r),{s:LR*.056,alpha:.55,tread:r.x*.3});g.restore();
     g.fillStyle='#fff';g.strokeStyle='rgba(0,0,0,.6)';g.lineWidth=3;g.font='800 11px '+FONT;g.textAlign='center';g.textBaseline='middle';g.strokeText(r.name,r.x,r.y-LR-9);g.fillText(r.name,r.x,r.y-LR-9);
   }
   /* танк */

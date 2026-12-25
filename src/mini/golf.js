@@ -329,8 +329,8 @@ const GAME={key:'golf',maxP:4,fill:4,
     drawParts();
     /* соперники: строчки с результатами */
     g.font='800 11px '+FONT;g.textAlign='right';g.textBaseline='middle';
-    mini.roster.forEach((r,i)=>{if(r.mine)return;const y=52+i*14,v=sc(r)[hole],t=total(r);
-      g.fillStyle=TH.txt;g.fillText(r.name+': '+(v!=null?'✓ ':'')+t,W-48,y)});
+    mini.roster.forEach((r,i)=>{const y=52+i*14,v=sc(r)[hole],t=total(r);
+      g.fillStyle=r.mine?'#ffd23f':TH.txt;g.fillText((r.mine?'Ты':r.name)+': '+(v!=null?'✓ ':'')+t,W-48,y)});
     g.restore();
     /* верхняя панель */
     g.fillStyle='#2b3a2f';g.font='800 15px '+FONT;g.textAlign='left';g.textBaseline='middle';

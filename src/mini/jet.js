@@ -241,8 +241,8 @@ function hex(c){return[parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parse
 function mix(a,b,k){if(a[0]==='r')return b;const A=hex(a),B=hex(b);return'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*k)).join()+')'}
 function themeAt(x){const i=Math.floor(x/THEME),k=clamp((x-i*THEME)/THEME,0,1),a=THEMES[i%5],b=THEMES[(i+1)%5],f=clamp((k-.88)/.12,0,1);return{a,b,f,idx:i%5}}
 /*LVJS*/
-const GAME={key:'jet',maxP:4,get fill(){return mini.opt&&mini.opt.bots==='1'?4:0},playLabel:'Играть',overDelay:2200,menuAnim:false,
-  nbLocal:o=>o.bots==='1'?3:0,
+const GAME={key:'jet',maxP:4,get fill(){return mini.opt&&mini.opt.bots==='1'&&mini.opt.lvl!=='m'?4:0},playLabel:'Играть',overDelay:2200,menuAnim:false,
+  nbLocal:o=>o.bots==='1'&&o.lvl!=='m'?3:0,
   start(m){
     LV.on=false;
     if(LVDATA){lvStart(m);return}
@@ -259,7 +259,15 @@ const GAME={key:'jet',maxP:4,get fill(){return mini.opt&&mini.opt.bots==='1'?4:0
     dead:m=>{if(mini.state!=='play')return;const r=mini.roster[m.i];if(r&&!r.mine&&r.alive){r.x=m.x;r.y=m.y;r.dtm=m.t;kill(r,m.w)}},
   },
   onFin(m){
-    if(LV.on){const w=m.w===mini.my;LV.over=1;mini.finish(w,w?'Победа! Ты первым доехал до финиша':'Победитель: '+mini.nameOf(m.w),w?mini.roster.length-1:0);return}
+    if(LV.on){
+      LV.pl=LV.pl||[];if(LV.pl.indexOf(m.w)<0)LV.pl.push(m.w);
+      if(LV.over)return;
+      const mine=m.w===mini.my,me=mini.me();
+      if(!mine&&me&&me.alive&&!LV.q.dead)return; /* гонка продолжается, пока ты жив */
+      LV.over=1;
+      const pos=LV.pl.indexOf(mini.my)+1,win=pos===1;
+      const txt=win?'Победа! Ты первым доехал до финиша':pos>0?'Ты финишировал №'+pos+'. Победитель: '+mini.nameOf(LV.pl[0]):'Победитель: '+mini.nameOf(LV.pl[0]);
+      mini.finish(win,txt,win?mini.roster.length-1:0);return}
     mini.finish(m.w===mini.my,m.w===mini.my?'Победа! Ты остался один':'Победитель: '+mini.nameOf(m.w),m.w===mini.my?mini.roster.length-1:mini.roster.filter(r=>r.dtm<mini.me().dtm).length)},
   update(dt,state){
     if(LV.on)return lvUpdate(dt,state);

@@ -168,7 +168,7 @@ const BASE=[
 const BOT_NAMES=['Тоша','Рокет','Барни','Ёжик','Лиса','Макс','Грей','Бублик'];
 function rainbow(p){const h=Math.round(performance.now()/15)%360;return Object.assign({},p,{b:'hsl('+h+',78%,62%)',d:'hsl('+h+',62%,36%)',l:'hsl('+h+',90%,84%)'})}
 function palOf(r){
-  const base=BASE[r.i%BASE.length];
+  const NR=BASE.filter((c,k)=>k!==1),base=NR[r.i%NR.length]; /* красного нет: он у врагов */
   if(r.mine)return twSkin(base);
   const s=r.tw;if(s&&s.p)return s.rb?rainbow(Object.assign({},base,s.p)):Object.assign({},base,s.p);
   return base;
