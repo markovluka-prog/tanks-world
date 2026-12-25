@@ -83,7 +83,7 @@ function lvLoad(n,pi,keepY){
   LV.L=lvBuild(n,pi);LV.n=n;LV.pi=pi;LV.t=0;LV.bul=[];LV.fly=[];LV.ex=[];
   const lane=LV.net?mini.my%4:1;
   LV.q={x:CEL*.5,y:keepY!==undefined?keepY:lvY(lane+.5),vy:0,hold:false,dead:false};
-  LV.cd=pi===0?(LV.net?2.8:1.6):.9;LV.done=-1;LV.dead=-1;LV.gate=pi===0&&LV.cd>1;LV.stT=0;
+  LV.cd=pi===0?(LV.net?2.8:LV.mar&&LV.cnt>0?0:1.6):.9;LV.done=-1;LV.dead=-1;LV.gate=pi===0&&LV.cd>1;LV.stT=0;
   mini.roster.forEach((r,i)=>{if(!r.mine){r.x=CEL*.5;r.y=lvY(i%4+.5);r.tx=undefined;r.ty=undefined;r.pi=pi;r.vy=0;if(r.bot&&!r.left){r.q={x:r.x,y:r.y,vy:0,hold:false,dead:false};r.alive=true;r.b=null}}});
   if(LV.L.boss){if(pi===0){LV.bhp=LV.bmax=Math.max(3,(LVDATA.levels[n-1].parts||[]).reduce((a,p)=>a+p.items.filter(i=>i.type==='shoot_point').length,0));LV.bdead=false}LV.bt=2.2}
   LV.msg=pi===0?'Уровень '+n:'Часть '+(pi+1);LV.msgT=1.3;
@@ -257,6 +257,8 @@ function lvUpdate(dt,state){
     const why=lvStep(h);
     if(LV.nextPart){LV.nextPart=0;lvLoad(LV.n,Math.min(L.np-1,LV.pi+1),lvY(0)+LR+2);LV.q.vy=q.vy;return}
     if(why){lvDie(why);break}
+    if(q.x>=LEN-4&&LV.mar&&L.fin){ /* марафон: без финиша, сразу следующий уровень */
+      LV.cnt++;const vy=q.vy,yy=q.y;lvLoad(1+((Math.random()*10)|0),0,yy);LV.q.vy=vy;LV.cd=0;LV.gate=false;return}
     if(q.x>=LEN-4){ /* конец части */
       if(!L.fin&&LV.pi+1<L.np){lvLoad(LV.n,LV.pi+1,q.y);return}
       if(LV.net){if(!LV.myFin){LV.myFin=1;mini.send('fin',{w:mini.my});GAME.onFin({w:mini.my})}return}
@@ -351,8 +353,8 @@ function lvDraw(state){
   if(L.tun){const t=L.tun,x=t.x+t.w/2,y=t.k==='floor'?lvY(CORR):lvY(0),s=t.k==='floor'?-1:1;g.globalAlpha=.3;g.fillStyle='#e9645a';g.beginPath();g.moveTo(x-CEL*.45,y);g.lineTo(x+CEL*.45,y);g.lineTo(x,y+s*CEL*.5);g.fill();g.globalAlpha=1;
     g.fillStyle=t.k==='floor'?th.t:th.t;g.globalAlpha=0;g.globalAlpha=1}
   /* старт и финиш */
-  g.fillStyle='rgba(95,224,123,.25)';g.fillRect(LEN-CEL,lvY(0),CEL,CORR*CEL);
-  g.fillStyle='#fff';for(let i=0;i<CORR*2;i++){g.fillRect(LEN-CEL+((i%2)?CEL/2:0),lvY(0)+i*CEL/2,CEL/2,CEL/2)}
+  if(!LV.mar){g.fillStyle='rgba(95,224,123,.25)';g.fillRect(LEN-CEL,lvY(0),CEL,CORR*CEL);
+  g.fillStyle='#fff';for(let i=0;i<CORR*2;i++){g.fillRect(LEN-CEL+((i%2)?CEL/2:0),lvY(0)+i*CEL/2,CEL/2,CEL/2)}}
   /* красные точки */
   for(const p of L.pads){
     const pl=.5+.5*Math.sin(gt*5);
