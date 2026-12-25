@@ -425,7 +425,7 @@ const CP=[
 ];
 function mkTank(i){
   return {id:i,nm:NAMES[i],twn:null,get name(){return this.twn||this.nm},ci:i,kind:i?'bot':'player',x:0,y:0,a:0,ta:0,dir:1,prev:false,tread:0,
-    recoil:0,bush:false,cd:0,lastPress:-9,mv:false,vx:0,vy:0,sus:0,seen:false,caught:0,lives:0,out:false,cloak:0,noiseT:0,sneak:false,
+    recoil:0,bush:false,cd:0,lastPress:-9,shortRel:-9,tapN:0,mv:false,vx:0,vy:0,sus:0,seen:false,caught:0,lives:0,out:false,cloak:0,noiseT:0,sneak:false,
     st:0,sx:0,sy:0,unT:0,unAng:0,stuckN:0,patience:0,delay:0};
 }
 function spawnPos(i){
@@ -652,9 +652,12 @@ function stepPlayer(t,dt){
   let thr=keyThrow;keyThrow=false;
   if(t.caught>0){t.mv=false;return}
   if(edge){
-    t.dir=-t.dir;
-    if(time-t.lastPress<0.32){thr=true;t.lastPress=-9}else t.lastPress=time;
+    t.dir=-t.dir;t.pd=time;
+    /* двойной тап: два КОРОТКИХ касания подряд; обычное «жми-отпускай» при рулении не стреляет */
+    if(time-t.shortRel<0.3&&t.tapN>=1){thr=true;t.tapN=0;t.shortRel=-9}
   }
+  if(!hold&&t.pd!==undefined&&t.wasHold){if(time-t.pd<0.16){t.shortRel=time;t.tapN=(t.tapN||0)+1}else{t.tapN=0}t.pd=undefined}
+  t.wasHold=hold;
   if(thr&&human)fireGun(t);
   if(t===player)t.sneak=false;
   const sp=t.sneak?72:150,ox=t.x,oy=t.y;
